@@ -1,0 +1,58 @@
+/* ============================================================
+   HAIC SITE REPORT — Theme Light / Dark (bảng màu theo yêu cầu)
+   Thiết kế riêng cho từng theme, không dùng filter invert.
+   ============================================================ */
+:root,
+:root[data-theme="light"] {
+  color-scheme: light;
+  --c-primary: #17365d;
+  --c-accent: #2563eb;
+  --c-accent-soft: #e3ecfd;
+  --c-teal: #0f9d9a;
+  --c-bg: #f3f6fa;
+  --c-bg-2: #e9eef5;
+  --c-card: #ffffff;
+  --c-text: #263445;
+  --c-text-2: #64748b;
+  --c-success: #16a36a;
+  --c-warning: #e9a23b;
+  --c-danger: #dc4c4c;
+  --c-border: #dce3ec;
+
+  --c-input: #ffffff;
+  --c-hover: #eef2f8;
+  --c-header-bg: #17365d;
+  --c-header-text: #f1f5f9;
+  --c-sidebar-bg: #ffffff;
+  --c-on-accent: #ffffff;
+  --c-focus: rgba(37, 99, 235, 0.35);
+  --shadow-card: 0 1px 2px rgba(23, 54, 93, 0.06), 0 1px 3px rgba(23, 54, 93, 0.05);
+  --shadow-pop: 0 8px 24px rgba(23, 54, 93, 0.16);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --c-primary: #172b45;
+  --c-accent: #60a5fa;
+  --c-accent-soft: #223a5c;
+  --c-teal: #2dd4bf;
+  --c-bg: #111827;
+  --c-bg-2: #1f2937;
+  --c-card: #243244;
+  --c-text: #f1f5f9;
+  --c-text-2: #a8b4c4;
+  --c-success: #34d399;
+  --c-warning: #fbbf24;
+  --c-danger: #f87171;
+  --c-border: #37465a;
+
+  --c-input: #1b2738;
+  --c-hover: #2c3d53;
+  --c-header-bg: #172b45;
+  --c-header-text: #f1f5f9;
+  --c-sidebar-bg: #1b2738;
+  --c-on-accent: #0b1220;
+  --c-focus: rgba(96, 165, 250, 0.45);
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5);
+}

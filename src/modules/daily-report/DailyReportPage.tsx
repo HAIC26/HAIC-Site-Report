@@ -1,0 +1,329 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { collection, doc, getDocs, limit, orderBy, query, setDoc, where } from "firebase/firestore";
+import { Copy, Eye, FileDown, FileText, Image as ImageIcon, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
+import { db } from "@/lib/firebase";
+import { useT } from "@/app/providers/LanguageProvider";
+import { useAuth } from "@/app/providers/AuthProvider";
+import { useProjects } from "@/app/providers/ProjectProvider";
+import { useFeedback } from "@/app/providers/FeedbackProvider";
+import { useCollection, useDocument } from "@/lib/useFirestore";
+import { can } from "@/core/permissions";
+import { compressImage, ImageTooBigError } from "@/core/images";
+import { daysBetween, dateKey, displayDate, startEndOfDay } from "@/core/dates";
+import { logActivity } from "@/core/activity";
+import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+import type { Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
+import { buildRows } from "@/modules/projects/progress";
+import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/shared";
+import { saveNextDayPlan } from "@/modules/projects/data";
+import type { TranslationKey } from "@/i18n";
+import { ReportDocument, buildSummaryText, type ActivityLine, type ReportData } from "./ReportDocument";
+import { SignaturePad } from "./SignaturePad";
+import { exportPdf, safeFileName } from "./export";
+
+type EditTab = "info" | "layout" | "sign";
+interface Draft { meta: ReportMeta; config: ReportConfig }
+
+/** Co bản xem trước A4 (794px) vừa khung chứa. */
+function ScaledPages({ children }: { children: React.ReactNode }) {
+  const outer = useRef<HTMLDivElement>(null);
+  const inner = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1);
+  const [h, setH] = useState(0);
+  useLayoutEffect(() => {
+    const upd = () => {
+      if (!outer.current || !inner.current) return;
+      const s = Math.min(1, (outer.current.clientWidth - 8) / inner.current.offsetWidth);
+      setScale(s); setH(inner.current.offsetHeight * s);
+    };
+    upd();
+    const ro = new ResizeObserver(upd);
+    if (outer.current) ro.observe(outer.current);
+    if (inner.current) ro.observe(inner.current);
+    return () => ro.disconnect();
+  }, []);
+  return (
+    <div ref={outer} className="w-full overflow-hidden" style={{ height: h || undefined }}>
+      <div ref={inner} style={{ width: "210mm", transform: `scale(${scale})`, transformOrigin: "top left", display: "flex", flexDirection: "column", gap: "12px" }}>{children}</div>
+    </div>
+  );
+}
+
+export default function DailyReportPage() {
+  const { t, lang } = useT();
+  const { profile } = useAuth();
+  const { selected: project, selectedId, loading: pLoading } = useProjects();
+  const { toast } = useFeedback();
+  const writable = can(profile?.role, "data.write");
+  const actor = useMemo(() => ({ uid: profile!.uid, name: profile!.name }), [profile]);
+
+  const [dKey, setDKey] = useState(dateKey());
+  const [editTab, setEditTab] = useState<EditTab>("info");
+  const [mobileView, setMobileView] = useState<"edit" | "preview">("edit");
+  const [busy, setBusy] = useState(false);
+  const [savedAt, setSavedAt] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const bhs = useCollection<Borehole>(selectedId ? `projects/${selectedId}/boreholes` : null);
+  const svs = useCollection<SurveyItem>(selectedId ? `projects/${selectedId}/surveyItems` : null);
+  const remoteMeta = useDocument<ReportMeta>(selectedId ? `projects/${selectedId}/reports/${dKey}` : null);
+  const remoteCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
+  const remoteCompany = useDocument<CompanySettings>("settings/company");
+
+  const [plan, setPlan] = useState("");
+  useEffect(() => { setPlan(project?.nextDayPlan?.[dKey] ?? ""); }, [project?.id, dKey, project?.nextDayPlan]);
+  const savePlan = async (text: string) => {
+    if (!project || !writable || text === (project.nextDayPlan?.[dKey] ?? "")) return;
+    try { await saveNextDayPlan(project.id, dKey, text, actor); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+  };
+  const commitPlan = () => void savePlan(plan);
+
+  const [draft, setDraft] = useState<Draft>({ meta: {}, config: {} });
+  const [company, setCompany] = useState<CompanySettings>({});
+  const hydrated = useRef<{ meta: string; cfg: string; company: boolean }>({ meta: "", cfg: "", company: false });
+  const draftRef = useRef(draft); draftRef.current = draft;
+  const companyRef = useRef(company); companyRef.current = company;
+
+  // Mặc định cho ngày chưa có báo cáo: số BC theo ngày bắt đầu dự án, kỹ sư = kỹ sư hiện trường của dự án.
+  const defaultsFor = useCallback((): ReportMeta => {
+    let reportNo = "BCN-01";
+    if (project?.startDateSite) reportNo = `BCN-${String(Math.max(1, daysBetween(project.startDateSite, dKey) + 1)).padStart(2, "0")}`;
+    return { reportNo, engineer: project?.siteEngineer ?? "", signDate: dKey };
+  }, [project?.startDateSite, project?.siteEngineer, dKey]);
+
+  // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
+  useEffect(() => {
+    if (!selectedId || remoteMeta.loading) return;
+    const key = `${selectedId}:${dKey}`;
+    if (hydrated.current.meta === key) return;
+    hydrated.current.meta = key;
+    setDraft((d) => ({ ...d, meta: { ...defaultsFor(), ...(remoteMeta.data ?? {}) } }));
+    hist.current = []; setCanUndo(false);
+  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, defaultsFor]);
+  useEffect(() => {
+    if (!selectedId || remoteCfg.loading) return;
+    if (hydrated.current.cfg === selectedId) return;
+    hydrated.current.cfg = selectedId;
+    setDraft((d) => ({ ...d, config: { layoutHeightMm: 150, layoutFit: "contain", ...(remoteCfg.data ?? {}) } }));
+  }, [selectedId, remoteCfg.loading, remoteCfg.data]);
+  useEffect(() => {
+    if (remoteCompany.loading || hydrated.current.company) return;
+    hydrated.current.company = true;
+    setCompany(remoteCompany.data ?? {});
+  }, [remoteCompany.loading, remoteCompany.data]);
+
+  // ---- Lưu tự động (debounce) ----
+  const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const flush = useCallback(async (what: "meta" | "cfg" | "company") => {
+    if (!selectedId) return;
+    setSaving(true);
+    try {
+      if (what === "meta") await setDoc(doc(db, "projects", selectedId, "reports", dKey), draftRef.current.meta, { merge: true });
+      if (what === "cfg") await setDoc(doc(db, "projects", selectedId, "assets", "reportConfig"), draftRef.current.config, { merge: true });
+      if (what === "company") { await setDoc(doc(db, "settings", "company"), companyRef.current, { merge: true }); void logActivity(null, actor, "updated", "company", ""); }
+      setSavedAt(new Date().toLocaleTimeString(lang === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
+    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    finally { setSaving(false); }
+  }, [selectedId, dKey, actor, lang, t, toast]);
+  const schedule = useCallback((what: "meta" | "cfg" | "company") => {
+    if (!writable) return;
+    clearTimeout(timers.current[what]);
+    timers.current[what] = setTimeout(() => void flush(what), 900);
+  }, [flush, writable]);
+  // Khi đổi ngày/dự án hoặc rời trang: ghi NGAY các thay đổi còn chờ (không bỏ mất).
+  useEffect(() => () => {
+    for (const k of ["meta", "cfg", "company"] as const) {
+      if (timers.current[k]) { clearTimeout(timers.current[k]); delete timers.current[k]; void flush(k); }
+    }
+  }, [flush]);
+
+  // ---- Hoàn tác ----
+  const hist = useRef<Draft[]>([]);
+  const lastPush = useRef(0);
+  const [canUndo, setCanUndo] = useState(false);
+  const pushHistory = () => {
+    const now = Date.now();
+    if (now - lastPush.current > 700) { hist.current.push(structuredClone(draftRef.current)); if (hist.current.length > 30) hist.current.shift(); setCanUndo(true); }
+    lastPush.current = now;
+  };
+  const undo = () => {
+    const prev = hist.current.pop();
+    if (!prev) return;
+    setDraft(prev); setCanUndo(hist.current.length > 0);
+    schedule("meta"); schedule("cfg");
+  };
+
+  const setMeta = (patch: Partial<ReportMeta>) => { pushHistory(); setDraft((d) => ({ ...d, meta: { ...d.meta, ...patch } })); schedule("meta"); };
+  const setCfg = (patch: Partial<ReportConfig>) => { pushHistory(); setDraft((d) => ({ ...d, config: { ...d.config, ...patch } })); schedule("cfg"); };
+  const setComp = (patch: Partial<CompanySettings>) => { setCompany((c) => ({ ...c, ...patch })); schedule("company"); };
+
+  // ---- Dữ liệu báo cáo ----
+  const rows = useMemo(() => buildRows(bhs.data, svs.data, dKey, surveyLabel(t), unitLabel(t)), [bhs.data, svs.data, dKey, t]);
+  useSummarySync(project, rows, !bhs.loading && !svs.loading && !bhs.error && !svs.error);
+
+  const [activity, setActivity] = useState<ActivityLine[]>([]);
+  useEffect(() => {
+    if (!selectedId) { setActivity([]); return; }
+    let on = true;
+    const [a, b] = startEndOfDay(dKey);
+    getDocs(query(collection(db, "projects", selectedId, "activity"), where("ts", ">=", a), where("ts", "<", b), orderBy("ts", "asc"), limit(30)))
+      .then((snap) => {
+        if (!on) return;
+        setActivity(snap.docs.map((d) => {
+          const x = d.data();
+          const ts = x.ts?.toDate?.() as Date | undefined;
+          const act = x.actionCode ? t(`act.${x.actionCode}` as TranslationKey) : "";
+          const ent = x.entityType ? t(`entity.${x.entityType}` as TranslationKey) : "";
+          return { time: ts ? ts.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "", text: `${x.userName}: ${act} ${ent}${x.itemLabel ? ` — ${x.itemLabel}` : ""}` };
+        }));
+      }).catch(() => on && setActivity([]));
+    return () => { on = false; };
+  }, [selectedId, dKey, t]);
+
+  const reportData: ReportData | null = useMemo(() => project ? ({
+    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, activity, lang, t,
+  }) : null, [project, dKey, rows, draft, company, plan, activity, lang, t]);
+
+  const printRoot = useRef<HTMLDivElement>(null);
+  const doExport = async () => {
+    if (!printRoot.current || !project) return;
+    setBusy(true);
+    try { await exportPdf(printRoot.current, `HAIC_Report_${safeFileName(project.name)}_${dKey}.pdf`); }
+    catch (e) { console.warn(e); toast("error", t("common.error")); }
+    finally { setBusy(false); }
+  };
+  const doCopy = async () => {
+    if (!reportData) return;
+    try { await navigator.clipboard.writeText(buildSummaryText(reportData)); toast("success", t("rp.copied")); } catch { toast("error", t("common.error")); }
+  };
+
+  // ---- Tải ảnh ----
+  const pickImage = async (file: File | undefined, opt: Parameters<typeof compressImage>[1], apply: (url: string) => void) => {
+    if (!file) return;
+    try { apply(await compressImage(file, opt)); }
+    catch (e) { toast("error", e instanceof ImageTooBigError ? t("rp.imageTooBig") : t("common.error")); }
+  };
+
+  if (pLoading) return <LoadingState />;
+  if (!project || !reportData) return <><PageHeader title={t("rp.title")} /><div className="card"><EmptyState text={t("rp.noProject")} /></div></>;
+
+  const ro = !writable;
+  const m = draft.meta, c = draft.config;
+  const templates: [TranslationKey, string][] = [["rp.tpl.continueDrilling", ""], ["rp.tpl.moveRig", ""], ["rp.tpl.continueSurvey", ""], ["rp.tpl.weatherStop", ""]];
+
+  const editor = (
+    <div className="card flex flex-col">
+      <Tabs<EditTab> value={editTab} onChange={setEditTab} tabs={[
+        { id: "info", label: t("rp.tabInfo"), icon: <FileText size={16} /> },
+        { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
+        { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
+      ]} />
+      <div className="flex flex-col gap-4 p-3">
+        {editTab === "info" && (<>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput className="sm:col-span-2" label={t("rp.reportTitle")} value={m.title ?? ""} placeholder={t("rp.reportTitleDefault")} onChange={(e) => setMeta({ title: e.target.value })} disabled={ro} maxLength={150} />
+            <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
+            <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
+            <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
+            <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => setMeta({ equipment: e.target.value })} disabled={ro} maxLength={200} />
+          </div>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <span className="font-semibold text-fg">{t("rp.nextPlan")} — {displayDate(dKey)}</span>
+              <select className="ctl !h-8 !w-auto max-w-[220px] text-sm" value="" disabled={ro} aria-label={t("rp.nextPlanTemplates")}
+                onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${t(k)}` : t(k); setPlan(next); void savePlan(next); }}>
+                <option value="">{t("rp.nextPlanTemplates")}</option>
+                {templates.map(([k]) => <option key={k} value={k}>{t(k)}</option>)}
+              </select>
+            </div>
+            <TextArea value={plan} disabled={ro} placeholder={t("project.nextDayPlanHint")} onChange={(e) => setPlan(e.target.value)} onBlur={commitPlan} />
+          </div>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 font-semibold text-fg">{t("rp.company")}</div>
+            <p className="mb-2 text-xs text-muted">{t("rp.companyNote")}</p>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-16 w-32 items-center justify-center overflow-hidden rounded-md border border-line bg-white">{company.logo ? <img src={company.logo} alt="" className="max-h-full max-w-full object-contain" /> : <ImageIcon size={22} className="text-muted" />}</div>
+              <div className="flex flex-wrap gap-2">
+                <label className={`btn btn-secondary btn-sm cursor-pointer ${ro ? "pointer-events-none opacity-50" : ""}`}>{company.logo ? t("common.changeImage") : t("rp.logo")}
+                  <input type="file" accept="image/*" hidden onChange={(e) => { void pickImage(e.target.files?.[0], { maxWidth: 480, maxHeight: 240, type: "image/png", maxBytes: 150_000 }, (u) => setComp({ logo: u })); e.target.value = ""; }} /></label>
+                {company.logo && !ro && <button className="btn btn-ghost btn-sm" onClick={() => setComp({ logo: "" })}>{t("common.default")}</button>}
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <TextInput label={`${t("rp.companyName")} (VI)`} value={company.nameVi ?? ""} onChange={(e) => setComp({ nameVi: e.target.value })} disabled={ro} maxLength={120} />
+              <TextInput label={`${t("rp.companyName")} (EN)`} value={company.nameEn ?? ""} onChange={(e) => setComp({ nameEn: e.target.value })} disabled={ro} maxLength={120} />
+            </div>
+          </div>
+        </>)}
+
+        {editTab === "layout" && (<>
+          <div className="font-semibold text-fg">{t("rp.layoutTitle")}</div>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className={`btn btn-primary btn-sm cursor-pointer ${ro ? "pointer-events-none opacity-50" : ""}`}><ImageIcon size={15} /> {t("rp.layoutUpload")}
+              <input type="file" accept="image/*" hidden onChange={(e) => { void pickImage(e.target.files?.[0], { maxWidth: 1600, maxHeight: 1200, type: "image/jpeg", quality: 0.82, maxBytes: 600_000 }, (u) => setCfg({ layoutImage: u })); e.target.value = ""; }} /></label>
+            {c.layoutImage && !ro && <button className="btn btn-ghost btn-sm" onClick={() => setCfg({ layoutImage: "" })}>{t("common.remove")}</button>}
+          </div>
+          <div>
+            <label className="lbl" htmlFor="lh">{t("rp.layoutHeight")}: <b className="text-accent">{c.layoutHeightMm ?? 150} mm</b></label>
+            <input id="lh" type="range" min={60} max={220} step={1} value={c.layoutHeightMm ?? 150} disabled={ro} className="w-full accent-[var(--c-accent)]" onChange={(e) => setCfg({ layoutHeightMm: Number(e.target.value) })} />
+          </div>
+          <Select label={t("rp.layoutFit")} value={c.layoutFit ?? "contain"} disabled={ro} onChange={(e) => setCfg({ layoutFit: e.target.value as "contain" | "cover" })}>
+            <option value="contain">{t("rp.fit.contain")}</option><option value="cover">{t("rp.fit.cover")}</option>
+          </Select>
+          <TextInput label={t("rp.layoutCaption")} value={c.layoutCaption ?? ""} placeholder={t("rp.layoutCaptionDefault")} disabled={ro} onChange={(e) => setCfg({ layoutCaption: e.target.value })} maxLength={200} />
+          {!c.layoutImage && <p className="text-sm text-muted">{t("rp.layoutEmpty")}</p>}
+        </>)}
+
+        {editTab === "sign" && (<>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <TextInput label={t("rp.signName")} value={c.signName ?? ""} disabled={ro} onChange={(e) => setCfg({ signName: e.target.value })} maxLength={100} />
+            <TextInput label={t("rp.signRole")} value={c.signRole ?? ""} placeholder={t("rp.signRoleDefault")} disabled={ro} onChange={(e) => setCfg({ signRole: e.target.value })} maxLength={100} />
+            <DateInput label={t("rp.signDate")} value={m.signDate ?? dKey} disabled={ro} onChange={(e) => setMeta({ signDate: e.target.value })} />
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex h-20 w-44 items-center justify-center rounded-md border border-line bg-white">{c.signature ? <img src={c.signature} alt="" className="max-h-full max-w-full" /> : <PenLine size={22} className="text-muted" />}</div>
+            <div className="flex flex-wrap gap-2">
+              <label className={`btn btn-secondary btn-sm cursor-pointer ${ro ? "pointer-events-none opacity-50" : ""}`}>{t("rp.signUpload")}
+                <input type="file" accept="image/*" hidden onChange={(e) => { void pickImage(e.target.files?.[0], { maxWidth: 600, maxHeight: 240, type: "image/png", maxBytes: 150_000 }, (u) => setCfg({ signature: u })); e.target.value = ""; }} /></label>
+              {c.signature && !ro && <button className="btn btn-ghost btn-sm" onClick={() => setCfg({ signature: "" })}>{t("rp.signClear")}</button>}
+            </div>
+          </div>
+          {!ro && <SignaturePad onApply={(u) => setCfg({ signature: u })} />}
+        </>)}
+      </div>
+    </div>
+  );
+
+  return (
+    <>
+      <PageHeader title={t("rp.title")} subtitle={project.name}
+        actions={<>
+          <DateInput aria-label={t("rp.date")} value={dKey} onChange={(e) => e.target.value && setDKey(e.target.value)} className="w-40" />
+          <button className="btn btn-secondary btn-sm" onClick={undo} disabled={!canUndo || ro}><Undo2 size={15} /> {t("common.undo")}</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => void doCopy()}><Copy size={15} /> {t("rp.copySummary")}</button>
+          <button className="btn btn-secondary btn-sm" onClick={() => window.print()}><Printer size={15} /> {t("rp.printVector")}</button>
+          <button className="btn btn-primary btn-sm" onClick={() => void doExport()} disabled={busy}><FileDown size={15} /> {busy ? t("rp.exporting") : t("rp.exportPdf")}</button>
+        </>} />
+      <div className="mb-2 flex items-center justify-between text-xs text-muted" aria-live="polite">
+        <span>{t("rp.autosave")}: {saving ? t("common.saving") : savedAt ? t("common.savedAt", { time: savedAt }) : t("common.saved")}</span>
+        <div className="lg:hidden">
+          <div className="inline-flex overflow-hidden rounded-md border border-line">
+            <button className={`flex h-8 items-center gap-1 px-3 ${mobileView === "edit" ? "bg-accent font-semibold" : "bg-card text-fg"}`} style={mobileView === "edit" ? { color: "var(--c-on-accent)" } : undefined} onClick={() => setMobileView("edit")}><Pencil size={14} /> {t("rp.edit")}</button>
+            <button className={`flex h-8 items-center gap-1 px-3 ${mobileView === "preview" ? "bg-accent font-semibold" : "bg-card text-fg"}`} style={mobileView === "preview" ? { color: "var(--c-on-accent)" } : undefined} onClick={() => setMobileView("preview")}><Eye size={14} /> {t("rp.preview")}</button>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-[minmax(340px,430px)_minmax(0,1fr)]">
+        <div className={mobileView === "edit" ? "" : "hidden lg:block"}>{editor}</div>
+        <div className={`min-w-0 rounded-lg bg-bg-2 p-2 ${mobileView === "preview" ? "" : "hidden lg:block"}`}>
+          <ScaledPages><ReportDocument data={reportData} /></ScaledPages>
+        </div>
+      </div>
+
+      {/* Bản không co giãn dùng cho xuất PDF và in vector */}
+      <div id="print-root" ref={printRoot} className="offscreen" aria-hidden="true"><ReportDocument data={reportData} /></div>
+    </>
+  );
+}

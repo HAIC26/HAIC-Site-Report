@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>HAIC SITE REPORT</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <!-- Áp theme & ngôn ngữ NGAY trước khi vẽ giao diện để không bị nhấp nháy.
+         Khóa localStorage: sh_theme ("light" | "dark"), sh_lang ("vi" | "en"). -->
+    <script>
+      (function () {
+        try {
+          var th = localStorage.getItem("sh_theme");
+          if (th !== "light" && th !== "dark") {
+            th = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          }
+          document.documentElement.setAttribute("data-theme", th);
+          var lg = localStorage.getItem("sh_lang");
+          document.documentElement.setAttribute("lang", lg === "en" ? "en" : "vi");
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

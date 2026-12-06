@@ -1,0 +1,118 @@
+@import "./tokens.css";
+@import "./themes.css";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body, #root { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--c-bg);
+    color: var(--c-text);
+    font-family: var(--font-sans);
+    font-size: var(--fs-md);
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+  * { border-color: var(--c-border); }
+  :focus-visible { outline: 2px solid var(--c-focus); outline-offset: 1px; }
+  ::selection { background: var(--c-accent-soft); }
+  input[type="date"], input[type="time"] { color-scheme: inherit; }
+  button { font-family: inherit; }
+}
+
+@layer components {
+  /* ----- Điều khiển nhập liệu ----- */
+  .ctl {
+    @apply w-full rounded-md border border-line bg-input px-3 text-fg;
+    height: var(--h-ctl);
+    font-size: var(--fs-md);
+    transition: border-color var(--dur), box-shadow var(--dur);
+  }
+  textarea.ctl { height: auto; min-height: 72px; padding-top: 8px; padding-bottom: 8px; resize: vertical; }
+  .ctl::placeholder { color: var(--c-text-2); opacity: 0.7; }
+  .ctl:hover { border-color: var(--c-text-2); }
+  .ctl:focus { border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-focus); outline: none; }
+  .ctl:disabled { opacity: 0.6; cursor: not-allowed; background: var(--c-bg-2); }
+  .ctl[aria-invalid="true"] { border-color: var(--c-danger); }
+  .lbl { @apply mb-1 block font-medium text-muted; font-size: var(--fs-sm); }
+
+  /* ----- Nút ----- */
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-transparent px-3.5 font-semibold select-none;
+    height: var(--h-ctl);
+    font-size: var(--fs-md);
+    transition: background-color var(--dur), border-color var(--dur), opacity var(--dur);
+    white-space: nowrap;
+  }
+  .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+  .btn-sm { height: var(--h-ctl-sm); padding-inline: 0.625rem; font-size: var(--fs-sm); }
+  .btn-primary { background: var(--c-accent); color: var(--c-on-accent); }
+  .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-secondary { background: var(--c-card); color: var(--c-text); border-color: var(--c-border); }
+  .btn-secondary:hover:not(:disabled) { background: var(--c-hover); }
+  .btn-danger { background: var(--c-danger); color: #fff; }
+  .btn-danger:hover:not(:disabled) { filter: brightness(1.08); }
+  .btn-ghost { background: transparent; color: var(--c-text-2); }
+  .btn-ghost:hover:not(:disabled) { background: var(--c-hover); color: var(--c-text); }
+  .btn-head { background: rgba(255,255,255,0.08); color: var(--c-header-text); border-color: rgba(255,255,255,0.18); }
+  .btn-head:hover:not(:disabled) { background: rgba(255,255,255,0.16); }
+  .icon-btn { @apply inline-flex items-center justify-center rounded-md text-muted; width: var(--h-ctl-sm); height: var(--h-ctl-sm); transition: background-color var(--dur); }
+  .icon-btn:hover { background: var(--c-hover); color: var(--c-text); }
+
+  /* ----- Card & bảng ----- */
+  .card { @apply rounded-lg border border-line bg-card shadow-card; }
+  .tbl { @apply w-full border-collapse; font-size: var(--fs-sm); }
+  .tbl th { @apply border-b border-line bg-bg-2 px-3 py-2 text-left font-semibold text-muted; position: sticky; top: 0; white-space: nowrap; }
+  .tbl td { @apply border-b border-line px-3 py-2; }
+  .tbl tbody tr:hover { background: var(--c-hover); }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+
+  .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 font-semibold; font-size: var(--fs-xs); }
+  .badge-success { background: color-mix(in srgb, var(--c-success) 16%, transparent); color: var(--c-success); }
+  .badge-warning { background: color-mix(in srgb, var(--c-warning) 18%, transparent); color: var(--c-warning); }
+  .badge-danger  { background: color-mix(in srgb, var(--c-danger) 16%, transparent); color: var(--c-danger); }
+  .badge-info    { background: var(--c-accent-soft); color: var(--c-accent); }
+  .badge-muted   { background: var(--c-bg-2); color: var(--c-text-2); }
+}
+
+/* ============================================================
+   BÁO CÁO A4 — luôn nền trắng chữ đen, bất kể theme
+   ============================================================ */
+.a4-page {
+  width: 210mm;
+  height: 297mm;
+  overflow: hidden;
+  background: #fff;
+  color: #111;
+  padding: 10mm;
+  box-sizing: border-box;
+  box-shadow: var(--shadow-pop);
+  font-size: 10pt;
+  line-height: 1.35;
+  position: relative;
+}
+.a4-page * { border-color: #1f2937; }
+.rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; }
+.rpt-tbl th, .rpt-tbl td { border: 1px solid #1f2937; padding: 2px 5px; vertical-align: middle; }
+.rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
+.rpt-tbl th { background: #17365d; color: #fff; text-align: center; font-weight: 600; }
+.rpt-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.rpt-tbl td.ctr { text-align: center; }
+.rpt-sec { background: #17365d; color: #fff; font-weight: 700; padding: 3px 6px; font-size: 9.5pt; }
+.rpt-sub { background: #e5edf7; font-weight: 700; }
+
+/* Bản báo cáo không co giãn, nằm ngoài màn hình — dùng cho xuất PDF và in vector */
+.offscreen { position: fixed; left: -10000px; top: 0; pointer-events: none; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  html, body { background: #fff !important; height: auto; }
+  body * { visibility: hidden; }
+  #print-root, #print-root * { visibility: visible; }
+  #print-root { position: absolute !important; left: 0 !important; top: 0 !important; width: 210mm; }
+  .a4-page { box-shadow: none; margin: 0; page-break-after: always; break-after: page; }
+  .a4-page:last-child { page-break-after: auto; break-after: auto; }
+  .no-print { display: none !important; }
+}

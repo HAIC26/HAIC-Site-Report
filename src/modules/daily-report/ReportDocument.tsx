@@ -1,0 +1,268 @@
+import { Fragment, useMemo } from "react";
+import type { CompanySettings, Project, ReportConfig, ReportMeta } from "@/types";
+import type { Lang, TranslationKey } from "@/i18n";
+import { displayDate } from "@/core/dates";
+import { averagePct, groupStats, statusOf, type ProgressRow } from "@/modules/projects/progress";
+import { paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+
+type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+
+export interface ActivityLine { time: string; text: string }
+export interface ReportData {
+  project: Project; dKey: string; rows: ProgressRow[]; meta: ReportMeta; config: ReportConfig;
+  company: CompanySettings; plan: string; activity: ActivityLine[]; lang: Lang; t: T;
+}
+
+const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
+const pctColor = (p: number) => (p >= 100 ? "#0a7a4b" : p > 0 ? "#b45f06" : "#6b7280");
+const dash = (n: number) => (n ? fmt(n) : "-");
+// Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
+const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
+
+export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[] } {
+  const geo = d.rows.filter((r) => r.kind === "soil");
+  const topo = d.rows.filter((r) => r.kind === "survey");
+  const flow: FlowItem[] = [];
+  if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
+  if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+  flow.push({ t: "block", name: "summary", units: 9 });
+  flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+  if (d.activity.length) flow.push({ t: "block", name: "activity", units: 2.5 + d.activity.length });
+  if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
+  return { flow, geo, topo };
+}
+
+function Signature({ d }: { d: ReportData }) {
+  const { t, config, meta } = d;
+  return (
+    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "6mm", breakInside: "avoid" }}>
+      <div style={{ width: "62mm", textAlign: "center", fontSize: "9pt" }}>
+        <div style={{ fontStyle: "italic" }}>{displayDate(meta.signDate || d.dKey)}</div>
+        <div style={{ fontWeight: 700, marginTop: "1mm" }}>{config.signRole || t("rp.signRoleDefault")}</div>
+        <div style={{ fontStyle: "italic", fontSize: "8pt", color: "#555" }}>{t("rp.signAndName")}</div>
+        <div style={{ height: "20mm", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {config.signature && <img src={config.signature} alt="" style={{ maxHeight: "20mm", maxWidth: "60mm" }} />}
+        </div>
+        <div style={{ fontWeight: 700 }}>{config.signName || meta.engineer || ""}</div>
+      </div>
+    </div>
+  );
+}
+
+function ReportHeader({ d }: { d: ReportData }) {
+  const { t, meta, project, company, lang } = d;
+  const companyName = (lang === "en" ? company.nameEn : company.nameVi) || company.nameEn || company.nameVi || "";
+  const cell = { border: "1px solid #1f2937", padding: "2px 6px" } as const;
+  return (
+    <div style={{ marginBottom: "3mm" }}>
+      <table className="rpt-tbl" style={{ marginBottom: 0 }}>
+        <tbody>
+          <tr>
+            <td style={{ width: "30%", textAlign: "center", padding: "4px" }}>
+              {company.logo && <img src={company.logo} alt="" style={{ maxHeight: "16mm", maxWidth: "52mm", objectFit: "contain" }} />}
+              <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "1mm" }}>{companyName}</div>
+            </td>
+            <td style={{ textAlign: "center", fontStyle: "italic", fontWeight: 700, color: "#1d3f8f", fontSize: "11pt" }}>
+              {(meta.title || t("rp.reportTitleDefault")).toUpperCase()}
+            </td>
+            <td style={{ width: "26%", padding: 0 }}>
+              <div style={{ padding: "3px 6px", textAlign: "center", borderBottom: "1px solid #1f2937" }}>
+                <div style={{ fontSize: "7pt", color: "#555", fontWeight: 700 }}>{t("rp.reportNoLabel")}</div>
+                <div style={{ fontWeight: 700, fontSize: "11pt" }}>{meta.reportNo || ""}</div>
+              </div>
+              <div style={{ padding: "3px 6px", textAlign: "center" }}>
+                <div style={{ fontSize: "7pt", color: "#555", fontWeight: 700 }}>{t("rp.dateLabel")}</div>
+                <div style={{ fontWeight: 700, fontSize: "11pt" }}>{displayDate(d.dKey)}</div>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <table className="rpt-tbl" style={{ marginTop: "-1px" }}>
+        <tbody>
+          <tr><td style={{ ...cell, width: "22%", fontWeight: 700 }}>{t("rp.projectLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.name}</td></tr>
+          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.locationLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.location || ""}</td></tr>
+          <tr>
+            <td style={{ ...cell, fontWeight: 700 }}>{t("rp.engineerLabel")}:</td><td style={{ width: "30%", fontWeight: 600 }}>{meta.engineer || ""}</td>
+            <td style={{ ...cell, width: "14%", fontWeight: 700 }}>{t("rp.weatherLabel")}:</td><td>{meta.weather || ""}</td>
+          </tr>
+          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.equipmentLabel")}:</td><td colSpan={3}>{meta.equipment || ""}</td></tr>
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
+  const { t } = d;
+  return (
+    <>
+      {!cont && <div className="rpt-sec" style={{ display: "flex", justifyContent: "space-between" }}>
+        <span>{t("rp.sectionGeo")}</span>
+        <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
+      </div>}
+      <table className="rpt-tbl">
+        <thead><tr>
+          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th>
+          <th>X</th><th>Y</th><th>Z</th><th>{t("rp.col.unit")}</th><th>{t("rp.col.contract")}</th><th>{t("rp.col.today")}</th>
+          <th>{t("rp.col.total")}</th><th>{t("rp.col.remaining")}</th><th>{t("rp.col.progress")}</th>
+        </tr></thead>
+        <tbody>{items.map((p, k) => {
+          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={11} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
+          if (p.item.t !== "row") return null;
+          const r = rows[p.item.index];
+          return (
+            <tr key={k}>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(26, { fontWeight: 700 })}>{r.label}</td><td style={clip(28)}>{r.assignee}</td>
+              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.elevation || ""}</td>
+              <td className="ctr">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
+              <td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
+              <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
+}
+
+function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
+  const { t } = d;
+  return (
+    <>
+      {!cont && <div className="rpt-sec" style={{ display: "flex", justifyContent: "space-between" }}>
+        <span>{t("rp.sectionTopo")}</span>
+        <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
+      </div>}
+      <table className="rpt-tbl">
+        <thead><tr>
+          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.item")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.unit")}</th>
+          <th>{t("rp.col.contract")}</th><th>{t("rp.col.today")}</th><th>{t("rp.col.total")}</th><th>{t("rp.col.remaining")}</th><th>{t("rp.col.progress")}</th>
+        </tr></thead>
+        <tbody>{items.map((p, k) => {
+          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={8} className="num">{t("rp.groupTopo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
+          if (p.item.t !== "row") return null;
+          const r = rows[p.item.index];
+          return (
+            <tr key={k}>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(70, { fontWeight: 600 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td><td className="ctr">{r.unit}</td>
+              <td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td><td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
+              <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
+}
+
+function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; topo: ProgressRow[] }) {
+  const { t } = d;
+  const line = (label: string, rows: ProgressRow[]) => {
+    const s = groupStats(rows);
+    return <tr key={label}><td style={{ fontWeight: 600 }}>{label}</td><td className="ctr">{s.count}</td><td className="ctr">{s.done}</td><td className="ctr">{s.inProgress}</td><td className="ctr">{s.notStarted}</td><td className="num" style={{ fontWeight: 700 }}>{s.avg.toFixed(1)}%</td></tr>;
+  };
+  return (
+    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+      <div className="rpt-sec">{t("rp.sectionSummary")}</div>
+      <table className="rpt-tbl">
+        <thead><tr><th>{t("rp.col.group")}</th><th>{t("rp.col.count")}</th><th>{t("rp.col.done")}</th><th>{t("rp.col.inProgress")}</th><th>{t("rp.col.notStarted")}</th><th>{t("rp.col.avg")}</th></tr></thead>
+        <tbody>{geo.length > 0 && line(t("rp.groupGeo"), geo)}{topo.length > 0 && line(t("rp.groupTopo"), topo)}</tbody>
+      </table>
+      <div style={{ fontSize: "7.5pt", fontStyle: "italic", color: "#444", marginTop: "1mm" }}>{t("rp.avgNote")}</div>
+    </div>
+  );
+}
+
+function Block({ d, name, geo, topo }: { d: ReportData; name: "summary" | "plan" | "activity" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+  const { t } = d;
+  if (name === "summary") return <SummaryBlock d={d} geo={geo} topo={topo} />;
+  if (name === "signature") return <Signature d={d} />;
+  if (name === "plan") return (
+    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+      <div className="rpt-sec">{t("rp.sectionNext")}</div>
+      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt" }}>{d.plan || t("rp.noNextPlan")}</div>
+    </div>
+  );
+  return (
+    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+      <div className="rpt-sec">{t("rp.sectionActivity")}</div>
+      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", fontSize: "8.5pt" }}>
+        {d.activity.map((a, i) => <div key={i}><b>{a.time}</b> — {a.text}</div>)}
+      </div>
+    </div>
+  );
+}
+
+/** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
+export function ReportDocument({ data: d }: { data: ReportData }) {
+  const { flow, geo, topo } = useMemo(() => buildFlow(d), [d]);
+  const pages = useMemo(() => paginate(flow), [flow]);
+  const hasLayoutPage = !!d.config.layoutImage;
+  const total = pages.length + (hasLayoutPage ? 1 : 0);
+
+  const renderPage = (items: PageItem[]) => {
+    // Gom các dòng liên tiếp của cùng một bảng vào một <table>
+    const out: React.ReactNode[] = [];
+    let i = 0;
+    while (i < items.length) {
+      const first = items[i];
+      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} geo={geo} topo={topo} />); i++; continue; }
+      const table = first.item.table;
+      const cont = first.item.t === "head" ? !!first.continued : true;
+      const group: PageItem[] = [];
+      let j = i + (first.item.t === "head" ? 1 : 0);
+      while (j < items.length && items[j].item.t !== "head" && items[j].item.t !== "block") { group.push(items[j]); j++; }
+      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
+      i = j;
+    }
+    return out;
+  };
+
+  const footer = (n: number) => (
+    <div style={{ position: "absolute", left: "10mm", right: "10mm", bottom: "5mm", display: "flex", justifyContent: "space-between", fontSize: "7.5pt", color: "#666" }}>
+      <span>{d.t("app.name")} · {displayDate(d.dKey)}</span><span>{d.t("common.page", { n })} / {total}</span>
+    </div>
+  );
+
+  return (
+    <>
+      {pages.map((items, pi) => (
+        <section key={pi} className="a4-page" data-page={pi + 1}>
+          {pi === 0 ? <ReportHeader d={d} /> : null}
+          {renderPage(items)}
+          {footer(pi + 1)}
+        </section>
+      ))}
+      {hasLayoutPage && (
+        <section className="a4-page" data-page={total}>
+          <div className="rpt-sec">{d.t("rp.sectionLayout")}</div>
+          <div style={{ border: "1px solid #1f2937", borderTop: 0, height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+            <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
+          </div>
+          <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
+          <Signature d={d} />
+          {footer(total)}
+        </section>
+      )}
+    </>
+  );
+}
+
+/** Tóm tắt dạng chữ để dán vào Zalo/email. */
+export function buildSummaryText(d: ReportData): string {
+  const { t } = d;
+  const L: string[] = [];
+  L.push(`${(d.meta.title || t("rp.reportTitleDefault")).toUpperCase()} — ${displayDate(d.dKey)}${d.meta.reportNo ? ` (${d.meta.reportNo})` : ""}`);
+  L.push(`${t("rp.projectLabel")}: ${d.project.name}`);
+  if (d.project.location) L.push(`${t("rp.locationLabel")}: ${d.project.location}`);
+  if (d.meta.weather) L.push(`${t("rp.weatherLabel")}: ${d.meta.weather}`);
+  L.push("");
+  const worked = d.rows.filter((r) => r.today > 0);
+  if (worked.length === 0) L.push(`• ${t("rp.noActivity")}`);
+  worked.forEach((r) => L.push(`• ${r.label}: +${fmt(r.today)} ${r.unit} (${t("rp.col.total").toLowerCase()} ${fmt(r.total)}/${fmt(r.contract)}, ${r.pct.toFixed(1)}%)`));
+  L.push("");
+  L.push(`${t("rp.col.avg")}: ${averagePct(d.rows).toFixed(1)}% — ${d.rows.filter((r) => statusOf(r.pct) === "done").length}/${d.rows.length} ${t("rp.col.count").toLowerCase()}`);
+  if (d.plan) { L.push(""); L.push(`${t("rp.nextPlan")}: ${d.plan}`); }
+  return L.join("\n");
+}

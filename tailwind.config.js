@@ -1,0 +1,36 @@
+/** Mọi màu đều đi qua CSS variables trong src/design-system/themes.css — KHÔNG dùng hex trong module. */
+export default {
+  content: ["./index.html", "./src/**/*.{ts,tsx}"],
+  darkMode: ["selector", '[data-theme="dark"]'],
+  theme: {
+    extend: {
+      colors: {
+        primary: "var(--c-primary)",
+        accent: "var(--c-accent)",
+        "accent-soft": "var(--c-accent-soft)",
+        teal: "var(--c-teal)",
+        bg: "var(--c-bg)",
+        "bg-2": "var(--c-bg-2)",
+        card: "var(--c-card)",
+        fg: "var(--c-text)",
+        muted: "var(--c-text-2)",
+        success: "var(--c-success)",
+        warning: "var(--c-warning)",
+        danger: "var(--c-danger)",
+        line: "var(--c-border)",
+        input: "var(--c-input)",
+        hover: "var(--c-hover)",
+        "head-bg": "var(--c-header-bg)",
+        "head-fg": "var(--c-header-text)",
+      },
+      borderRadius: { sm: "var(--r-sm)", md: "var(--r-md)", lg: "var(--r-lg)" },
+      boxShadow: { card: "var(--shadow-card)", pop: "var(--shadow-pop)" },
+      fontFamily: { sans: ["var(--font-sans)"] },
+      height: { ctl: "var(--h-ctl)", "ctl-sm": "var(--h-ctl-sm)", header: "var(--h-header)" },
+      minHeight: { ctl: "var(--h-ctl)" },
+      zIndex: { header: "var(--z-header)", drawer: "var(--z-drawer)", modal: "var(--z-modal)", toast: "var(--z-toast)" },
+      transitionDuration: { DEFAULT: "var(--dur)" },
+    },
+  },
+  plugins: [],
+};

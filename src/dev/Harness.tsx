@@ -1,0 +1,69 @@
+// Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
+import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
+import { buildRows } from "@/modules/projects/progress";
+import { useT } from "@/app/providers/LanguageProvider";
+import { LanguageSwitcher, ThemeSwitcher } from "@/components/layout/Switchers";
+import { PctBadge, ProgressBar, StatCard } from "@/components/ui/Display";
+import { Select, TextInput } from "@/components/ui/Form";
+import { Modal } from "@/components/ui/Modal";
+import type { Borehole, SurveyItem } from "@/types";
+
+function svg(w: number, h: number, body: string) { return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}`; }
+const LOGO = svg(240, 90, `<rect width="240" height="90" rx="10" fill="#17365d"/><text x="120" y="58" font-size="40" font-weight="700" text-anchor="middle" fill="#fff" font-family="Arial">HAI</text>`);
+const LAYOUT = svg(1200, 800, `<rect width="1200" height="800" fill="#eaf5ee"/><rect x="60" y="60" width="1080" height="680" fill="none" stroke="#dc2626" stroke-width="6"/><circle cx="400" cy="300" r="14" fill="#16a36a"/><circle cx="700" cy="420" r="14" fill="#e9a23b"/><text x="420" y="306" font-size="28" font-family="Arial">HK1</text><text x="720" y="426" font-size="28" font-family="Arial">HK2</text>`);
+const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S260 70 290 50" stroke="#1d3f8f" stroke-width="4" fill="none"/>`);
+
+export function sampleData(t: ReportData["t"], lang: "vi" | "en", n = 30, long = false): ReportData {
+  const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
+    id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2),
+    dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
+  }));
+  const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;
+  const sv: SurveyItem[] = names.map((k, i) => ({ id: `s${i}`, type: k, unit: i > 3 ? "Ha" : "mốc", contractQty: 12, assignee: "Tổ trắc địa", dailyLog: i % 2 ? { "2026-12-05": 6 } : { "2026-12-05": 12 } }));
+  const rows = buildRows(bh, sv, "2026-12-05", (s) => t(`sv.type.${s.type}` as never), (u) => (u === "mốc" ? t("unit.benchmark") : u));
+  return {
+    project: { id: "p", name: "TRUNG TÂM HUẤN LUYỆN THỂ THAO QUỐC GIA - MŨI NÉ", location: "Nguyễn Thông, Phú Thủy, Lâm Đồng", siteEngineer: "VŨ SỸ LƯƠNG" },
+    dKey: "2026-12-05", rows, lang, t,
+    meta: { reportNo: "BCN-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05" },
+    config: { layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+    company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+    plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+    activity: [{ time: "08:15", text: "Kỹ sư A: Cập nhật Khối lượng ngày — HK1" }, { time: "16:40", text: "Kỹ sư A: Cập nhật Kế hoạch ngày tiếp theo" }],
+  };
+}
+
+export function Harness({ mode }: { mode: string }) {
+  const { t } = useT();
+  if (mode === "report") {
+    const n = Number(new URLSearchParams(location.search).get("n") ?? 30);
+    const long = new URLSearchParams(location.search).get("long") === "1";
+    const noLayout = new URLSearchParams(location.search).get("nolayout") === "1";
+    const d = sampleData(t, document.documentElement.lang === "en" ? "en" : "vi", n, long);
+    if (noLayout) d.config.layoutImage = "";
+    return <div className="flex flex-col items-center gap-3 bg-bg-2 p-4"><div id="print-root" style={{ display: "flex", flexDirection: "column", gap: 12 }}><ReportDocument data={d} /></div></div>;
+  }
+  return (
+    <div className="mx-auto flex max-w-5xl flex-col gap-4 p-4">
+      <div className="flex items-center gap-2"><LanguageSwitcher /><ThemeSwitcher /><h1 className="text-xl font-bold">{t("app.name")}</h1></div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <StatCard value="12" label={t("dash.totalProjects")} /><StatCard value="73%" label={t("dash.avgProgress")} tone="teal" />
+        <StatCard value="3" label={t("dash.completed")} tone="success" /><StatCard value="1" label={t("dash.notStarted")} tone="danger" />
+      </div>
+      <div className="card grid gap-3 p-4 sm:grid-cols-2">
+        <TextInput label={t("project.name")} placeholder={t("project.search")} defaultValue="Techo Airport" />
+        <TextInput label={t("auth.email")} error={t("common.required")} defaultValue="" />
+        <Select label={t("sv.type")}><option>{t("sv.type.rtk")}</option></Select>
+        <TextInput label={t("auth.password")} disabled defaultValue="••••" />
+        <div className="flex flex-wrap gap-2 sm:col-span-2">
+          <button className="btn btn-primary">{t("common.save")}</button><button className="btn btn-secondary">{t("common.cancel")}</button>
+          <button className="btn btn-danger">{t("common.delete")}</button><button className="btn btn-ghost">{t("common.edit")}</button><button className="btn btn-primary" disabled>{t("common.saving")}</button>
+        </div>
+      </div>
+      <div className="card overflow-x-auto"><table className="tbl"><thead><tr><th>{t("bh.name")}</th><th className="num">{t("qty.contract")}</th><th>{t("qty.progress")}</th></tr></thead>
+        <tbody><tr><td>HK1</td><td className="num">30</td><td><PctBadge pct={100} /></td></tr><tr><td>HK2</td><td className="num">30</td><td><PctBadge pct={73.3} /></td></tr><tr><td>HK3</td><td className="num">20</td><td><PctBadge pct={0} /></td></tr></tbody></table>
+        <div className="p-3"><ProgressBar pct={62} /></div></div>
+      <div className="flex gap-2"><span className="badge badge-success">{t("project.statusDone")}</span><span className="badge badge-warning">{t("project.statusInProgress")}</span><span className="badge badge-danger">{t("userStatus.rejected")}</span><span className="badge badge-info">{t("role.admin")}</span></div>
+      {mode === "modal" && <Modal title={t("project.create")} onClose={() => {}} footer={<button className="btn btn-primary">{t("common.save")}</button>}><TextInput label={t("project.name")} /></Modal>}
+    </div>
+  );
+}

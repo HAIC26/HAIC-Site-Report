@@ -1,0 +1,108 @@
+rules_version = '2';
+// ============================================================
+// HAIC SITE REPORT — Firestore Rules v1.0
+// Chỉ dán vào Firebase project MỚI của app này. KHÔNG dán vào project của app cũ.
+//
+//  1. Người mới đăng ký chỉ tạo được hồ sơ role = "engineer", status = "pending".
+//  2. Chỉ tài khoản status == "active" mới đọc/ghi được dữ liệu nghiệp vụ.
+//  3. Chỉ admin đổi được role/status của NGƯỜI KHÁC. Không ai tự nâng quyền.
+//  4. Admin đầu tiên được tạo THỦ CÔNG trong Firebase Console (xem docs/DEPLOY_GUIDE.md).
+//  5. Nhật ký hoạt động kèm uid thật + giờ server, chỉ thêm, không sửa/xóa.
+//  6. Có 2 vai trò: admin (toàn quyền) và engineer (nhập liệu, không xóa dự án, không quản lý user).
+// ============================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function userPath(uid) { return /databases/$(database)/documents/users/$(uid); }
+    function hasProfile() { return signedIn() && exists(userPath(request.auth.uid)); }
+    function me() { return get(userPath(request.auth.uid)).data; }
+
+    function isActive() { return hasProfile() && me().status == 'active'; }
+    function isAdmin()  { return isActive() && me().role == 'admin'; }
+    function canEdit()  { return isActive() && (me().role == 'admin' || me().role == 'engineer'); }
+
+    function changedKeys() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function validName(v)  { return v is string && v.size() > 0 && v.size() <= 100; }
+
+    // ---------- Người dùng ----------
+    match /users/{uid} {
+      // Mỗi người đọc được hồ sơ của mình; chỉ admin đọc được danh sách.
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+
+      // Tự đăng ký: luôn là engineer + pending, đúng email đăng nhập, không chèn trường lạ.
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'email', 'role', 'status', 'createdAt'])
+        && validName(request.resource.data.name)
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.role == 'engineer'
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time;
+
+      // Người dùng chỉ sửa được tên của mình. Admin đổi role/status của NGƯỜI KHÁC (không tự đổi mình).
+      allow update:
+        if (signedIn() && request.auth.uid == uid
+              && changedKeys().hasOnly(['name'])
+              && validName(request.resource.data.name))
+        || (isAdmin() && request.auth.uid != uid
+              && changedKeys().hasOnly(['role', 'status', 'statusChangedBy', 'statusChangedAt'])
+              && request.resource.data.role in ['admin', 'engineer']
+              && request.resource.data.status in ['pending', 'active', 'rejected', 'disabled']);
+
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // ---------- Dự án và dữ liệu con ----------
+    match /projects/{projectId} {
+      allow read:   if isActive();
+      allow create: if canEdit();
+      allow update: if canEdit();
+      allow delete: if isAdmin();
+
+      match /boreholes/{id}    { allow read: if isActive(); allow write: if canEdit(); }
+      match /surveyItems/{id}  { allow read: if isActive(); allow write: if canEdit(); }
+      match /reports/{id}      { allow read: if isActive(); allow write: if canEdit(); }  // thông tin báo cáo theo ngày
+      match /assets/{id}       { allow read: if isActive(); allow write: if canEdit(); }  // ảnh vị trí, mặt bằng, chữ ký
+
+      // Các module sẽ bổ sung ở bước sau (đã mở sẵn quyền để thêm module không phải sửa rules)
+      match /drillingMachines/{id}  { allow read: if isActive(); allow write: if canEdit(); }
+      match /drillChecklists/{id}   { allow read: if isActive(); allow write: if canEdit(); }
+      match /equipmentLogs/{id}     { allow read: if isActive(); allow write: if canEdit(); }
+      match /consumables/{id}       { allow read: if isActive(); allow write: if canEdit(); }
+      match /drillTeamPayments/{id} { allow read: if isActive(); allow write: if canEdit(); }
+
+      // Nhật ký: chỉ thêm; uid phải là người đang đăng nhập; thời gian do server đặt.
+      match /activity/{id} {
+        allow read:   if isActive();
+        allow create: if isActive()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.ts == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // ---------- Dữ liệu dùng chung ----------
+    match /settings/{id} {            // logo + tên công ty
+      allow read:  if isActive();
+      allow write: if canEdit();
+    }
+
+    match /materials/{id} {           // Bảng giá vật tư (module sẽ bổ sung)
+      allow read:   if isActive();
+      allow create: if canEdit();
+      allow update: if canEdit();
+      allow delete: if isAdmin();
+    }
+
+    match /globalActivity/{id} {
+      allow read:   if isActive();
+      allow create: if isActive()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.ts == request.time;
+      allow update, delete: if false;
+    }
+
+    // Mọi đường dẫn khác: mặc định từ chối.
+  }
+}
