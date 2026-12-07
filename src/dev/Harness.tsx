@@ -6,6 +6,7 @@ import { LanguageSwitcher, ThemeSwitcher } from "@/components/layout/Switchers";
 import { PctBadge, ProgressBar, StatCard } from "@/components/ui/Display";
 import { Select, TextInput } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
+import { makeReportT, type ReportLang } from "@/modules/daily-report/reportLang";
 import type { Borehole, SurveyItem } from "@/types";
 
 function svg(w: number, h: number, body: string) { return `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}">${body}</svg>`)}`; }
@@ -13,7 +14,7 @@ const LOGO = svg(240, 90, `<rect width="240" height="90" rx="10" fill="#17365d"/
 const LAYOUT = svg(1200, 800, `<rect width="1200" height="800" fill="#eaf5ee"/><rect x="60" y="60" width="1080" height="680" fill="none" stroke="#dc2626" stroke-width="6"/><circle cx="400" cy="300" r="14" fill="#16a36a"/><circle cx="700" cy="420" r="14" fill="#e9a23b"/><text x="420" y="306" font-size="28" font-family="Arial">HK1</text><text x="720" y="426" font-size="28" font-family="Arial">HK2</text>`);
 const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S260 70 290 50" stroke="#1d3f8f" stroke-width="4" fill="none"/>`);
 
-export function sampleData(t: ReportData["t"], lang: "vi" | "en", n = 30, long = false): ReportData {
+export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = false): ReportData {
   const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
     id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2),
     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
@@ -38,7 +39,8 @@ export function Harness({ mode }: { mode: string }) {
     const n = Number(new URLSearchParams(location.search).get("n") ?? 30);
     const long = new URLSearchParams(location.search).get("long") === "1";
     const noLayout = new URLSearchParams(location.search).get("nolayout") === "1";
-    const d = sampleData(t, document.documentElement.lang === "en" ? "en" : "vi", n, long);
+    const rl = (new URLSearchParams(location.search).get("rl") as ReportLang | null) ?? (document.documentElement.lang === "en" ? "en" : "vi");
+    const d = sampleData(makeReportT(rl), rl, n, long);
     if (noLayout) d.config.layoutImage = "";
     return <div className="flex flex-col items-center gap-3 bg-bg-2 p-4"><div id="print-root" style={{ display: "flex", flexDirection: "column", gap: 12 }}><ReportDocument data={d} /></div></div>;
   }

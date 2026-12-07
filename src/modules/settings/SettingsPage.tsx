@@ -160,7 +160,14 @@ function BackupSection() {
   const doImport = async (file?: File) => {
     if (!file) return;
     setBusy(true);
-    try { const id = await importProject(await file.text(), actor); select(id); toast("success", t("set.importDone", { name: file.name })); }
+    try {
+      const r = await importProject(await file.text(), actor);
+      select(r.id);
+      if (r.legacy && r.counts) {
+        toast("success", t("set.importLegacyDone", { name: file.name, bh: r.counts.boreholes, sv: r.counts.surveyItems, days: r.counts.days }));
+        if (r.warnings.length) { console.warn("Cảnh báo chuyển đổi file app cũ:", r.warnings); toast("info", t("set.importWarnings", { n: r.warnings.length })); }
+      } else toast("success", t("set.importDone", { name: file.name }));
+    }
     catch (e) { console.warn(e); toast("error", e instanceof InvalidBackupError ? t("set.importInvalid") : t("common.error")); }
     finally { setBusy(false); }
   };

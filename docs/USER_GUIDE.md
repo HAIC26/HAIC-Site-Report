@@ -35,15 +35,27 @@ Chọn dự án (thanh trên) và **ngày**. Bên trái nhập liệu, bên ph�
 - **Chữ ký**: nhập họ tên + chức danh, **vẽ chữ ký** bằng chuột/ngón tay rồi **Dùng chữ ký này** (hoặc **tải ảnh chữ ký**), chọn ngày ký.
 - Mọi thay đổi **tự động lưu** (thông báo “Đã lưu lúc …”); **Hoàn tác** quay lại tối đa 30 bước chỉnh sửa trong phiên.
 - Nút trên cùng: **Sao chép tóm tắt** (dán Zalo/email), **In (Vector)** (chữ sắc nét; chọn “Lưu thành PDF” trong hộp thoại in), **Xuất PDF** (ảnh chất lượng cao, tải về `HAIC_Report_<dự án>_<ngày>.pdf`).
-- Báo cáo ngôn ngữ theo nút VI/EN đang chọn. Bảng dài tự sang trang kế tiếp và lặp tiêu đề cột.
+- **Ngôn ngữ báo cáo** (ô trên cùng tab Dự án & báo cáo): *Theo giao diện*, *Tiếng Việt*, *English* hoặc **Song ngữ Việt / Anh** (tiêu đề cột hai dòng, nhãn “VI / EN”, tên công ty cả hai ngôn ngữ). Báo cáo luôn có **thanh Tiến độ chung** ngay dưới phần thông tin dự án. Bảng dài tự sang trang kế tiếp và lặp tiêu đề cột.
 
 ## 6. Nhật ký
 Xem ai làm gì, lúc nào: theo dự án đang chọn hoặc **Tất cả** (mỗi dự án lấy 40 bản ghi mới nhất + nhật ký chung). Lọc theo người dùng, tìm kiếm. Nhật ký không sửa/xóa được.
 
-## 7. Cài đặt
-Hồ sơ (đổi tên) · **Đổi mật khẩu** (cần mật khẩu hiện tại) · Giao diện & ngôn ngữ · **Sao lưu/nhập dự án JSON** (xuất một dự án đầy đủ gồm hố khoan, hạng mục, báo cáo ngày, ảnh; nhập luôn **tạo dự án mới**, không ghi đè) · **Quản lý người dùng** (chỉ admin).
+## 7. Nhật ký máy khoan
+Theo dự án đang chọn. **Thêm/sửa/xóa máy khoan**, lọc theo máy. Mỗi máy có **nhật ký theo ngày** (người vận hành, kỹ sư, giờ ca, giờ tạm ngưng + lý do, các khoảng hỏng máy, hạng mục sửa chữa — chọn nhiều hoặc tự nhập); mỗi ô **lưu riêng ngay khi nhập** (hiện “đang lưu / đã lưu”). Ngày chưa có nhật ký sẽ lấy từ ngày gần nhất trước đó. Tab **Check list công việc**: mỗi máy + ngày có đúng một phiếu. **Xuất PDF**: nhật ký một ngày, lịch sử sửa chữa, check list.
 
-> Lưu ý: file JSON sao lưu của **app cũ** có định dạng khác; muốn đưa dữ liệu cũ sang cần bộ chuyển đổi riêng (sẽ làm khi anh yêu cầu).
+## 8. Xuất/Nhập thiết bị
+Theo dự án đang chọn. **Lập phiếu xuất kho** (chọn từ Bảng giá vật tư hoặc tự nhập, dòng trùng tên + quy cách được cộng dồn, chỉ lưu dòng có số lượng > 0), **sửa phiếu** (chưa nhập kho), **nhập kho** từng mục (đã trả / hư hỏng / mất / ghi chú), **Lặp lại dự án trước** (lấy phiếu gần nhất của dự án khác làm nháp). Tab **Vật tư tiêu hao**: số lượng theo ngày, còn lại = đã xuất − tiêu hao; sửa phiếu xuất thì “Đã xuất” tự cập nhật. Xuất PDF phiếu xuất, phiếu nhập, báo cáo tiêu hao. Chỉ admin được xóa phiếu.
 
-## 8. Các module chưa có trong bản này
-**Nhật ký máy khoan, Xuất/Nhập thiết bị, Khối lượng đội khoan, Bảng giá vật tư** đang ở dạng trang “Đang phát triển”, sẽ xây ở các bước tiếp theo.
+## 9. Khối lượng đội khoan
+Chọn đội khoan → hiện các hố khoan đã hoàn thành (≥ 100%) để tính tiền. Hai cách tính: **khoán** (đơn giá đất/đá) và **công nhật** (khoảng ngày, số công, đơn giá, sửa từng ngày), cộng **phụ cấp** và **tạm ứng**; tiền tệ cộng riêng, không quy đổi. Phiếu “đang mở” của đội được nạp lại để cập nhật tiếp. **Lưu tiến độ**, **Đóng phiếu**, **Hoàn thành + Xuất PDF**, phiếu **tổng hợp nhiều đội**, lịch sử phiếu. Chỉ admin được xóa.
+
+## 10. Bảng giá vật tư
+Danh mục **dùng chung toàn hệ thống** (không theo dự án): tìm kiếm, lọc nhóm, thêm/sửa/sao chép (admin + kỹ sư), xóa (admin), giá VND/USD kèm thời điểm và người xác nhận gần nhất, nơi mua (tên + link), phân trang 25 dòng. **Xuất Excel** và **Xuất PDF**.
+
+## 11. Cài đặt
+Hồ sơ (đổi tên) · **Đổi mật khẩu** (cần mật khẩu hiện tại) · Giao diện & ngôn ngữ · **Sao lưu/nhập dự án JSON** (xuất một dự án gồm hố khoan, hạng mục, báo cáo ngày, ảnh; nhập luôn **tạo dự án mới**, không ghi đè) · **Quản lý người dùng** (chỉ admin).
+
+### Nhập file sao lưu của app cũ
+Cài đặt → Sao lưu → **Nhập**, chọn file `*_backup.json` xuất từ app cũ (nút Xuất JSON của dự án trong app cũ). App tự nhận ra định dạng cũ, chuyển đổi rồi tạo **một dự án mới**: thông tin dự án, kế hoạch ngày tiếp theo, ảnh vị trí, hố khoan, hạng mục và khối lượng theo ngày. Thứ tự hố khoan/hạng mục giữ như cũ. Hạng mục lạ thành “tự nhập”; ngày/giá trị hỏng bị bỏ và báo số cảnh báo (chi tiết ở Console). File cũ **không chứa** nhật ký máy khoan, phiếu thiết bị, khối lượng đội khoan, bảng giá vật tư — các phần này không chuyển được qua file đó.
+
+> Lưu ý: file JSON sao lưu của **app mới** hiện chưa gồm dữ liệu của 4 module mới (máy khoan, thiết bị, đội khoan; Bảng giá vật tư vốn dùng chung nên không nằm trong dự án).

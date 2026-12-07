@@ -92,14 +92,19 @@
   font-size: 10pt;
   line-height: 1.35;
   position: relative;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
 }
 .a4-page * { border-color: #1f2937; }
 .rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; }
 .rpt-tbl th, .rpt-tbl td { border: 1px solid #1f2937; padding: 2px 5px; vertical-align: middle; }
 .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
-.rpt-tbl th { background: #17365d; color: #fff; text-align: center; font-weight: 600; }
+.rpt-tbl th { white-space: pre-line; background: #17365d; color: #fff; text-align: center; font-weight: 600; }
 .rpt-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .rpt-tbl td.ctr { text-align: center; }
+/* Báo cáo song ngữ: chữ tiêu đề cột nhỏ hơn để bảng vừa khổ A4 */
+.rpt-bi .rpt-tbl th { font-size: 7.5pt; padding: 2px 3px; line-height: 1.15; }
+.rpt-tbl td.nw { white-space: nowrap; }
 .rpt-sec { background: #17365d; color: #fff; font-weight: 700; padding: 3px 6px; font-size: 9.5pt; }
 .rpt-sub { background: #e5edf7; font-weight: 700; }
 

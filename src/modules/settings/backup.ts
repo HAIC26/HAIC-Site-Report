@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, getDoc, getDocs, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logActivity, type Actor } from "@/core/activity";
+import { convertLegacyBackup, isLegacyBackup, type LegacyResult } from "./legacy";
 
 /**
  * Sao lưu/nhập MỘT dự án ra JSON (project + hố khoan + hạng mục + báo cáo ngày + ảnh/cấu hình).
@@ -44,9 +45,14 @@ export async function exportProject(projectId: string): Promise<{ name: string; 
 
 export class InvalidBackupError extends Error {}
 
-export async function importProject(text: string, actor: Actor): Promise<string> {
+export interface ImportResult { id: string; legacy: boolean; warnings: string[]; counts?: LegacyResult["counts"] }
+
+/** Nhập file sao lưu — tự nhận ra file của app cũ và chuyển đổi trước khi nhập. Luôn tạo dự án MỚI. */
+export async function importProject(text: string, actor: Actor): Promise<ImportResult> {
   let obj: Plain;
   try { obj = JSON.parse(text) as Plain; } catch { throw new InvalidBackupError("json"); }
+  let legacy: LegacyResult | null = null;
+  if (isLegacyBackup(obj)) { legacy = convertLegacyBackup(obj, BACKUP_FORMAT); obj = legacy.backup; }
   if (obj.format !== BACKUP_FORMAT || typeof obj.project !== "object" || !obj.project) throw new InvalidBackupError("format");
   const proj = revive(obj.project) as Plain;
   delete proj.createdAt; delete proj.updatedAt; delete proj.createdBy; delete proj.createdByName;
@@ -60,5 +66,5 @@ export async function importProject(text: string, actor: Actor): Promise<string>
     }
   }
   await logActivity(ref.id, actor, "imported", "project", String(proj.name ?? ""));
-  return ref.id;
+  return { id: ref.id, legacy: !!legacy, warnings: legacy?.warnings ?? [], counts: legacy?.counts };
 }

@@ -8,7 +8,7 @@ export type FlowItem =
   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
   | { t: "row"; table: TableKind; index: number }          // 1 dòng dữ liệu (index trong bảng của nó)
   | { t: "groupAvg"; table: TableKind }                    // dòng "tiến độ trung bình nhóm"
-  | { t: "block"; name: "summary" | "plan" | "activity" | "signature"; units: number };
+  | { t: "block"; name: "overall" | "summary" | "plan" | "activity" | "signature"; units: number };
 
 export const PAGE_CAPACITY = 47;   // tổng đơn vị dòng khả dụng trên một trang A4
 export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin dự án) chỉ ở trang 1
@@ -18,9 +18,9 @@ export const ROW_UNITS = 1;
 
 export interface PageItem { item: FlowItem; continued?: boolean }
 
-export function paginate(flow: FlowItem[]): PageItem[][] {
+export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS): PageItem[][] {
   const pages: PageItem[][] = [[]];
-  let used = HEADER_UNITS;
+  let used = headerUnits;
   let openTable: TableKind | null = null; // bảng đang mở ở trang hiện tại
 
   const newPage = () => { pages.push([]); used = 0; openTable = null; };

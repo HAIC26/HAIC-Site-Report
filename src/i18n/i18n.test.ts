@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import vi from "./vi";
-import en from "./en";
-import { translate } from "./index";
+import { dictionaries, translate } from "./index";
+
+const vi = dictionaries.vi;
+const en = dictionaries.en;
 
 describe("i18n", () => {
   const viKeys = Object.keys(vi).sort();

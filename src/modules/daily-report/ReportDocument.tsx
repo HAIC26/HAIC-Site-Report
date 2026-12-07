@@ -1,16 +1,17 @@
 import { Fragment, useMemo } from "react";
 import type { CompanySettings, Project, ReportConfig, ReportMeta } from "@/types";
-import type { Lang, TranslationKey } from "@/i18n";
+import type { TranslationKey } from "@/i18n";
+import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
 import { averagePct, groupStats, statusOf, type ProgressRow } from "@/modules/projects/progress";
-import { paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
 export interface ActivityLine { time: string; text: string }
 export interface ReportData {
   project: Project; dKey: string; rows: ProgressRow[]; meta: ReportMeta; config: ReportConfig;
-  company: CompanySettings; plan: string; activity: ActivityLine[]; lang: Lang; t: T;
+  company: CompanySettings; plan: string; activity: ActivityLine[]; lang: ReportLang; t: T;
 }
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
@@ -23,6 +24,7 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
   const geo = d.rows.filter((r) => r.kind === "soil");
   const topo = d.rows.filter((r) => r.kind === "survey");
   const flow: FlowItem[] = [];
+  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
   flow.push({ t: "block", name: "summary", units: 9 });
@@ -51,7 +53,7 @@ function Signature({ d }: { d: ReportData }) {
 
 function ReportHeader({ d }: { d: ReportData }) {
   const { t, meta, project, company, lang } = d;
-  const companyName = (lang === "en" ? company.nameEn : company.nameVi) || company.nameEn || company.nameVi || "";
+  const companyName = companyDisplayName(lang, company.nameVi, company.nameEn);
   const cell = { border: "1px solid #1f2937", padding: "2px 6px" } as const;
   return (
     <div style={{ marginBottom: "3mm" }}>
@@ -62,7 +64,7 @@ function ReportHeader({ d }: { d: ReportData }) {
               {company.logo && <img src={company.logo} alt="" style={{ maxHeight: "16mm", maxWidth: "52mm", objectFit: "contain" }} />}
               <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "1mm" }}>{companyName}</div>
             </td>
-            <td style={{ textAlign: "center", fontStyle: "italic", fontWeight: 700, color: "#1d3f8f", fontSize: "11pt" }}>
+            <td style={{ textAlign: "center", fontStyle: "italic", fontWeight: 700, color: "#1d3f8f", fontSize: "11pt", whiteSpace: "pre-line" }}>
               {(meta.title || t("rp.reportTitleDefault")).toUpperCase()}
             </td>
             <td style={{ width: "26%", padding: 0 }}>
@@ -115,7 +117,7 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
             <tr key={k}>
               <td className="ctr">{p.item.index + 1}</td><td style={clip(26, { fontWeight: 700 })}>{r.label}</td><td style={clip(28)}>{r.assignee}</td>
               <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.elevation || ""}</td>
-              <td className="ctr">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
+              <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
               <td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
               <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
             </tr>
@@ -145,7 +147,7 @@ function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[
           const r = rows[p.item.index];
           return (
             <tr key={k}>
-              <td className="ctr">{p.item.index + 1}</td><td style={clip(70, { fontWeight: 600 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td><td className="ctr">{r.unit}</td>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(70, { fontWeight: 600 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td><td className="ctr nw">{r.unit}</td>
               <td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td><td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
               <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
             </tr>
@@ -169,13 +171,26 @@ function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; top
         <thead><tr><th>{t("rp.col.group")}</th><th>{t("rp.col.count")}</th><th>{t("rp.col.done")}</th><th>{t("rp.col.inProgress")}</th><th>{t("rp.col.notStarted")}</th><th>{t("rp.col.avg")}</th></tr></thead>
         <tbody>{geo.length > 0 && line(t("rp.groupGeo"), geo)}{topo.length > 0 && line(t("rp.groupTopo"), topo)}</tbody>
       </table>
-      <div style={{ fontSize: "7.5pt", fontStyle: "italic", color: "#444", marginTop: "1mm" }}>{t("rp.avgNote")}</div>
+      <div style={{ fontSize: "7.5pt", fontStyle: "italic", color: "#444", marginTop: "1mm", whiteSpace: "pre-line" }}>{t("rp.avgNote")}</div>
     </div>
   );
 }
 
-function Block({ d, name, geo, topo }: { d: ReportData; name: "summary" | "plan" | "activity" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "activity" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
   const { t } = d;
+  if (name === "overall") {
+    const avg = averagePct(d.rows);
+    return (
+      <div style={{ margin: "1mm 0 3mm", breakInside: "avoid" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "9.5pt", marginBottom: "1mm" }}>
+          <span>{t("rp.overallProgress")}</span><span>{avg.toFixed(1)}%</span>
+        </div>
+        <div style={{ height: "4mm", borderRadius: "2mm", background: "#e5e7eb", overflow: "hidden", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+          <div style={{ width: `${Math.min(100, Math.max(0, avg))}%`, height: "100%", background: "linear-gradient(90deg,#2563eb,#0f9d9a)", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} />
+        </div>
+      </div>
+    );
+  }
   if (name === "summary") return <SummaryBlock d={d} geo={geo} topo={topo} />;
   if (name === "signature") return <Signature d={d} />;
   if (name === "plan") return (
@@ -197,7 +212,7 @@ function Block({ d, name, geo, topo }: { d: ReportData; name: "summary" | "plan"
 /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
 export function ReportDocument({ data: d }: { data: ReportData }) {
   const { flow, geo, topo } = useMemo(() => buildFlow(d), [d]);
-  const pages = useMemo(() => paginate(flow), [flow]);
+  const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
   const hasLayoutPage = !!d.config.layoutImage;
   const total = pages.length + (hasLayoutPage ? 1 : 0);
 
@@ -228,14 +243,14 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
   return (
     <>
       {pages.map((items, pi) => (
-        <section key={pi} className="a4-page" data-page={pi + 1}>
+        <section key={pi} className={`a4-page${d.lang === "both" ? " rpt-bi" : ""}`} data-page={pi + 1}>
           {pi === 0 ? <ReportHeader d={d} /> : null}
           {renderPage(items)}
           {footer(pi + 1)}
         </section>
       ))}
       {hasLayoutPage && (
-        <section className="a4-page" data-page={total}>
+        <section className={`a4-page${d.lang === "both" ? " rpt-bi" : ""}`} data-page={total}>
           <div className="rpt-sec">{d.t("rp.sectionLayout")}</div>
           <div style={{ border: "1px solid #1f2937", borderTop: 0, height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
             <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />

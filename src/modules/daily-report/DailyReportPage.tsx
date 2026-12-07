@@ -18,6 +18,7 @@ import { buildRows } from "@/modules/projects/progress";
 import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/shared";
 import { saveNextDayPlan } from "@/modules/projects/data";
 import type { TranslationKey } from "@/i18n";
+import { makeReportT, resolveReportLang } from "./reportLang";
 import { ReportDocument, buildSummaryText, type ActivityLine, type ReportData } from "./ReportDocument";
 import { SignaturePad } from "./SignaturePad";
 import { exportPdf, safeFileName } from "./export";
@@ -162,6 +163,8 @@ export default function DailyReportPage() {
   const rows = useMemo(() => buildRows(bhs.data, svs.data, dKey, surveyLabel(t), unitLabel(t)), [bhs.data, svs.data, dKey, t]);
   useSummarySync(project, rows, !bhs.loading && !svs.loading && !bhs.error && !svs.error);
 
+  const rLang = resolveReportLang(draft.config.reportLang, lang);
+  const rT = useMemo(() => makeReportT(rLang), [rLang]);
   const [activity, setActivity] = useState<ActivityLine[]>([]);
   useEffect(() => {
     if (!selectedId) { setActivity([]); return; }
@@ -173,17 +176,17 @@ export default function DailyReportPage() {
         setActivity(snap.docs.map((d) => {
           const x = d.data();
           const ts = x.ts?.toDate?.() as Date | undefined;
-          const act = x.actionCode ? t(`act.${x.actionCode}` as TranslationKey) : "";
-          const ent = x.entityType ? t(`entity.${x.entityType}` as TranslationKey) : "";
+          const act = x.actionCode ? rT(`act.${x.actionCode}` as TranslationKey) : "";
+          const ent = x.entityType ? rT(`entity.${x.entityType}` as TranslationKey) : "";
           return { time: ts ? ts.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "", text: `${x.userName}: ${act} ${ent}${x.itemLabel ? ` — ${x.itemLabel}` : ""}` };
         }));
       }).catch(() => on && setActivity([]));
     return () => { on = false; };
-  }, [selectedId, dKey, t]);
+  }, [selectedId, dKey, rT]);
 
   const reportData: ReportData | null = useMemo(() => project ? ({
-    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, activity, lang, t,
-  }) : null, [project, dKey, rows, draft, company, plan, activity, lang, t]);
+    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, activity, lang: rLang, t: rT,
+  }) : null, [project, dKey, rows, draft, company, plan, activity, rLang, rT]);
 
   const printRoot = useRef<HTMLDivElement>(null);
   const doExport = async () => {
@@ -223,6 +226,9 @@ export default function DailyReportPage() {
         {editTab === "info" && (<>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextInput className="sm:col-span-2" label={t("rp.reportTitle")} value={m.title ?? ""} placeholder={t("rp.reportTitleDefault")} onChange={(e) => setMeta({ title: e.target.value })} disabled={ro} maxLength={150} />
+            <Select className="sm:col-span-2" label={t("rp.reportLang")} value={c.reportLang ?? "auto"} disabled={ro} onChange={(e) => setCfg({ reportLang: e.target.value as NonNullable<ReportConfig["reportLang"]> })}>
+              {(["auto", "vi", "en", "both"] as const).map((k) => <option key={k} value={k}>{t(`rp.reportLang.${k}` as TranslationKey)}</option>)}
+            </Select>
             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
             <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />

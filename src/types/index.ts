@@ -95,6 +95,7 @@ export interface ReportConfig {
   signName?: string;
   signRole?: string;
   signature?: string; // dataUrl PNG nền trong suốt
+  reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
 }
 
 /** Logo + tên công ty dùng chung mọi báo cáo: settings/company */

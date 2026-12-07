@@ -1,9 +1,12 @@
-import vi from "./vi";
-import en from "./en";
-import type { TranslationKey } from "./vi";
+import coreVi from "./vi";
+import coreEn from "./en";
+import { moduleEn, moduleVi } from "./modules";
+
+const vi = { ...coreVi, ...moduleVi };
+const en = { ...coreEn, ...moduleEn };
+export type TranslationKey = keyof typeof vi;
 
 export type Lang = "vi" | "en";
-export type { TranslationKey };
 export const dictionaries: Record<Lang, Record<TranslationKey, string>> = { vi, en };
 export const LANG_KEY = "sh_lang"; // giữ nguyên khóa của app cũ
 

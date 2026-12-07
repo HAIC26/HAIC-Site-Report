@@ -1,4 +1,4 @@
-# HAIC SITE REPORT — KIẾN TRÚC & MÔ HÌNH DỮ LIỆU (v0.1)
+# HAIC SITE REPORT — KIẾN TRÚC & MÔ HÌNH DỮ LIỆU (v0.2)
 
 ## Cấu trúc mã
 ```
@@ -41,9 +41,16 @@ Tên collection/trường nghiệp vụ giữ **cùng tên** với app cũ để
 Lũy kế = tổng `dailyLog`, làm tròn 1e-6 · % hạng mục = lũy kế / hợp đồng, không chặn trần · thứ tự bảng: đang làm → hoàn thành → chưa làm, tên tự nhiên.
 **Khác app cũ (cần duyệt):** tiến độ *trung bình* mỗi hạng mục tối đa 100% (đổi `CAP_AVERAGE_AT_100` trong `progress.ts` để về như cũ).
 
+## Module (v0.2)
+- `modules/drilling-log` (máy khoan + check list), `modules/equipment` (phiếu xuất/nhập + vật tư tiêu hao + `catalog.ts`), `modules/drilling-team` (`calc.ts` tính tiền thuần, có test), `modules/materials` (Excel tự sinh `xlsx.ts`, không thêm thư viện). Mỗi module có `logic.ts`/`calc.ts` thuần + vitest, `data.ts` ghi Firestore, PDF dựng bằng React rồi html2canvas/jsPDF (import động).
+- i18n: lõi ở `i18n/vi.ts`/`en.ts`, mỗi module có file riêng `i18n/modules/*.ts` (gộp trong `i18n/index.ts`; test đảm bảo VI/EN đủ khóa).
+- Báo cáo ngày: `reportLang.ts` (hàm dịch riêng của báo cáo: auto/vi/en/both), `paginate.ts` nhận chiều cao đầu trang (song ngữ +1 đơn vị).
+- Nhập file cũ: `modules/settings/legacy.ts` (hàm thuần, có test) → `backup.ts`.
+
 ## Việc còn lại / giới hạn đã biết
-- 4 module chưa xây: Nhật ký máy khoan, Xuất/Nhập thiết bị, Khối lượng đội khoan, Bảng giá vật tư (rules đã mở sẵn quyền cho các collection này).
-- Báo cáo ngày hiện **một ngôn ngữ** theo nút VI/EN (chưa có chế độ song ngữ như GEO-REPORT PRO).
-- Firestore Rules chưa được kiểm thử bằng Emulator (xem bảng kiểm trong DEPLOY_GUIDE).
-- Chưa có công cụ chuyển dữ liệu từ app cũ; xóa dự án không xóa nhật ký hoạt động của dự án (rules cấm xóa nhật ký).
-- Nhập JSON chỉ hiểu định dạng của app mới.
+- Chưa chạy với Firebase thật (đăng nhập, ghi dữ liệu) và Firestore Rules chưa kiểm thử bằng Emulator (xem bảng kiểm trong DEPLOY_GUIDE). 4 module mới chưa được xem bằng trình duyệt có đăng nhập; PDF của chúng mới kiểm bằng test dựng HTML.
+- Sao lưu JSON của app mới chưa gồm dữ liệu module máy khoan/thiết bị/đội khoan.
+- Xóa dự án xóa cả dữ liệu 4 module của dự án đó, nhưng không xóa nhật ký hoạt động (rules cấm xóa nhật ký).
+- Rules cho phép kỹ sư xóa phiếu thiết bị/đội khoan/vật tư; giao diện chỉ cho admin. Nếu muốn chặt hơn ở phía server thì sửa rules thành chỉ admin được `delete`.
+- Bảng giá vật tư nghe cả collection (phân trang ở giao diện); nếu danh mục lên hàng nghìn dòng cần phân trang phía server.
+- Nút bật/tắt từng loại bảng trong báo cáo: chưa làm (chờ yêu cầu).

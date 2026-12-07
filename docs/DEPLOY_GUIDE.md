@@ -44,7 +44,7 @@ Lệnh khác: `npm test` (chạy kiểm thử), `npm run build` (đóng gói và
 2. Upload mã nguồn (giải nén gói zip này, **không** đưa thư mục `node_modules`, `dist` và file `.env` lên):
    ```bash
    cd haic-site-report
-   git init && git add . && git commit -m "HAIC SITE REPORT v0.1"
+   git init && git add . && git commit -m "HAIC SITE REPORT v0.2"
    git branch -M main
    git remote add origin https://github.com/<TÀI-KHOẢN>/haic-site-report.git
    git push -u origin main
