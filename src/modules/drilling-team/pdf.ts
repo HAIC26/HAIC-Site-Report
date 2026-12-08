@@ -3,9 +3,10 @@
  * để không cắt đôi một dòng. Thư viện nặng chỉ tải khi bấm xuất.
  */
 export async function exportLongPdf(root: HTMLElement, filename: string): Promise<void> {
-  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+  const [{ renderPageCanvas }, { jsPDF }] = await Promise.all([import("@/modules/daily-report/export"), import("jspdf")]);
   const SCALE = 2;
-  const canvas = await html2canvas(root, { scale: SCALE, backgroundColor: "#ffffff", useCORS: true, logging: false });
+  if (document.fonts?.ready) await document.fonts.ready;
+  const canvas = await renderPageCanvas(root, SCALE); // html-to-image: chữ không bị lệch như html2canvas
   const rootTop = root.getBoundingClientRect().top;
   const ratio = canvas.height / root.getBoundingClientRect().height; // px canvas / px css
   const pageH = Math.floor((canvas.width * 297) / 210); // chiều cao 1 trang theo px canvas
@@ -29,5 +30,6 @@ export async function exportLongPdf(root: HTMLElement, filename: string): Promis
     pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, (h * 210) / canvas.width, undefined, "FAST");
     y = end; page++;
   }
-  pdf.save(filename);
+  const { deliverPdf } = await import("@/modules/daily-report/export");
+  await deliverPdf(pdf, filename);
 }

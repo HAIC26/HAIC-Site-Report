@@ -21,7 +21,7 @@ export const auth = getAuth(app);
 // Bật bộ nhớ đệm IndexedDB: dữ liệu đã tải vẫn xem được khi mạng yếu/mất mạng tạm thời ở công trường.
 function createDb() {
   try {
-    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+    return initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
   } catch {
     return getFirestore(app);
   }

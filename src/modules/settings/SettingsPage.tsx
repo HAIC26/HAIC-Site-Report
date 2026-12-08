@@ -9,6 +9,7 @@ import { useProjects } from "@/app/providers/ProjectProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { useCollection } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { logActivity } from "@/core/activity";
 import { LanguageSwitcher, ThemeSwitcher } from "@/components/layout/Switchers";
 import { EmptyState, LoadingState, PageHeader } from "@/components/ui/Display";
@@ -96,7 +97,7 @@ function UsersSection() {
       const code = patch.status === "active" && u.status === "pending" ? "approved" : patch.status === "rejected" ? "rejected" : "updated";
       await logActivity(null, { uid: profile.uid, name: profile.name }, code, "user", `${u.name} <${u.email}>`);
       toast("success", t("set.userUpdated"));
-    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
   const created = (u: UserProfile) => { const d = (u.createdAt as unknown as { toDate?: () => Date } | null)?.toDate?.(); return d ? d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB") : "—"; };
 

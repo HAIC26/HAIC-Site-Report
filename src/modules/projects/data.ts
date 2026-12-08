@@ -74,20 +74,25 @@ export async function duplicateProject(src: Project, suffix: string, actor: Acto
 
 // ---------- Hố khoan ----------
 export type BoreholeForm = Omit<Borehole, "id" | "dailyLog">;
+/** Firestore không nhận giá trị undefined: bỏ các trường không nhập (ví dụ Đất/Đá để trống). */
+const dropUndefined = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+
 export async function addBorehole(projectId: string, form: BoreholeForm, actor: Actor) {
-  await addDoc(collection(db, "projects", projectId, "boreholes"), { ...form, dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  await addDoc(collection(db, "projects", projectId, "boreholes"), { ...dropUndefined(form), dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
   await logActivity(projectId, actor, "created", "borehole", form.name);
 }
 export async function addBoreholesBulk(projectId: string, forms: BoreholeForm[], actor: Actor) {
   for (let i = 0; i < forms.length; i += 400) {
     const batch = writeBatch(db);
-    forms.slice(i, i + 400).forEach((f) => batch.set(doc(collection(db, "projects", projectId, "boreholes")), { ...f, dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+    forms.slice(i, i + 400).forEach((f) => batch.set(doc(collection(db, "projects", projectId, "boreholes")), { ...dropUndefined(f), dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
     await batch.commit();
   }
   await logActivity(projectId, actor, "created", "borehole", `${forms.length} ×`);
 }
 export async function updateBorehole(projectId: string, id: string, form: Partial<BoreholeForm>, actor: Actor, label: string) {
-  await updateDoc(doc(db, "projects", projectId, "boreholes", id), { ...form, updatedAt: serverTimestamp() });
+  const patch: Record<string, unknown> = { ...dropUndefined(form), updatedAt: serverTimestamp() };
+  for (const k of ["soilM", "rockM"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
+  await updateDoc(doc(db, "projects", projectId, "boreholes", id), patch);
   await logActivity(projectId, actor, "updated", "borehole", label);
 }
 export async function deleteBorehole(projectId: string, id: string, actor: Actor, label: string) {

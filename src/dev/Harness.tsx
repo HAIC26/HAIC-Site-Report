@@ -29,7 +29,6 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = 
     config: { layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
-    activity: [{ time: "08:15", text: "Kỹ sư A: Cập nhật Khối lượng ngày — HK1" }, { time: "16:40", text: "Kỹ sư A: Cập nhật Kế hoạch ngày tiếp theo" }],
   };
 }
 

@@ -7,6 +7,7 @@ import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { EmptyState, ErrorState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select } from "@/components/ui/Form";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { dateKey } from "@/core/dates";
 import { orderBy } from "firebase/firestore";
 import { useCollection, useDocument } from "@/lib/useFirestore";
@@ -95,7 +96,7 @@ export default function DrillingLogPage() {
   const del = async (m: DrillMachine) => {
     if (!selectedId || !(await confirm({ message: t("drillLog.deleteMachineConfirm"), danger: true, confirmLabel: t("common.delete") }))) return;
     try { await deleteMachine(selectedId, m.id, actor, m.name || "—"); }
-    catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
 
   if (pLoading) return <LoadingState />;

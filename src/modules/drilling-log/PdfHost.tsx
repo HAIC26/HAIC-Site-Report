@@ -3,7 +3,7 @@ import { exportPdf } from "@/modules/daily-report/export";
 
 interface Job { node: ReactNode; filename: string; resolve: () => void; reject: (e: unknown) => void }
 
-/** Dựng tài liệu A4 ngoài màn hình rồi xuất PDF (jsPDF + html2canvas tải động khi bấm xuất). */
+/** Dựng tài liệu A4 ngoài màn hình rồi xuất PDF (jsPDF + html-to-image tải động khi bấm xuất). */
 export function usePdfExport() {
   const [job, setJob] = useState<Job | null>(null);
   const root = useRef<HTMLDivElement>(null);

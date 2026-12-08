@@ -6,6 +6,7 @@ import { useAuth } from "@/app/providers/AuthProvider";
 import { useProjects } from "@/app/providers/ProjectProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { displayDate } from "@/core/dates";
 import { EmptyState, ErrorState, LoadingState, PageHeader, ProgressBar } from "@/components/ui/Display";
 import type { Project } from "@/types";
@@ -51,7 +52,7 @@ export default function ProjectsPage() {
 
   const remove = async (p: Project) => {
     if (!(await confirm({ message: t("common.deleteConfirm", { name: p.name }), danger: true, confirmLabel: t("common.delete") }))) return;
-    try { await deleteProject(p, actor); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    try { await deleteProject(p, actor); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
   const dup = async (p: Project) => {
     try { await duplicateProject(p, t("project.duplicateSuffix"), actor); toast("success", t("project.duplicateDone")); }

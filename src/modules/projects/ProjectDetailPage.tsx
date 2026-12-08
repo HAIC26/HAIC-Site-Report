@@ -8,6 +8,7 @@ import { useProjects } from "@/app/providers/ProjectProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { useCollection } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { dateKey, displayDate } from "@/core/dates";
 import { EmptyState, ErrorState, LoadingState, PageHeader, PctBadge, StatCard, Tabs } from "@/components/ui/Display";
 import { DateInput, NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
@@ -71,7 +72,7 @@ export default function ProjectDetailPage() {
   if (!project) return <ErrorState text={t("project.empty")} />;
 
   const guard = async (fn: () => Promise<void>) => {
-    try { await fn(); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
   const setQty = (col: data.QtyCollection, itemId: string, v: number | null, label: string) => guard(() => data.setDailyQty(id, col, itemId, dKey, v, actor, label));
   const resetDay = async (col: data.QtyCollection, itemId: string, label: string) => {
@@ -213,7 +214,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
     try {
       await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
       onClose();
-    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); } finally { setBusy(false); }
+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
   };
   return (
     <Modal title={item ? t("bh.edit") : t("bh.add")} onClose={onClose}
@@ -251,7 +252,7 @@ function SurveyModal({ item, onClose, onSave }: { item?: SurveyItem; onClose: ()
     if (type === "custom" && !customLabel.trim()) { setErr(t("common.required")); return; }
     setBusy(true);
     try { await onSave({ type, customLabel: type === "custom" ? customLabel.trim() : "", unit: unit.trim(), contractQty: Number(contractQty.replace(",", ".")) || 0, assignee: assignee.trim() }); onClose(); }
-    catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); } finally { setBusy(false); }
+    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
   };
   return (
     <Modal title={item ? t("sv.edit") : t("sv.add")} onClose={onClose}

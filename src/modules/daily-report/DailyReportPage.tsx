@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { collection, doc, getDocs, limit, orderBy, query, setDoc, where } from "firebase/firestore";
+import { doc, setDoc } from "firebase/firestore";
 import { Copy, Eye, FileDown, FileText, Image as ImageIcon, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -8,8 +8,9 @@ import { useProjects } from "@/app/providers/ProjectProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { useCollection, useDocument } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { compressImage, ImageTooBigError } from "@/core/images";
-import { daysBetween, dateKey, displayDate, startEndOfDay } from "@/core/dates";
+import { daysBetween, dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
@@ -19,7 +20,7 @@ import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/share
 import { saveNextDayPlan } from "@/modules/projects/data";
 import type { TranslationKey } from "@/i18n";
 import { makeReportT, resolveReportLang } from "./reportLang";
-import { ReportDocument, buildSummaryText, type ActivityLine, type ReportData } from "./ReportDocument";
+import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
 import { SignaturePad } from "./SignaturePad";
 import { exportPdf, safeFileName } from "./export";
 
@@ -76,7 +77,7 @@ export default function DailyReportPage() {
   useEffect(() => { setPlan(project?.nextDayPlan?.[dKey] ?? ""); }, [project?.id, dKey, project?.nextDayPlan]);
   const savePlan = async (text: string) => {
     if (!project || !writable || text === (project.nextDayPlan?.[dKey] ?? "")) return;
-    try { await saveNextDayPlan(project.id, dKey, text, actor); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    try { await saveNextDayPlan(project.id, dKey, text, actor); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
   const commitPlan = () => void savePlan(plan);
 
@@ -124,7 +125,7 @@ export default function DailyReportPage() {
       if (what === "cfg") await setDoc(doc(db, "projects", selectedId, "assets", "reportConfig"), draftRef.current.config, { merge: true });
       if (what === "company") { await setDoc(doc(db, "settings", "company"), companyRef.current, { merge: true }); void logActivity(null, actor, "updated", "company", ""); }
       setSavedAt(new Date().toLocaleTimeString(lang === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
-    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
     finally { setSaving(false); }
   }, [selectedId, dKey, actor, lang, t, toast]);
   const schedule = useCallback((what: "meta" | "cfg" | "company") => {
@@ -165,28 +166,9 @@ export default function DailyReportPage() {
 
   const rLang = resolveReportLang(draft.config.reportLang, lang);
   const rT = useMemo(() => makeReportT(rLang), [rLang]);
-  const [activity, setActivity] = useState<ActivityLine[]>([]);
-  useEffect(() => {
-    if (!selectedId) { setActivity([]); return; }
-    let on = true;
-    const [a, b] = startEndOfDay(dKey);
-    getDocs(query(collection(db, "projects", selectedId, "activity"), where("ts", ">=", a), where("ts", "<", b), orderBy("ts", "asc"), limit(30)))
-      .then((snap) => {
-        if (!on) return;
-        setActivity(snap.docs.map((d) => {
-          const x = d.data();
-          const ts = x.ts?.toDate?.() as Date | undefined;
-          const act = x.actionCode ? rT(`act.${x.actionCode}` as TranslationKey) : "";
-          const ent = x.entityType ? rT(`entity.${x.entityType}` as TranslationKey) : "";
-          return { time: ts ? ts.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "", text: `${x.userName}: ${act} ${ent}${x.itemLabel ? ` — ${x.itemLabel}` : ""}` };
-        }));
-      }).catch(() => on && setActivity([]));
-    return () => { on = false; };
-  }, [selectedId, dKey, rT]);
-
   const reportData: ReportData | null = useMemo(() => project ? ({
-    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, activity, lang: rLang, t: rT,
-  }) : null, [project, dKey, rows, draft, company, plan, activity, rLang, rT]);
+    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT,
+  }) : null, [project, dKey, rows, draft, company, plan, rLang, rT]);
 
   const printRoot = useRef<HTMLDivElement>(null);
   const doExport = async () => {

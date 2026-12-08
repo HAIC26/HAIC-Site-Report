@@ -6,6 +6,7 @@ import { useAuth } from "@/app/providers/AuthProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { useCollection, useDocument } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
+import { errorMessage } from "@/core/errors";
 import { dateKey } from "@/core/dates";
 import type { CompanySettings } from "@/types";
 import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/ui/Display";
@@ -49,7 +50,7 @@ export default function MaterialsPage() {
   useEffect(() => { setPage(1); }, [q, cat]);
 
   const guard = async (fn: () => Promise<void>) => {
-    try { await fn(); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
   };
   const del = async (m: Material) => {
     if (await confirm({ message: t("common.deleteConfirm", { name: m.name || "—" }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteMaterial(m, actor));

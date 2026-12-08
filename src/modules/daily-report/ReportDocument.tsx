@@ -8,10 +8,9 @@ import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from 
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
-export interface ActivityLine { time: string; text: string }
 export interface ReportData {
   project: Project; dKey: string; rows: ProgressRow[]; meta: ReportMeta; config: ReportConfig;
-  company: CompanySettings; plan: string; activity: ActivityLine[]; lang: ReportLang; t: T;
+  company: CompanySettings; plan: string; lang: ReportLang; t: T;
 }
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
@@ -29,7 +28,6 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
   flow.push({ t: "block", name: "summary", units: 9 });
   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
-  if (d.activity.length) flow.push({ t: "block", name: "activity", units: 2.5 + d.activity.length });
   if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
   return { flow, geo, topo };
 }
@@ -176,7 +174,7 @@ function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; top
   );
 }
 
-function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "activity" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
   const { t } = d;
   if (name === "overall") {
     const avg = averagePct(d.rows);
@@ -199,14 +197,7 @@ function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summa
       <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt" }}>{d.plan || t("rp.noNextPlan")}</div>
     </div>
   );
-  return (
-    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
-      <div className="rpt-sec">{t("rp.sectionActivity")}</div>
-      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", fontSize: "8.5pt" }}>
-        {d.activity.map((a, i) => <div key={i}><b>{a.time}</b> — {a.text}</div>)}
-      </div>
-    </div>
-  );
+  return null;
 }
 
 /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
