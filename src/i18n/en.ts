@@ -197,6 +197,7 @@ const en: Record<TranslationKey, string> = {
   "rp.edit": "Edit",
   "rp.preview": "Preview",
   "rp.tabInfo": "Project & report",
+  "rp.tabData": "Data entry",
   "rp.tabLayout": "Site layout",
   "rp.tabSignature": "Signature",
   "rp.date": "Report date",

@@ -69,12 +69,12 @@ export function PageHeader({ title, actions, subtitle }: { title: string; action
   );
 }
 
-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void }) {
+export function Tabs<T extends string>({ tabs, value, onChange, compact }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; compact?: boolean }) {
   return (
     <div role="tablist" className="flex overflow-x-auto border-b border-line">
       {tabs.map((tb) => (
         <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)}
-          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 font-semibold transition-colors ${value === tb.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
+          className={`flex shrink-0 items-center border-b-2 py-2.5 font-semibold transition-colors ${compact ? "gap-1 px-1.5 text-[13px]" : "gap-2 px-4"} ${value === tb.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
           {tb.icon}{tb.label}
         </button>
       ))}

@@ -3,7 +3,7 @@ import type { CompanySettings, Project, ReportConfig, ReportMeta } from "@/types
 import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
-import { averagePct, groupStats, statusOf, type ProgressRow } from "@/modules/projects/progress";
+import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
 import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
@@ -26,7 +26,6 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
   if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
-  flow.push({ t: "block", name: "summary", units: 9 });
   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
   if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
   return { flow, geo, topo };
@@ -78,10 +77,10 @@ function ReportHeader({ d }: { d: ReportData }) {
           </tr>
         </tbody>
       </table>
-      <table className="rpt-tbl" style={{ marginTop: "-1px" }}>
+      <table className="rpt-tbl" style={{ marginTop: "-2px" }}>
         <tbody>
-          <tr><td style={{ ...cell, width: "22%", fontWeight: 700 }}>{t("rp.projectLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.name}</td></tr>
-          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.locationLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.location || ""}</td></tr>
+          <tr><td style={{ ...cell, width: "22%", fontWeight: 700 }}>{t("rp.projectLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic", fontWeight: 700 }}>{project.name}</td></tr>
+          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.locationLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic", fontWeight: 700 }}>{project.location || ""}</td></tr>
           <tr>
             <td style={{ ...cell, fontWeight: 700 }}>{t("rp.engineerLabel")}:</td><td style={{ width: "30%", fontWeight: 600 }}>{meta.engineer || ""}</td>
             <td style={{ ...cell, width: "14%", fontWeight: 700 }}>{t("rp.weatherLabel")}:</td><td>{meta.weather || ""}</td>
@@ -156,25 +155,7 @@ function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[
   );
 }
 
-function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; topo: ProgressRow[] }) {
-  const { t } = d;
-  const line = (label: string, rows: ProgressRow[]) => {
-    const s = groupStats(rows);
-    return <tr key={label}><td style={{ fontWeight: 600 }}>{label}</td><td className="ctr">{s.count}</td><td className="ctr">{s.done}</td><td className="ctr">{s.inProgress}</td><td className="ctr">{s.notStarted}</td><td className="num" style={{ fontWeight: 700 }}>{s.avg.toFixed(1)}%</td></tr>;
-  };
-  return (
-    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
-      <div className="rpt-sec">{t("rp.sectionSummary")}</div>
-      <table className="rpt-tbl">
-        <thead><tr><th>{t("rp.col.group")}</th><th>{t("rp.col.count")}</th><th>{t("rp.col.done")}</th><th>{t("rp.col.inProgress")}</th><th>{t("rp.col.notStarted")}</th><th>{t("rp.col.avg")}</th></tr></thead>
-        <tbody>{geo.length > 0 && line(t("rp.groupGeo"), geo)}{topo.length > 0 && line(t("rp.groupTopo"), topo)}</tbody>
-      </table>
-      <div style={{ fontSize: "7.5pt", fontStyle: "italic", color: "#444", marginTop: "1mm", whiteSpace: "pre-line" }}>{t("rp.avgNote")}</div>
-    </div>
-  );
-}
-
-function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+function Block({ d, name }: { d: ReportData; name: "overall" | "plan" | "signature" }) {
   const { t } = d;
   if (name === "overall") {
     const avg = averagePct(d.rows);
@@ -189,12 +170,11 @@ function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summa
       </div>
     );
   }
-  if (name === "summary") return <SummaryBlock d={d} geo={geo} topo={topo} />;
   if (name === "signature") return <Signature d={d} />;
   if (name === "plan") return (
     <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
       <div className="rpt-sec">{t("rp.sectionNext")}</div>
-      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt" }}>{d.plan || t("rp.noNextPlan")}</div>
+      <div className="rpt-box" style={{ padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt", textAlign: "center" }}>{d.plan || t("rp.noNextPlan")}</div>
     </div>
   );
   return null;
@@ -213,7 +193,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
     let i = 0;
     while (i < items.length) {
       const first = items[i];
-      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} geo={geo} topo={topo} />); i++; continue; }
+      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} />); i++; continue; }
       const table = first.item.table;
       const cont = first.item.t === "head" ? !!first.continued : true;
       const group: PageItem[] = [];
@@ -243,7 +223,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
       {hasLayoutPage && (
         <section className={`a4-page${d.lang === "both" ? " rpt-bi" : ""}`} data-page={total}>
           <div className="rpt-sec">{d.t("rp.sectionLayout")}</div>
-          <div style={{ border: "1px solid #1f2937", borderTop: 0, height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <div className="rpt-box" style={{ height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
             <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
           </div>
           <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>

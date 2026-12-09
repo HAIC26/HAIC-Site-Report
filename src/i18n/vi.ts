@@ -206,6 +206,7 @@ const vi = {
   "rp.edit": "Nhập liệu",
   "rp.preview": "Xem trước",
   "rp.tabInfo": "Dự án & báo cáo",
+  "rp.tabData": "Nhập liệu",
   "rp.tabLayout": "Mặt bằng",
   "rp.tabSignature": "Chữ ký",
   "rp.date": "Ngày báo cáo",

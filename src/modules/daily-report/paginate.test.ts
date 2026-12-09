@@ -5,7 +5,7 @@ const rows = (n: number, table: "geo" | "topo" = "geo"): FlowItem[] => Array.fro
 
 describe("paginate", () => {
   it("báo cáo ngắn nằm gọn trang 1", () => {
-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(5), { t: "block", name: "summary", units: 9 }]);
+    const pages = paginate([{ t: "head", table: "geo" }, ...rows(5), { t: "block", name: "plan", units: 9 }]);
     expect(pages).toHaveLength(1);
   });
   it("bảng dài sang trang mới, lặp lại tiêu đề cột và không mất dòng nào", () => {
@@ -19,9 +19,9 @@ describe("paginate", () => {
     }
   });
   it("khối (block) không bị cắt đôi: nếu không đủ chỗ thì chuyển sang trang sau", () => {
-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "summary", units: 12 }]);
+    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "plan", units: 12 }]);
     expect(pages).toHaveLength(2);
-    expect(pages[1][0].item).toMatchObject({ t: "block", name: "summary" });
+    expect(pages[1][0].item).toMatchObject({ t: "block", name: "plan" });
   });
   it("tiêu đề mục không bị bỏ lẻ cuối trang", () => {
     const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 4), { t: "head", table: "topo" }, ...rows(3, "topo")]);

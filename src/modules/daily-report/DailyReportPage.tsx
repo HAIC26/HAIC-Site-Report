@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { doc, setDoc } from "firebase/firestore";
-import { Copy, Eye, FileDown, FileText, Image as ImageIcon, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
+import { Copy, Eye, FileDown, FileText, Image as ImageIcon, Mountain, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useAuth } from "@/app/providers/AuthProvider";
@@ -10,7 +10,7 @@ import { useCollection, useDocument } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
 import { errorMessage } from "@/core/errors";
 import { compressImage, ImageTooBigError } from "@/core/images";
-import { daysBetween, dateKey, displayDate } from "@/core/dates";
+import { dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
@@ -22,9 +22,11 @@ import type { TranslationKey } from "@/i18n";
 import { makeReportT, resolveReportLang } from "./reportLang";
 import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
 import { SignaturePad } from "./SignaturePad";
+import { DataEntryPanel } from "./DataEntryPanel";
+import { isLegacyReportNo, nextReportNo } from "./reportNo";
 import { exportPdf, safeFileName } from "./export";
 
-type EditTab = "info" | "layout" | "sign";
+type EditTab = "info" | "data" | "layout" | "sign";
 interface Draft { meta: ReportMeta; config: ReportConfig }
 
 /** Co bản xem trước A4 (794px) vừa khung chứa. */
@@ -69,6 +71,7 @@ export default function DailyReportPage() {
 
   const bhs = useCollection<Borehole>(selectedId ? `projects/${selectedId}/boreholes` : null);
   const svs = useCollection<SurveyItem>(selectedId ? `projects/${selectedId}/surveyItems` : null);
+  const reports = useCollection<ReportMeta & { id: string }>(selectedId ? `projects/${selectedId}/reports` : null);
   const remoteMeta = useDocument<ReportMeta>(selectedId ? `projects/${selectedId}/reports/${dKey}` : null);
   const remoteCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
   const remoteCompany = useDocument<CompanySettings>("settings/company");
@@ -87,22 +90,24 @@ export default function DailyReportPage() {
   const draftRef = useRef(draft); draftRef.current = draft;
   const companyRef = useRef(company); companyRef.current = company;
 
-  // Mặc định cho ngày chưa có báo cáo: số BC theo ngày bắt đầu dự án, kỹ sư = kỹ sư hiện trường của dự án.
+  // Mặc định cho ngày chưa có báo cáo: số BC = DR-01 rồi tự tăng theo số báo cáo đã có ở các ngày trước; kỹ sư = kỹ sư hiện trường của dự án.
   const defaultsFor = useCallback((): ReportMeta => {
-    let reportNo = "BCN-01";
-    if (project?.startDateSite) reportNo = `BCN-${String(Math.max(1, daysBetween(project.startDateSite, dKey) + 1)).padStart(2, "0")}`;
-    return { reportNo, engineer: project?.siteEngineer ?? "", signDate: dKey };
-  }, [project?.startDateSite, project?.siteEngineer, dKey]);
+    const earlier = reports.data.filter((r) => r.id < dKey).map((r) => r.reportNo);
+    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", signDate: dKey };
+  }, [reports.data, project?.siteEngineer, dKey]);
 
   // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
   useEffect(() => {
-    if (!selectedId || remoteMeta.loading) return;
+    if (!selectedId || remoteMeta.loading || reports.loading) return;
     const key = `${selectedId}:${dKey}`;
     if (hydrated.current.meta === key) return;
     hydrated.current.meta = key;
-    setDraft((d) => ({ ...d, meta: { ...defaultsFor(), ...(remoteMeta.data ?? {}) } }));
+    const defaults = defaultsFor();
+    const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
+    if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
+    setDraft((d) => ({ ...d, meta }));
     hist.current = []; setCanUndo(false);
-  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, defaultsFor]);
+  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, defaultsFor]);
   useEffect(() => {
     if (!selectedId || remoteCfg.loading) return;
     if (hydrated.current.cfg === selectedId) return;
@@ -194,6 +199,7 @@ export default function DailyReportPage() {
   if (!project || !reportData) return <><PageHeader title={t("rp.title")} /><div className="card"><EmptyState text={t("rp.noProject")} /></div></>;
 
   const ro = !writable;
+  const wide = editTab === "data";
   const m = draft.meta, c = draft.config;
   const templates: [TranslationKey, string][] = [["rp.tpl.continueDrilling", ""], ["rp.tpl.moveRig", ""], ["rp.tpl.continueSurvey", ""], ["rp.tpl.weatherStop", ""]];
 
@@ -201,10 +207,13 @@ export default function DailyReportPage() {
     <div className="card flex flex-col">
       <Tabs<EditTab> value={editTab} onChange={setEditTab} tabs={[
         { id: "info", label: t("rp.tabInfo"), icon: <FileText size={16} /> },
+        { id: "data", label: t("rp.tabData"), icon: <Mountain size={16} /> },
         { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
         { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
-      ]} />
+      ]} compact />
       <div className="flex flex-col gap-4 p-3">
+        {editTab === "data" && <DataEntryPanel project={project} dKey={dKey} writable={writable} actor={actor} bhs={bhs} svs={svs} rows={rows} />}
+
         {editTab === "info" && (<>
           <div className="grid gap-3 sm:grid-cols-2">
             <TextInput className="sm:col-span-2" label={t("rp.reportTitle")} value={m.title ?? ""} placeholder={t("rp.reportTitleDefault")} onChange={(e) => setMeta({ title: e.target.value })} disabled={ro} maxLength={150} />
@@ -303,9 +312,10 @@ export default function DailyReportPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(340px,430px)_minmax(0,1fr)]">
+      {/* Tab "Nhập liệu" cần bảng rộng: chiếm hết chiều ngang, ẩn bản xem trước trên máy tính. */}
+      <div className={`grid gap-4 ${wide ? "" : "lg:grid-cols-[minmax(340px,460px)_minmax(0,1fr)]"}`}>
         <div className={mobileView === "edit" ? "" : "hidden lg:block"}>{editor}</div>
-        <div className={`min-w-0 rounded-lg bg-bg-2 p-2 ${mobileView === "preview" ? "" : "hidden lg:block"}`}>
+        <div className={`min-w-0 rounded-lg bg-bg-2 p-2 ${mobileView === "preview" ? (wide ? "lg:hidden" : "") : (wide ? "hidden" : "hidden lg:block")}`}>
           <ScaledPages><ReportDocument data={reportData} /></ScaledPages>
         </div>
       </div>

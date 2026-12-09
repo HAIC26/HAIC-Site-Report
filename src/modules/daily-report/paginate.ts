@@ -8,7 +8,7 @@ export type FlowItem =
   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
   | { t: "row"; table: TableKind; index: number }          // 1 dòng dữ liệu (index trong bảng của nó)
   | { t: "groupAvg"; table: TableKind }                    // dòng "tiến độ trung bình nhóm"
-  | { t: "block"; name: "overall" | "summary" | "plan" | "signature"; units: number };
+  | { t: "block"; name: "overall" | "plan" | "signature"; units: number };
 
 export const PAGE_CAPACITY = 47;   // tổng đơn vị dòng khả dụng trên một trang A4
 export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin dự án) chỉ ở trang 1

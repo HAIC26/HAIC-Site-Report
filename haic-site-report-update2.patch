@@ -1,0 +1,1637 @@
+diff --git a/haic-site-report-fixes.patch b/haic-site-report-fixes.patch
+deleted file mode 100644
+index 399cec6..0000000
+--- a/haic-site-report-fixes.patch
++++ /dev/null
+@@ -1,635 +0,0 @@
+-diff --git a/package-lock.json b/package-lock.json
+-index d15a83f..8c08f4c 100644
+---- a/package-lock.json
+-+++ b/package-lock.json
+-@@ -1,15 +1,15 @@
+- {
+-   "name": "haic-site-report",
+--  "version": "0.1.0",
+-+  "version": "0.2.0",
+-   "lockfileVersion": 3,
+-   "requires": true,
+-   "packages": {
+-     "": {
+-       "name": "haic-site-report",
+--      "version": "0.1.0",
+-+      "version": "0.2.0",
+-       "dependencies": {
+-         "firebase": "^10.14.1",
+--        "html2canvas": "^1.4.1",
+-+        "html-to-image": "^1.11.13",
+-         "jspdf": "^2.5.2",
+-         "lucide-react": "^0.460.0",
+-         "react": "^18.3.1",
+-@@ -2188,6 +2188,7 @@
+-       "resolved": "https://registry.npmjs.org/base64-arraybuffer/-/base64-arraybuffer-1.0.2.tgz",
+-       "integrity": "sha512-I3yl4r9QB5ZRY3XuJVEPfc2XhZO6YweFPI+UovAzn+8/hb3oJ6lnysaFcjVpkCPfVWFUDvoZ8kmVDP7WyRtYtQ==",
+-       "license": "MIT",
+-+      "optional": true,
+-       "engines": {
+-         "node": ">= 0.6.0"
+-       }
+-@@ -2472,6 +2473,7 @@
+-       "resolved": "https://registry.npmjs.org/css-line-break/-/css-line-break-2.1.0.tgz",
+-       "integrity": "sha512-FHcKFCZcAha3LwfVBhCQbW2nCNbkZXn7KVUJcsT5/P8YmfsVja0FMPJr0B903j/E69HUphKiV9iQArX8SDYA4w==",
+-       "license": "MIT",
+-+      "optional": true,
+-       "dependencies": {
+-         "utrie": "^1.0.2"
+-       }
+-@@ -2843,11 +2845,18 @@
+-         "node": ">= 0.4"
+-       }
+-     },
+-+    "node_modules/html-to-image": {
+-+      "version": "1.11.13",
+-+      "resolved": "https://registry.npmjs.org/html-to-image/-/html-to-image-1.11.13.tgz",
+-+      "integrity": "sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==",
+-+      "license": "MIT"
+-+    },
+-     "node_modules/html2canvas": {
+-       "version": "1.4.1",
+-       "resolved": "https://registry.npmjs.org/html2canvas/-/html2canvas-1.4.1.tgz",
+-       "integrity": "sha512-fPU6BHNpsyIhr8yyMpTLLxAbkaK8ArIBcmZIRiBLiDhjeqvXolaEmDGmELFuX9I4xDcaKKcJl+TKZLqruBbmWA==",
+-       "license": "MIT",
+-+      "optional": true,
+-       "dependencies": {
+-         "css-line-break": "^2.1.0",
+-         "text-segmentation": "^1.0.3"
+-@@ -3869,6 +3878,7 @@
+-       "resolved": "https://registry.npmjs.org/text-segmentation/-/text-segmentation-1.0.3.tgz",
+-       "integrity": "sha512-iOiPUo/BGnZ6+54OsWxZidGCsdU8YbE4PSpdPinp7DeMtUJNJBoJ/ouUSTJjHkh1KntHaltHl/gDs2FC4i5+Nw==",
+-       "license": "MIT",
+-+      "optional": true,
+-       "dependencies": {
+-         "utrie": "^1.0.2"
+-       }
+-@@ -4086,6 +4096,7 @@
+-       "resolved": "https://registry.npmjs.org/utrie/-/utrie-1.0.2.tgz",
+-       "integrity": "sha512-1MLa5ouZiOmQzUbjbu9VmjLzn1QLXBhwpUa7kdLUQK+KQ5KA9I1vk5U4YHe/X2Ch7PYnJfWuWT+VbuxbGwljhw==",
+-       "license": "MIT",
+-+      "optional": true,
+-       "dependencies": {
+-         "base64-arraybuffer": "^1.0.2"
+-       }
+-diff --git a/package.json b/package.json
+-index 9a09725..f53ebc4 100644
+---- a/package.json
+-+++ b/package.json
+-@@ -12,7 +12,7 @@
+-   },
+-   "dependencies": {
+-     "firebase": "^10.14.1",
+--    "html2canvas": "^1.4.1",
+-+    "html-to-image": "^1.11.13",
+-     "jspdf": "^2.5.2",
+-     "lucide-react": "^0.460.0",
+-     "react": "^18.3.1",
+-diff --git a/src/core/errors.ts b/src/core/errors.ts
+-new file mode 100644
+-index 0000000..f52f596
+---- /dev/null
+-+++ b/src/core/errors.ts
+-@@ -0,0 +1,7 @@
+-+type MsgKey = "common.permissionDenied" | "common.saveFailed";
+-+
+-+/** Chọn thông báo lỗi đúng với nguyên nhân: chỉ báo "không có quyền" khi Firestore thật sự từ chối quyền. */
+-+export function errorMessage(e: unknown, t: (key: MsgKey) => string): string {
+-+  const code = (e as { code?: string } | null)?.code ?? "";
+-+  return code === "permission-denied" || code === "unauthenticated" ? t("common.permissionDenied") : t("common.saveFailed");
+-+}
+-diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+-index d28014e..e91b194 100644
+---- a/src/dev/Harness.tsx
+-+++ b/src/dev/Harness.tsx
+-@@ -29,7 +29,6 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+-     config: { layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+-     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+-     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+--    activity: [{ time: "08:15", text: "Kỹ sư A: Cập nhật Khối lượng ngày — HK1" }, { time: "16:40", text: "Kỹ sư A: Cập nhật Kế hoạch ngày tiếp theo" }],
+-   };
+- }
+- 
+-diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+-index 2b591bb..8497a11 100644
+---- a/src/i18n/en.ts
+-+++ b/src/i18n/en.ts
+-@@ -38,6 +38,7 @@ const en: Record<TranslationKey, string> = {
+-   "common.remove": "Remove",
+-   "common.none": "None",
+-   "common.permissionDenied": "You do not have permission to do this",
+-+  "common.saveFailed": "Could not save. Please check the data and your connection, then try again.",
+-   "common.deleteConfirm": "Are you sure you want to delete \"{name}\"? This cannot be undone.",
+-   "common.page": "Page {n}",
+-   "common.prev": "Previous",
+-@@ -219,7 +220,6 @@ const en: Record<TranslationKey, string> = {
+-   "rp.sectionTopo": "II. TOPOGRAPHIC SURVEY PROGRESS",
+-   "rp.sectionSummary": "SUMMARY BY WORK GROUP",
+-   "rp.sectionNext": "NEXT DAY PLAN & REMARKS",
+--  "rp.sectionActivity": "ACTIVITIES OF THE DAY",
+-   "rp.sectionLayout": "SURVEY AREA LAYOUT PLAN",
+-   "rp.col.no": "No.",
+-   "rp.col.item": "Work item",
+-diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+-index 1144c37..719464a 100644
+---- a/src/i18n/vi.ts
+-+++ b/src/i18n/vi.ts
+-@@ -37,6 +37,7 @@ const vi = {
+-   "common.remove": "Gỡ bỏ",
+-   "common.none": "Không có",
+-   "common.permissionDenied": "Bạn không có quyền thực hiện thao tác này",
+-+  "common.saveFailed": "Lưu không thành công. Vui lòng kiểm tra dữ liệu/kết nối mạng và thử lại.",
+-   "common.deleteConfirm": "Bạn có chắc muốn xóa \"{name}\"? Thao tác này không thể hoàn tác.",
+-   "common.page": "Trang {n}",
+-   "common.prev": "Trước",
+-@@ -228,7 +229,6 @@ const vi = {
+-   "rp.sectionTopo": "II. TIẾN ĐỘ KHẢO SÁT ĐỊA HÌNH",
+-   "rp.sectionSummary": "TỔNG HỢP THEO NHÓM CÔNG VIỆC",
+-   "rp.sectionNext": "KẾ HOẠCH NGÀY TIẾP THEO & GHI CHÚ",
+--  "rp.sectionActivity": "HOẠT ĐỘNG TRONG NGÀY",
+-   "rp.sectionLayout": "MẶT BẰNG KHU VỰC KHẢO SÁT",
+-   "rp.col.no": "STT",
+-   "rp.col.item": "Hạng mục",
+-diff --git a/src/lib/firebase.ts b/src/lib/firebase.ts
+-index 3edee1e..4a49145 100644
+---- a/src/lib/firebase.ts
+-+++ b/src/lib/firebase.ts
+-@@ -21,7 +21,7 @@ export const auth = getAuth(app);
+- // Bật bộ nhớ đệm IndexedDB: dữ liệu đã tải vẫn xem được khi mạng yếu/mất mạng tạm thời ở công trường.
+- function createDb() {
+-   try {
+--    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+-+    return initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
+-   } catch {
+-     return getFirestore(app);
+-   }
+-diff --git a/src/lib/paste.test.ts b/src/lib/paste.test.ts
+-index 0c96667..9bf9878 100644
+---- a/src/lib/paste.test.ts
+-+++ b/src/lib/paste.test.ts
+-@@ -12,3 +12,23 @@ describe("parseBoreholePaste", () => {
+-     expect(parseBoreholePaste("\t5\nHK3\t5")).toHaveLength(1);
+-   });
+- });
+-+
+-+describe("parseBoreholePaste – nhập cách nhau bằng dấu cách / dấu ;", () => {
+-+  it("6 giá trị cách nhau bằng dấu cách", () => {
+-+    const r = parseBoreholePaste("123123 123123 123123 123123 123123 123123");
+-+    expect(r).toEqual([{ name: "123123", contractVolume: 123123, coordN: "123123", coordE: "123123", elevation: "123123", team: "123123" }]);
+-+  });
+-+  it("nhiều dấu cách liền nhau, tên đội có dấu cách, nhiều dòng", () => {
+-+    const r = parseBoreholePaste("BH-01   30,5  1209772.92 463967.98  40.05  Đội khoan A\nBH-02 20");
+-+    expect(r[0]).toEqual({ name: "BH-01", contractVolume: 30.5, coordN: "1209772.92", coordE: "463967.98", elevation: "40.05", team: "Đội khoan A" });
+-+    expect(r[1]).toMatchObject({ name: "BH-02", contractVolume: 20, coordN: "", team: "" });
+-+  });
+-+  it("tách theo dấu chấm phẩy và bỏ dòng tiêu đề", () => {
+-+    const r = parseBoreholePaste("Tên;KL;X;Y;Z;Đội\nHK1;12;1;2;3;Đội B");
+-+    expect(r).toHaveLength(1);
+-+    expect(r[0].team).toBe("Đội B");
+-+  });
+-+  it("Tab vẫn giữ tên có dấu cách", () => {
+-+    expect(parseBoreholePaste("BH 01\t10")[0]).toMatchObject({ name: "BH 01", contractVolume: 10 });
+-+  });
+-+});
+-diff --git a/src/lib/paste.ts b/src/lib/paste.ts
+-index 8e92319..64c0aa2 100644
+---- a/src/lib/paste.ts
+-+++ b/src/lib/paste.ts
+-@@ -1,16 +1,33 @@
+--/** Phân tích dữ liệu dán từ Excel (các cột cách nhau bằng Tab). */
+-+/** Phân tích dữ liệu dán từ Excel. Các cột cách nhau bằng Tab (Excel), dấu ";" hoặc dấu cách. */
+- export interface PastedBorehole { name: string; contractVolume: number; coordN: string; coordE: string; elevation: string; team: string }
+- 
+--const num = (s: string) => { const n = Number(String(s ?? "").trim().replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+-+const COLS = 6;
+-+const toNum = (s: string) => Number(String(s ?? "").trim().replace(",", "."));
+-+const num = (s: string) => { const n = toNum(s); return Number.isFinite(n) ? n : 0; };
+-+
+-+/**
+-+ * Tách một dòng thành các ô.
+-+ * - Có Tab (copy từ Excel) -> tách theo Tab, giữ nguyên tên có dấu cách.
+-+ * - Có ";" -> tách theo ";".
+-+ * - Còn lại (gõ tay, cách nhau bằng dấu cách) -> tách theo khoảng trắng: 5 ô đầu là Tên, Khối lượng, X, Y, Z;
+-+ *   phần còn lại gộp thành Đội khoan (tên đội có thể có dấu cách).
+-+ */
+-+function splitLine(line: string): string[] {
+-+  if (line.includes("\t")) return line.split("\t");
+-+  if (line.includes(";")) return line.split(";");
+-+  const t = line.trim().split(/\s+/).filter(Boolean);
+-+  if (t.length <= COLS) return t;
+-+  return [...t.slice(0, COLS - 1), t.slice(COLS - 1).join(" ")];
+-+}
+- 
+- /** Thứ tự cột: Tên | Khối lượng HĐ (m) | X | Y | Z | Đội khoan. Bỏ dòng tiêu đề nếu cột 2 không phải số. */
+- export function parseBoreholePaste(text: string): PastedBorehole[] {
+--  const rows = text.split(/\r?\n/).map((l) => l.split("\t")).filter((c) => c.some((x) => x.trim() !== ""));
+-+  const rows = text.split(/\r?\n/).map(splitLine).filter((c) => c.some((x) => x.trim() !== ""));
+-   const out: PastedBorehole[] = [];
+-   rows.forEach((c, i) => {
+-     const name = (c[0] ?? "").trim();
+-     if (!name) return;
+--    if (i === 0 && c[1] !== undefined && c[1].trim() !== "" && !Number.isFinite(Number(c[1].trim().replace(",", ".")))) return; // dòng tiêu đề
+-+    if (i === 0 && c[1] !== undefined && c[1].trim() !== "" && !Number.isFinite(toNum(c[1]))) return; // dòng tiêu đề
+-     out.push({ name, contractVolume: num(c[1] ?? ""), coordN: (c[2] ?? "").trim(), coordE: (c[3] ?? "").trim(), elevation: (c[4] ?? "").trim(), team: (c[5] ?? "").trim() });
+-   });
+-   return out;
+-diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+-index 8e6703a..7b55f02 100644
+---- a/src/modules/daily-report/DailyReportPage.tsx
+-+++ b/src/modules/daily-report/DailyReportPage.tsx
+-@@ -1,5 +1,5 @@
+- import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+--import { collection, doc, getDocs, limit, orderBy, query, setDoc, where } from "firebase/firestore";
+-+import { doc, setDoc } from "firebase/firestore";
+- import { Copy, Eye, FileDown, FileText, Image as ImageIcon, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
+- import { db } from "@/lib/firebase";
+- import { useT } from "@/app/providers/LanguageProvider";
+-@@ -8,8 +8,9 @@ import { useProjects } from "@/app/providers/ProjectProvider";
+- import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { useCollection, useDocument } from "@/lib/useFirestore";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { compressImage, ImageTooBigError } from "@/core/images";
+--import { daysBetween, dateKey, displayDate, startEndOfDay } from "@/core/dates";
+-+import { daysBetween, dateKey, displayDate } from "@/core/dates";
+- import { logActivity } from "@/core/activity";
+- import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+- import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+-@@ -19,7 +20,7 @@ import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/share
+- import { saveNextDayPlan } from "@/modules/projects/data";
+- import type { TranslationKey } from "@/i18n";
+- import { makeReportT, resolveReportLang } from "./reportLang";
+--import { ReportDocument, buildSummaryText, type ActivityLine, type ReportData } from "./ReportDocument";
+-+import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
+- import { SignaturePad } from "./SignaturePad";
+- import { exportPdf, safeFileName } from "./export";
+- 
+-@@ -76,7 +77,7 @@ export default function DailyReportPage() {
+-   useEffect(() => { setPlan(project?.nextDayPlan?.[dKey] ?? ""); }, [project?.id, dKey, project?.nextDayPlan]);
+-   const savePlan = async (text: string) => {
+-     if (!project || !writable || text === (project.nextDayPlan?.[dKey] ?? "")) return;
+--    try { await saveNextDayPlan(project.id, dKey, text, actor); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    try { await saveNextDayPlan(project.id, dKey, text, actor); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+-   const commitPlan = () => void savePlan(plan);
+- 
+-@@ -124,7 +125,7 @@ export default function DailyReportPage() {
+-       if (what === "cfg") await setDoc(doc(db, "projects", selectedId, "assets", "reportConfig"), draftRef.current.config, { merge: true });
+-       if (what === "company") { await setDoc(doc(db, "settings", "company"), companyRef.current, { merge: true }); void logActivity(null, actor, "updated", "company", ""); }
+-       setSavedAt(new Date().toLocaleTimeString(lang === "vi" ? "vi-VN" : "en-GB", { hour: "2-digit", minute: "2-digit" }));
+--    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-     finally { setSaving(false); }
+-   }, [selectedId, dKey, actor, lang, t, toast]);
+-   const schedule = useCallback((what: "meta" | "cfg" | "company") => {
+-@@ -165,28 +166,9 @@ export default function DailyReportPage() {
+- 
+-   const rLang = resolveReportLang(draft.config.reportLang, lang);
+-   const rT = useMemo(() => makeReportT(rLang), [rLang]);
+--  const [activity, setActivity] = useState<ActivityLine[]>([]);
+--  useEffect(() => {
+--    if (!selectedId) { setActivity([]); return; }
+--    let on = true;
+--    const [a, b] = startEndOfDay(dKey);
+--    getDocs(query(collection(db, "projects", selectedId, "activity"), where("ts", ">=", a), where("ts", "<", b), orderBy("ts", "asc"), limit(30)))
+--      .then((snap) => {
+--        if (!on) return;
+--        setActivity(snap.docs.map((d) => {
+--          const x = d.data();
+--          const ts = x.ts?.toDate?.() as Date | undefined;
+--          const act = x.actionCode ? rT(`act.${x.actionCode}` as TranslationKey) : "";
+--          const ent = x.entityType ? rT(`entity.${x.entityType}` as TranslationKey) : "";
+--          return { time: ts ? ts.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "", text: `${x.userName}: ${act} ${ent}${x.itemLabel ? ` — ${x.itemLabel}` : ""}` };
+--        }));
+--      }).catch(() => on && setActivity([]));
+--    return () => { on = false; };
+--  }, [selectedId, dKey, rT]);
+--
+-   const reportData: ReportData | null = useMemo(() => project ? ({
+--    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, activity, lang: rLang, t: rT,
+--  }) : null, [project, dKey, rows, draft, company, plan, activity, rLang, rT]);
+-+    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT,
+-+  }) : null, [project, dKey, rows, draft, company, plan, rLang, rT]);
+- 
+-   const printRoot = useRef<HTMLDivElement>(null);
+-   const doExport = async () => {
+-diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+-index 7596555..17afa15 100644
+---- a/src/modules/daily-report/ReportDocument.tsx
+-+++ b/src/modules/daily-report/ReportDocument.tsx
+-@@ -8,10 +8,9 @@ import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from
+- 
+- type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+- 
+--export interface ActivityLine { time: string; text: string }
+- export interface ReportData {
+-   project: Project; dKey: string; rows: ProgressRow[]; meta: ReportMeta; config: ReportConfig;
+--  company: CompanySettings; plan: string; activity: ActivityLine[]; lang: ReportLang; t: T;
+-+  company: CompanySettings; plan: string; lang: ReportLang; t: T;
+- }
+- 
+- const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
+-@@ -29,7 +28,6 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
+-   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+-   flow.push({ t: "block", name: "summary", units: 9 });
+-   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+--  if (d.activity.length) flow.push({ t: "block", name: "activity", units: 2.5 + d.activity.length });
+-   if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
+-   return { flow, geo, topo };
+- }
+-@@ -176,7 +174,7 @@ function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; top
+-   );
+- }
+- 
+--function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "activity" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+-+function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
+-   const { t } = d;
+-   if (name === "overall") {
+-     const avg = averagePct(d.rows);
+-@@ -199,14 +197,7 @@ function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summa
+-       <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt" }}>{d.plan || t("rp.noNextPlan")}</div>
+-     </div>
+-   );
+--  return (
+--    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+--      <div className="rpt-sec">{t("rp.sectionActivity")}</div>
+--      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", fontSize: "8.5pt" }}>
+--        {d.activity.map((a, i) => <div key={i}><b>{a.time}</b> — {a.text}</div>)}
+--      </div>
+--    </div>
+--  );
+-+  return null;
+- }
+- 
+- /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
+-diff --git a/src/modules/daily-report/export.ts b/src/modules/daily-report/export.ts
+-index 353b2f7..e720594 100644
+---- a/src/modules/daily-report/export.ts
+-+++ b/src/modules/daily-report/export.ts
+-@@ -1,14 +1,55 @@
+--/** Xuất PDF: thư viện nặng chỉ được tải khi người dùng bấm xuất. */
+-+/**
+-+ * Xuất PDF: thư viện nặng chỉ được tải khi người dùng bấm xuất.
+-+ *
+-+ * Mỗi trang A4 được chụp bằng html-to-image (dùng chính bộ dựng chữ của trình duyệt) rồi ghép vào PDF.
+-+ * Trước đây dùng html2canvas: nó tự vẽ lại chữ nên chữ trong ô bảng bị lệch xuống, "díu" vào đường kẻ.
+-+ */
+-+export async function renderPageCanvas(page: HTMLElement, pixelRatio = 2): Promise<HTMLCanvasElement> {
+-+  const { toCanvas } = await import("html-to-image");
+-+  const width = page.offsetWidth;
+-+  const height = page.offsetHeight;
+-+  return toCanvas(page, {
+-+    pixelRatio, backgroundColor: "#ffffff", width, height,
+-+    // Bỏ bóng đổ của trang (chỉ dùng để xem trên màn hình) để không lẫn vào bản PDF.
+-+    style: { boxShadow: "none", margin: "0" },
+-+  });
+-+}
+-+
+-+/**
+-+ * Giao file PDF cho người dùng.
+-+ * - Điện thoại/máy tính bảng: mở bảng chia sẻ của hệ điều hành CHỈ với file PDF (không kèm liên kết/văn bản)
+-+ *   để gửi thẳng qua Zalo, Telegram, Mail... Nếu trình duyệt không cho chia sẻ thì tải file về.
+-+ * - Máy tính: tải file về.
+-+ * Không dùng pdf.save() vì trên iPhone nó mở PDF trong tab mới (địa chỉ blob:) nên bảng chia sẻ kèm cả liên kết.
+-+ */
+-+export async function deliverPdf(pdf: import("jspdf").jsPDF, filename: string): Promise<void> {
+-+  const blob = pdf.output("blob");
+-+  const file = new File([blob], filename, { type: "application/pdf" });
+-+  const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
+-+  const isTouch = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+-+  if (isTouch && typeof nav.share === "function" && nav.canShare?.({ files: [file] })) {
+-+    try { await nav.share({ files: [file] }); return; }
+-+    catch (e) { if ((e as DOMException)?.name === "AbortError") return; /* người dùng đóng bảng chia sẻ */ }
+-+  }
+-+  const url = URL.createObjectURL(blob);
+-+  const a = document.createElement("a");
+-+  a.href = url; a.download = filename; a.rel = "noopener";
+-+  document.body.appendChild(a); a.click(); a.remove();
+-+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+-+}
+-+
+- export async function exportPdf(root: HTMLElement, filename: string): Promise<void> {
+--  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+-+  const { jsPDF } = await import("jspdf");
+-   const pages = Array.from(root.querySelectorAll<HTMLElement>(".a4-page"));
+-   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+-+  // Đợi font web nạp xong trước khi chụp để chữ không bị đổi font giữa chừng.
+-+  if (document.fonts?.ready) await document.fonts.ready;
+-   for (let i = 0; i < pages.length; i++) {
+--    const canvas = await html2canvas(pages[i], { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false });
+-+    const canvas = await renderPageCanvas(pages[i]);
+-     if (i > 0) pdf.addPage();
+-     pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297, undefined, "FAST");
+-   }
+--  pdf.save(filename);
+-+  await deliverPdf(pdf, filename);
+- }
+- 
+- export function safeFileName(s: string): string {
+-diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+-index 2022af8..3c292ea 100644
+---- a/src/modules/daily-report/paginate.ts
+-+++ b/src/modules/daily-report/paginate.ts
+-@@ -8,7 +8,7 @@ export type FlowItem =
+-   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
+-   | { t: "row"; table: TableKind; index: number }          // 1 dòng dữ liệu (index trong bảng của nó)
+-   | { t: "groupAvg"; table: TableKind }                    // dòng "tiến độ trung bình nhóm"
+--  | { t: "block"; name: "overall" | "summary" | "plan" | "activity" | "signature"; units: number };
+-+  | { t: "block"; name: "overall" | "summary" | "plan" | "signature"; units: number };
+- 
+- export const PAGE_CAPACITY = 47;   // tổng đơn vị dòng khả dụng trên một trang A4
+- export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin dự án) chỉ ở trang 1
+-diff --git a/src/modules/drilling-log/DrillingLogPage.tsx b/src/modules/drilling-log/DrillingLogPage.tsx
+-index 3d86dcf..8c40633 100644
+---- a/src/modules/drilling-log/DrillingLogPage.tsx
+-+++ b/src/modules/drilling-log/DrillingLogPage.tsx
+-@@ -7,6 +7,7 @@ import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { EmptyState, ErrorState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+- import { DateInput, Select } from "@/components/ui/Form";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { dateKey } from "@/core/dates";
+- import { orderBy } from "firebase/firestore";
+- import { useCollection, useDocument } from "@/lib/useFirestore";
+-@@ -95,7 +96,7 @@ export default function DrillingLogPage() {
+-   const del = async (m: DrillMachine) => {
+-     if (!selectedId || !(await confirm({ message: t("drillLog.deleteMachineConfirm"), danger: true, confirmLabel: t("common.delete") }))) return;
+-     try { await deleteMachine(selectedId, m.id, actor, m.name || "—"); }
+--    catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+- 
+-   if (pLoading) return <LoadingState />;
+-diff --git a/src/modules/drilling-log/PdfHost.tsx b/src/modules/drilling-log/PdfHost.tsx
+-index 5ec40f8..ee71ae5 100644
+---- a/src/modules/drilling-log/PdfHost.tsx
+-+++ b/src/modules/drilling-log/PdfHost.tsx
+-@@ -3,7 +3,7 @@ import { exportPdf } from "@/modules/daily-report/export";
+- 
+- interface Job { node: ReactNode; filename: string; resolve: () => void; reject: (e: unknown) => void }
+- 
+--/** Dựng tài liệu A4 ngoài màn hình rồi xuất PDF (jsPDF + html2canvas tải động khi bấm xuất). */
+-+/** Dựng tài liệu A4 ngoài màn hình rồi xuất PDF (jsPDF + html-to-image tải động khi bấm xuất). */
+- export function usePdfExport() {
+-   const [job, setJob] = useState<Job | null>(null);
+-   const root = useRef<HTMLDivElement>(null);
+-diff --git a/src/modules/drilling-team/pdf.ts b/src/modules/drilling-team/pdf.ts
+-index c8943cd..e623d42 100644
+---- a/src/modules/drilling-team/pdf.ts
+-+++ b/src/modules/drilling-team/pdf.ts
+-@@ -3,9 +3,10 @@
+-  * để không cắt đôi một dòng. Thư viện nặng chỉ tải khi bấm xuất.
+-  */
+- export async function exportLongPdf(root: HTMLElement, filename: string): Promise<void> {
+--  const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
+-+  const [{ renderPageCanvas }, { jsPDF }] = await Promise.all([import("@/modules/daily-report/export"), import("jspdf")]);
+-   const SCALE = 2;
+--  const canvas = await html2canvas(root, { scale: SCALE, backgroundColor: "#ffffff", useCORS: true, logging: false });
+-+  if (document.fonts?.ready) await document.fonts.ready;
+-+  const canvas = await renderPageCanvas(root, SCALE); // html-to-image: chữ không bị lệch như html2canvas
+-   const rootTop = root.getBoundingClientRect().top;
+-   const ratio = canvas.height / root.getBoundingClientRect().height; // px canvas / px css
+-   const pageH = Math.floor((canvas.width * 297) / 210); // chiều cao 1 trang theo px canvas
+-@@ -29,5 +30,6 @@ export async function exportLongPdf(root: HTMLElement, filename: string): Promis
+-     pdf.addImage(slice.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, (h * 210) / canvas.width, undefined, "FAST");
+-     y = end; page++;
+-   }
+--  pdf.save(filename);
+-+  const { deliverPdf } = await import("@/modules/daily-report/export");
+-+  await deliverPdf(pdf, filename);
+- }
+-diff --git a/src/modules/materials/MaterialsPage.tsx b/src/modules/materials/MaterialsPage.tsx
+-index 420edff..c593b54 100644
+---- a/src/modules/materials/MaterialsPage.tsx
+-+++ b/src/modules/materials/MaterialsPage.tsx
+-@@ -6,6 +6,7 @@ import { useAuth } from "@/app/providers/AuthProvider";
+- import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { useCollection, useDocument } from "@/lib/useFirestore";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { dateKey } from "@/core/dates";
+- import type { CompanySettings } from "@/types";
+- import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/ui/Display";
+-@@ -49,7 +50,7 @@ export default function MaterialsPage() {
+-   useEffect(() => { setPage(1); }, [q, cat]);
+- 
+-   const guard = async (fn: () => Promise<void>) => {
+--    try { await fn(); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+-   const del = async (m: Material) => {
+-     if (await confirm({ message: t("common.deleteConfirm", { name: m.name || "—" }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteMaterial(m, actor));
+-diff --git a/src/modules/projects/ProjectDetailPage.tsx b/src/modules/projects/ProjectDetailPage.tsx
+-index 5a8f23e..3c4cb9a 100644
+---- a/src/modules/projects/ProjectDetailPage.tsx
+-+++ b/src/modules/projects/ProjectDetailPage.tsx
+-@@ -8,6 +8,7 @@ import { useProjects } from "@/app/providers/ProjectProvider";
+- import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { useCollection } from "@/lib/useFirestore";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { dateKey, displayDate } from "@/core/dates";
+- import { EmptyState, ErrorState, LoadingState, PageHeader, PctBadge, StatCard, Tabs } from "@/components/ui/Display";
+- import { DateInput, NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+-@@ -71,7 +72,7 @@ export default function ProjectDetailPage() {
+-   if (!project) return <ErrorState text={t("project.empty")} />;
+- 
+-   const guard = async (fn: () => Promise<void>) => {
+--    try { await fn(); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+-   const setQty = (col: data.QtyCollection, itemId: string, v: number | null, label: string) => guard(() => data.setDailyQty(id, col, itemId, dKey, v, actor, label));
+-   const resetDay = async (col: data.QtyCollection, itemId: string, label: string) => {
+-@@ -213,7 +214,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
+-     try {
+-       await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
+-       onClose();
+--    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); } finally { setBusy(false); }
+-+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
+-   };
+-   return (
+-     <Modal title={item ? t("bh.edit") : t("bh.add")} onClose={onClose}
+-@@ -251,7 +252,7 @@ function SurveyModal({ item, onClose, onSave }: { item?: SurveyItem; onClose: ()
+-     if (type === "custom" && !customLabel.trim()) { setErr(t("common.required")); return; }
+-     setBusy(true);
+-     try { await onSave({ type, customLabel: type === "custom" ? customLabel.trim() : "", unit: unit.trim(), contractQty: Number(contractQty.replace(",", ".")) || 0, assignee: assignee.trim() }); onClose(); }
+--    catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); } finally { setBusy(false); }
+-+    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
+-   };
+-   return (
+-     <Modal title={item ? t("sv.edit") : t("sv.add")} onClose={onClose}
+-diff --git a/src/modules/projects/ProjectsPage.tsx b/src/modules/projects/ProjectsPage.tsx
+-index 65cdf9f..6db58ac 100644
+---- a/src/modules/projects/ProjectsPage.tsx
+-+++ b/src/modules/projects/ProjectsPage.tsx
+-@@ -6,6 +6,7 @@ import { useAuth } from "@/app/providers/AuthProvider";
+- import { useProjects } from "@/app/providers/ProjectProvider";
+- import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { displayDate } from "@/core/dates";
+- import { EmptyState, ErrorState, LoadingState, PageHeader, ProgressBar } from "@/components/ui/Display";
+- import type { Project } from "@/types";
+-@@ -51,7 +52,7 @@ export default function ProjectsPage() {
+- 
+-   const remove = async (p: Project) => {
+-     if (!(await confirm({ message: t("common.deleteConfirm", { name: p.name }), danger: true, confirmLabel: t("common.delete") }))) return;
+--    try { await deleteProject(p, actor); } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    try { await deleteProject(p, actor); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+-   const dup = async (p: Project) => {
+-     try { await duplicateProject(p, t("project.duplicateSuffix"), actor); toast("success", t("project.duplicateDone")); }
+-diff --git a/src/modules/projects/data.ts b/src/modules/projects/data.ts
+-index 09e2486..b34fff9 100644
+---- a/src/modules/projects/data.ts
+-+++ b/src/modules/projects/data.ts
+-@@ -74,20 +74,25 @@ export async function duplicateProject(src: Project, suffix: string, actor: Acto
+- 
+- // ---------- Hố khoan ----------
+- export type BoreholeForm = Omit<Borehole, "id" | "dailyLog">;
+-+/** Firestore không nhận giá trị undefined: bỏ các trường không nhập (ví dụ Đất/Đá để trống). */
+-+const dropUndefined = <T extends object>(o: T): T => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as T;
+-+
+- export async function addBorehole(projectId: string, form: BoreholeForm, actor: Actor) {
+--  await addDoc(collection(db, "projects", projectId, "boreholes"), { ...form, dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+-+  await addDoc(collection(db, "projects", projectId, "boreholes"), { ...dropUndefined(form), dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+-   await logActivity(projectId, actor, "created", "borehole", form.name);
+- }
+- export async function addBoreholesBulk(projectId: string, forms: BoreholeForm[], actor: Actor) {
+-   for (let i = 0; i < forms.length; i += 400) {
+-     const batch = writeBatch(db);
+--    forms.slice(i, i + 400).forEach((f) => batch.set(doc(collection(db, "projects", projectId, "boreholes")), { ...f, dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+-+    forms.slice(i, i + 400).forEach((f) => batch.set(doc(collection(db, "projects", projectId, "boreholes")), { ...dropUndefined(f), dailyLog: {}, createdAt: serverTimestamp(), updatedAt: serverTimestamp() }));
+-     await batch.commit();
+-   }
+-   await logActivity(projectId, actor, "created", "borehole", `${forms.length} ×`);
+- }
+- export async function updateBorehole(projectId: string, id: string, form: Partial<BoreholeForm>, actor: Actor, label: string) {
+--  await updateDoc(doc(db, "projects", projectId, "boreholes", id), { ...form, updatedAt: serverTimestamp() });
+-+  const patch: Record<string, unknown> = { ...dropUndefined(form), updatedAt: serverTimestamp() };
+-+  for (const k of ["soilM", "rockM"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
+-+  await updateDoc(doc(db, "projects", projectId, "boreholes", id), patch);
+-   await logActivity(projectId, actor, "updated", "borehole", label);
+- }
+- export async function deleteBorehole(projectId: string, id: string, actor: Actor, label: string) {
+-diff --git a/src/modules/settings/SettingsPage.tsx b/src/modules/settings/SettingsPage.tsx
+-index 9f6337a..058dd5d 100644
+---- a/src/modules/settings/SettingsPage.tsx
+-+++ b/src/modules/settings/SettingsPage.tsx
+-@@ -9,6 +9,7 @@ import { useProjects } from "@/app/providers/ProjectProvider";
+- import { useFeedback } from "@/app/providers/FeedbackProvider";
+- import { useCollection } from "@/lib/useFirestore";
+- import { can } from "@/core/permissions";
+-+import { errorMessage } from "@/core/errors";
+- import { logActivity } from "@/core/activity";
+- import { LanguageSwitcher, ThemeSwitcher } from "@/components/layout/Switchers";
+- import { EmptyState, LoadingState, PageHeader } from "@/components/ui/Display";
+-@@ -96,7 +97,7 @@ function UsersSection() {
+-       const code = patch.status === "active" && u.status === "pending" ? "approved" : patch.status === "rejected" ? "rejected" : "updated";
+-       await logActivity(null, { uid: profile.uid, name: profile.name }, code, "user", `${u.name} <${u.email}>`);
+-       toast("success", t("set.userUpdated"));
+--    } catch (e) { console.warn(e); toast("error", t("common.permissionDenied")); }
+-+    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-   };
+-   const created = (u: UserProfile) => { const d = (u.createdAt as unknown as { toDate?: () => Date } | null)?.toDate?.(); return d ? d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB") : "—"; };
+- 
+diff --git a/src/components/ui/Display.tsx b/src/components/ui/Display.tsx
+index d96f54b..e5c2f82 100644
+--- a/src/components/ui/Display.tsx
++++ b/src/components/ui/Display.tsx
+@@ -69,12 +69,12 @@ export function PageHeader({ title, actions, subtitle }: { title: string; action
+   );
+ }
+ 
+-export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void }) {
++export function Tabs<T extends string>({ tabs, value, onChange, compact }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; compact?: boolean }) {
+   return (
+     <div role="tablist" className="flex overflow-x-auto border-b border-line">
+       {tabs.map((tb) => (
+         <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)}
+-          className={`flex shrink-0 items-center gap-2 border-b-2 px-4 py-2.5 font-semibold transition-colors ${value === tb.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
++          className={`flex shrink-0 items-center border-b-2 py-2.5 font-semibold transition-colors ${compact ? "gap-1 px-1.5 text-[13px]" : "gap-2 px-4"} ${value === tb.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
+           {tb.icon}{tb.label}
+         </button>
+       ))}
+diff --git a/src/design-system/index.css b/src/design-system/index.css
+index 7ca01e1..4430ece 100644
+--- a/src/design-system/index.css
++++ b/src/design-system/index.css
+@@ -96,16 +96,19 @@
+   print-color-adjust: exact;
+ }
+ .a4-page * { border-color: #1f2937; }
+-.rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; }
+-.rpt-tbl th, .rpt-tbl td { border: 1px solid #1f2937; padding: 2px 5px; vertical-align: middle; }
++/* Mọi bảng: khung viền ngoài đậm (2px), chữ/logo canh giữa cả ngang lẫn dọc. */
++.rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; border: 2px solid #111827; }
++.rpt-tbl th, .rpt-tbl td { border: 1px solid #1f2937; padding: 2px 5px; vertical-align: middle; text-align: center; }
++.rpt-tbl img { display: inline-block; vertical-align: middle; }
+ .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
+ .rpt-tbl th { white-space: pre-line; background: #17365d; color: #fff; text-align: center; font-weight: 600; }
+-.rpt-tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
++.rpt-tbl td.num { text-align: center; font-variant-numeric: tabular-nums; }
+ .rpt-tbl td.ctr { text-align: center; }
+ /* Báo cáo song ngữ: chữ tiêu đề cột nhỏ hơn để bảng vừa khổ A4 */
+ .rpt-bi .rpt-tbl th { font-size: 7.5pt; padding: 2px 3px; line-height: 1.15; }
+ .rpt-tbl td.nw { white-space: nowrap; }
+-.rpt-sec { background: #17365d; color: #fff; font-weight: 700; padding: 3px 6px; font-size: 9.5pt; }
++.rpt-sec { background: #17365d; color: #fff; font-weight: 700; padding: 3px 6px; font-size: 9.5pt; border: 2px solid #111827; border-bottom: 0; }
++.rpt-box { border: 2px solid #111827; }
+ .rpt-sub { background: #e5edf7; font-weight: 700; }
+ 
+ /* Bản báo cáo không co giãn, nằm ngoài màn hình — dùng cho xuất PDF và in vector */
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index e91b194..2c0adb9 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -25,7 +25,7 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+   return {
+     project: { id: "p", name: "TRUNG TÂM HUẤN LUYỆN THỂ THAO QUỐC GIA - MŨI NÉ", location: "Nguyễn Thông, Phú Thủy, Lâm Đồng", siteEngineer: "VŨ SỸ LƯƠNG" },
+     dKey: "2026-12-05", rows, lang, t,
+-    meta: { reportNo: "BCN-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05" },
++    meta: { reportNo: "DR-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05" },
+     config: { layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 8497a11..2820521 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -197,6 +197,7 @@ const en: Record<TranslationKey, string> = {
+   "rp.edit": "Edit",
+   "rp.preview": "Preview",
+   "rp.tabInfo": "Project & report",
++  "rp.tabData": "Data entry",
+   "rp.tabLayout": "Site layout",
+   "rp.tabSignature": "Signature",
+   "rp.date": "Report date",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 719464a..3012ad4 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -206,6 +206,7 @@ const vi = {
+   "rp.edit": "Nhập liệu",
+   "rp.preview": "Xem trước",
+   "rp.tabInfo": "Dự án & báo cáo",
++  "rp.tabData": "Nhập liệu",
+   "rp.tabLayout": "Mặt bằng",
+   "rp.tabSignature": "Chữ ký",
+   "rp.date": "Ngày báo cáo",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index 7b55f02..a8292dd 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -1,6 +1,6 @@
+ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+ import { doc, setDoc } from "firebase/firestore";
+-import { Copy, Eye, FileDown, FileText, Image as ImageIcon, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
++import { Copy, Eye, FileDown, FileText, Image as ImageIcon, Mountain, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
+ import { db } from "@/lib/firebase";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useAuth } from "@/app/providers/AuthProvider";
+@@ -10,7 +10,7 @@ import { useCollection, useDocument } from "@/lib/useFirestore";
+ import { can } from "@/core/permissions";
+ import { errorMessage } from "@/core/errors";
+ import { compressImage, ImageTooBigError } from "@/core/images";
+-import { daysBetween, dateKey, displayDate } from "@/core/dates";
++import { dateKey, displayDate } from "@/core/dates";
+ import { logActivity } from "@/core/activity";
+ import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+ import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+@@ -22,9 +22,11 @@ import type { TranslationKey } from "@/i18n";
+ import { makeReportT, resolveReportLang } from "./reportLang";
+ import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
+ import { SignaturePad } from "./SignaturePad";
++import { DataEntryPanel } from "./DataEntryPanel";
++import { isLegacyReportNo, nextReportNo } from "./reportNo";
+ import { exportPdf, safeFileName } from "./export";
+ 
+-type EditTab = "info" | "layout" | "sign";
++type EditTab = "info" | "data" | "layout" | "sign";
+ interface Draft { meta: ReportMeta; config: ReportConfig }
+ 
+ /** Co bản xem trước A4 (794px) vừa khung chứa. */
+@@ -69,6 +71,7 @@ export default function DailyReportPage() {
+ 
+   const bhs = useCollection<Borehole>(selectedId ? `projects/${selectedId}/boreholes` : null);
+   const svs = useCollection<SurveyItem>(selectedId ? `projects/${selectedId}/surveyItems` : null);
++  const reports = useCollection<ReportMeta & { id: string }>(selectedId ? `projects/${selectedId}/reports` : null);
+   const remoteMeta = useDocument<ReportMeta>(selectedId ? `projects/${selectedId}/reports/${dKey}` : null);
+   const remoteCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
+   const remoteCompany = useDocument<CompanySettings>("settings/company");
+@@ -87,22 +90,24 @@ export default function DailyReportPage() {
+   const draftRef = useRef(draft); draftRef.current = draft;
+   const companyRef = useRef(company); companyRef.current = company;
+ 
+-  // Mặc định cho ngày chưa có báo cáo: số BC theo ngày bắt đầu dự án, kỹ sư = kỹ sư hiện trường của dự án.
++  // Mặc định cho ngày chưa có báo cáo: số BC = DR-01 rồi tự tăng theo số báo cáo đã có ở các ngày trước; kỹ sư = kỹ sư hiện trường của dự án.
+   const defaultsFor = useCallback((): ReportMeta => {
+-    let reportNo = "BCN-01";
+-    if (project?.startDateSite) reportNo = `BCN-${String(Math.max(1, daysBetween(project.startDateSite, dKey) + 1)).padStart(2, "0")}`;
+-    return { reportNo, engineer: project?.siteEngineer ?? "", signDate: dKey };
+-  }, [project?.startDateSite, project?.siteEngineer, dKey]);
++    const earlier = reports.data.filter((r) => r.id < dKey).map((r) => r.reportNo);
++    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", signDate: dKey };
++  }, [reports.data, project?.siteEngineer, dKey]);
+ 
+   // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
+   useEffect(() => {
+-    if (!selectedId || remoteMeta.loading) return;
++    if (!selectedId || remoteMeta.loading || reports.loading) return;
+     const key = `${selectedId}:${dKey}`;
+     if (hydrated.current.meta === key) return;
+     hydrated.current.meta = key;
+-    setDraft((d) => ({ ...d, meta: { ...defaultsFor(), ...(remoteMeta.data ?? {}) } }));
++    const defaults = defaultsFor();
++    const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
++    if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
++    setDraft((d) => ({ ...d, meta }));
+     hist.current = []; setCanUndo(false);
+-  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, defaultsFor]);
++  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, defaultsFor]);
+   useEffect(() => {
+     if (!selectedId || remoteCfg.loading) return;
+     if (hydrated.current.cfg === selectedId) return;
+@@ -194,6 +199,7 @@ export default function DailyReportPage() {
+   if (!project || !reportData) return <><PageHeader title={t("rp.title")} /><div className="card"><EmptyState text={t("rp.noProject")} /></div></>;
+ 
+   const ro = !writable;
++  const wide = editTab === "data";
+   const m = draft.meta, c = draft.config;
+   const templates: [TranslationKey, string][] = [["rp.tpl.continueDrilling", ""], ["rp.tpl.moveRig", ""], ["rp.tpl.continueSurvey", ""], ["rp.tpl.weatherStop", ""]];
+ 
+@@ -201,10 +207,13 @@ export default function DailyReportPage() {
+     <div className="card flex flex-col">
+       <Tabs<EditTab> value={editTab} onChange={setEditTab} tabs={[
+         { id: "info", label: t("rp.tabInfo"), icon: <FileText size={16} /> },
++        { id: "data", label: t("rp.tabData"), icon: <Mountain size={16} /> },
+         { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
+         { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
+-      ]} />
++      ]} compact />
+       <div className="flex flex-col gap-4 p-3">
++        {editTab === "data" && <DataEntryPanel project={project} dKey={dKey} writable={writable} actor={actor} bhs={bhs} svs={svs} rows={rows} />}
++
+         {editTab === "info" && (<>
+           <div className="grid gap-3 sm:grid-cols-2">
+             <TextInput className="sm:col-span-2" label={t("rp.reportTitle")} value={m.title ?? ""} placeholder={t("rp.reportTitleDefault")} onChange={(e) => setMeta({ title: e.target.value })} disabled={ro} maxLength={150} />
+@@ -303,9 +312,10 @@ export default function DailyReportPage() {
+         </div>
+       </div>
+ 
+-      <div className="grid gap-4 lg:grid-cols-[minmax(340px,430px)_minmax(0,1fr)]">
++      {/* Tab "Nhập liệu" cần bảng rộng: chiếm hết chiều ngang, ẩn bản xem trước trên máy tính. */}
++      <div className={`grid gap-4 ${wide ? "" : "lg:grid-cols-[minmax(340px,460px)_minmax(0,1fr)]"}`}>
+         <div className={mobileView === "edit" ? "" : "hidden lg:block"}>{editor}</div>
+-        <div className={`min-w-0 rounded-lg bg-bg-2 p-2 ${mobileView === "preview" ? "" : "hidden lg:block"}`}>
++        <div className={`min-w-0 rounded-lg bg-bg-2 p-2 ${mobileView === "preview" ? (wide ? "lg:hidden" : "") : (wide ? "hidden" : "hidden lg:block")}`}>
+           <ScaledPages><ReportDocument data={reportData} /></ScaledPages>
+         </div>
+       </div>
+diff --git a/src/modules/daily-report/DataEntryPanel.tsx b/src/modules/daily-report/DataEntryPanel.tsx
+new file mode 100644
+index 0000000..84ee884
+--- /dev/null
++++ b/src/modules/daily-report/DataEntryPanel.tsx
+@@ -0,0 +1,254 @@
++import { useEffect, useMemo, useState } from "react";
++import { ClipboardPaste, Eraser, Mountain, Pencil, Plus, Route, Trash2 } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { useFeedback } from "@/app/providers/FeedbackProvider";
++import { errorMessage } from "@/core/errors";
++import { displayDate } from "@/core/dates";
++import type { Actor } from "@/core/activity";
++import type { Live } from "@/lib/useFirestore";
++import { EmptyState, ErrorState, LoadingState, PctBadge, Tabs } from "@/components/ui/Display";
++import { NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
++import { Modal } from "@/components/ui/Modal";
++import { parseBoreholePaste } from "@/lib/paste";
++import { SURVEY_DEFAULT_UNITS, SURVEY_TYPES, type Borehole, type Project, type SurveyItem, type SurveyType } from "@/types";
++import type { ProgressRow } from "@/modules/projects/progress";
++import { surveyLabel } from "@/modules/projects/shared";
++import * as data from "@/modules/projects/data";
++
++type Tab = "bh" | "sv";
++
++/** Ô nhập khối lượng của ngày đang chọn: lưu khi rời ô hoặc nhấn Enter. */
++function QtyInput({ value, disabled, label, onCommit }: { value: number; disabled: boolean; label: string; onCommit: (v: number | null) => void }) {
++  const [draft, setDraft] = useState(value ? String(value) : "");
++  useEffect(() => { setDraft(value ? String(value) : ""); }, [value]);
++  const commit = () => {
++    const s = draft.trim().replace(",", ".");
++    if (s === "") { if (value) onCommit(null); return; }
++    const n = Number(s);
++    if (!Number.isFinite(n) || n < 0) { setDraft(value ? String(value) : ""); return; }
++    if (n !== value) onCommit(n);
++  };
++  return <input className="ctl !h-8 w-24 text-right tabular-nums" inputMode="decimal" value={draft} disabled={disabled} aria-label={label}
++    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
++}
++
++/** Nhập liệu hố khoan + hạng mục địa hình theo ngày. Chuyển từ trang Dự án sang trang Báo cáo ngày. */
++export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows }: {
++  project: Project; dKey: string; writable: boolean; actor: Actor;
++  bhs: Live<Borehole[]>; svs: Live<SurveyItem[]>; rows: ProgressRow[];
++}) {
++  const { t } = useT();
++  const { toast, confirm } = useFeedback();
++  const id = project.id;
++
++  const [tab, setTab] = useState<Tab>(project.workTypes?.soil === false && project.workTypes?.survey ? "sv" : "bh");
++  const [q, setQ] = useState("");
++  const [bhModal, setBhModal] = useState<{ item?: Borehole } | null>(null);
++  const [svModal, setSvModal] = useState<{ item?: SurveyItem } | null>(null);
++  const [pasteOpen, setPasteOpen] = useState(false);
++
++  useEffect(() => { setTab(project.workTypes?.soil === false && project.workTypes?.survey ? "sv" : "bh"); /* eslint-disable-next-line */ }, [project.id]);
++
++  const rowById = useMemo(() => new Map(rows.map((r) => [`${r.kind}:${r.id}`, r])), [rows]);
++  const kw = q.trim().toLowerCase();
++  const bhList = useMemo(() => bhs.data.filter((b) => !kw || b.name.toLowerCase().includes(kw)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [bhs.data, kw]);
++
++  const guard = async (fn: () => Promise<void>) => {
++    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
++  };
++  const setQty = (col: data.QtyCollection, itemId: string, v: number | null, label: string) => guard(() => data.setDailyQty(id, col, itemId, dKey, v, actor, label));
++  const resetDay = async (col: data.QtyCollection, itemId: string, label: string) => {
++    if (await confirm({ message: t("qty.resetConfirm", { date: displayDate(dKey), name: label }), danger: true })) await setQty(col, itemId, null, label);
++  };
++  const delBh = async (b: Borehole) => { if (await confirm({ message: t("common.deleteConfirm", { name: b.name }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteBorehole(id, b.id, actor, b.name)); };
++  const delSv = async (s: SurveyItem) => { const l = surveyLabel(t)(s); if (await confirm({ message: t("common.deleteConfirm", { name: l }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteSurveyItem(id, s.id, actor, l)); };
++
++  return (
++    <>
++      <div>
++        <Tabs<Tab> value={tab} onChange={setTab} tabs={[
++          { id: "bh", label: t("bh.title"), icon: <Mountain size={16} /> },
++          { id: "sv", label: t("sv.title"), icon: <Route size={16} /> },
++        ]} />
++        <div className="pt-3">
++          {tab === "bh" ? (
++            <>
++              <div className="mb-3 flex flex-wrap items-center gap-2">
++                <input className="ctl max-w-xs" placeholder={t("bh.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("common.search")} />
++                {writable && <div className="ml-auto flex gap-2">
++                  <button className="btn btn-secondary btn-sm" onClick={() => setPasteOpen(true)}><ClipboardPaste size={15} /> {t("bh.pasteExcel")}</button>
++                  <button className="btn btn-primary btn-sm" onClick={() => setBhModal({})}><Plus size={15} /> {t("bh.add")}</button>
++                </div>}
++              </div>
++              {bhs.loading ? <LoadingState /> : bhs.error ? <ErrorState /> : bhList.length === 0 ? <EmptyState text={t("bh.empty")} /> : (
++                <div className="overflow-x-auto">
++                  <table className="tbl">
++                    <thead><tr>
++                      <th>{t("bh.name")}</th><th>{t("bh.team")}</th><th className="num">{t("qty.contract")} (m)</th>
++                      <th className="num">{t("bh.todayQty")}</th><th className="num">{t("qty.total")}</th><th className="num">{t("qty.remaining")}</th><th>{t("qty.progress")}</th><th />
++                    </tr></thead>
++                    <tbody>{bhList.map((b) => {
++                      const r = rowById.get(`soil:${b.id}`) as ProgressRow;
++                      return (
++                        <tr key={b.id}>
++                          <td className="font-semibold">{b.name}</td><td>{b.team || "—"}</td>
++                          <td className="num">{r.contract}</td>
++                          <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} /></td>
++                          <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
++                          <td className="whitespace-nowrap text-right">
++                            {writable && <>
++                              <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("boreholes", b.id, b.name)}><Eraser size={15} /></button>
++                              <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setBhModal({ item: b })}><Pencil size={15} /></button>
++                              <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delBh(b)}><Trash2 size={15} /></button>
++                            </>}
++                          </td>
++                        </tr>
++                      );
++                    })}</tbody>
++                  </table>
++                </div>
++              )}
++            </>
++          ) : (
++            <>
++              {writable && <div className="mb-3 flex justify-end"><button className="btn btn-primary btn-sm" onClick={() => setSvModal({})}><Plus size={15} /> {t("sv.add")}</button></div>}
++              {svs.loading ? <LoadingState /> : svs.error ? <ErrorState /> : svs.data.length === 0 ? <EmptyState text={t("sv.empty")} /> : (
++                <div className="overflow-x-auto">
++                  <table className="tbl">
++                    <thead><tr>
++                      <th>{t("rp.col.item")}</th><th>{t("sv.assignee")}</th><th>{t("sv.unit")}</th><th className="num">{t("qty.contract")}</th>
++                      <th className="num">{t("sv.todayQty")}</th><th className="num">{t("qty.total")}</th><th className="num">{t("qty.remaining")}</th><th>{t("qty.progress")}</th><th />
++                    </tr></thead>
++                    <tbody>{svs.data.map((s) => {
++                      const r = rowById.get(`survey:${s.id}`) as ProgressRow;
++                      return (
++                        <tr key={s.id}>
++                          <td className="font-semibold">{r.label}</td><td>{s.assignee || "—"}</td><td>{r.unit || "—"}</td><td className="num">{r.contract}</td>
++                          <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${r.label} — ${t("sv.todayQty")}`} onCommit={(v) => void setQty("surveyItems", s.id, v, r.label)} /></td>
++                          <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
++                          <td className="whitespace-nowrap text-right">
++                            {writable && <>
++                              <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("surveyItems", s.id, r.label)}><Eraser size={15} /></button>
++                              <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setSvModal({ item: s })}><Pencil size={15} /></button>
++                              <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delSv(s)}><Trash2 size={15} /></button>
++                            </>}
++                          </td>
++                        </tr>
++                      );
++                    })}</tbody>
++                  </table>
++                </div>
++              )}
++            </>
++          )}
++        </div>
++      </div>
++      {bhModal && <BoreholeModal item={bhModal.item} onClose={() => setBhModal(null)} onSave={async (f) => {
++        if (bhModal.item) await data.updateBorehole(id, bhModal.item.id, f, actor, f.name); else await data.addBorehole(id, f, actor);
++      }} />}
++      {svModal && <SurveyModal item={svModal.item} onClose={() => setSvModal(null)} onSave={async (f) => {
++        const label = surveyLabel(t)({ id: "", ...f } as SurveyItem);
++        if (svModal.item) await data.updateSurveyItem(id, svModal.item.id, f, actor, label); else await data.addSurveyItem(id, f, actor, label);
++      }} />}
++      {pasteOpen && <PasteModal onClose={() => setPasteOpen(false)} onSave={(list) => guard(() => data.addBoreholesBulk(id, list, actor))} />}
++    </>
++  );
++}
++
++function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: () => void; onSave: (f: data.BoreholeForm) => Promise<void> }) {
++  const { t } = useT();
++  const { toast } = useFeedback();
++  const [f, setF] = useState({
++    name: item?.name ?? "", team: item?.team ?? "", contractVolume: item?.contractVolume != null ? String(item.contractVolume) : "",
++    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
++    soilM: item?.soilM != null ? String(item.soilM) : "", rockM: item?.rockM != null ? String(item.rockM) : "", note: item?.note ?? "",
++  });
++  const [err, setErr] = useState("");
++  const [busy, setBusy] = useState(false);
++  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
++  const num = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
++  const submit = async () => {
++    if (!f.name.trim()) { setErr(t("common.required")); return; }
++    setBusy(true);
++    try {
++      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
++      onClose();
++    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
++  };
++  return (
++    <Modal title={item ? t("bh.edit") : t("bh.add")} onClose={onClose}
++      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={submit} disabled={busy}>{t("common.save")}</button></>}>
++      <div className="grid gap-3 sm:grid-cols-2">
++        <TextInput label={t("bh.name")} value={f.name} error={err} onChange={(e) => { set("name", e.target.value); setErr(""); }} autoFocus maxLength={60} />
++        <TextInput label={t("bh.team")} value={f.team} onChange={(e) => set("team", e.target.value)} maxLength={100} />
++        <NumberInput label={t("bh.contract")} value={f.contractVolume} onChange={(e) => set("contractVolume", e.target.value)} min={0} />
++        <TextInput label={t("bh.elevation")} value={f.elevation} onChange={(e) => set("elevation", e.target.value)} />
++        <TextInput label={t("bh.coordN")} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
++        <TextInput label={t("bh.coordE")} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
++        <TextInput label={t("bh.waterLevel")} value={f.waterLevel} onChange={(e) => set("waterLevel", e.target.value)} />
++        <div className="grid grid-cols-2 gap-3">
++          <NumberInput label={t("bh.soilM")} value={f.soilM} onChange={(e) => set("soilM", e.target.value)} min={0} />
++          <NumberInput label={t("bh.rockM")} value={f.rockM} onChange={(e) => set("rockM", e.target.value)} min={0} />
++        </div>
++        <TextArea className="sm:col-span-2" label={t("common.note")} value={f.note} onChange={(e) => set("note", e.target.value)} maxLength={500} />
++      </div>
++    </Modal>
++  );
++}
++
++function SurveyModal({ item, onClose, onSave }: { item?: SurveyItem; onClose: () => void; onSave: (f: data.SurveyForm) => Promise<void> }) {
++  const { t } = useT();
++  const { toast } = useFeedback();
++  const [type, setType] = useState<SurveyType>(item?.type ?? "benchmark_place");
++  const [customLabel, setCustomLabel] = useState(item?.customLabel ?? "");
++  const [unit, setUnit] = useState(item?.unit ?? SURVEY_DEFAULT_UNITS[item?.type ?? "benchmark_place"] ?? "");
++  const [contractQty, setContractQty] = useState(item?.contractQty != null ? String(item.contractQty) : "");
++  const [assignee, setAssignee] = useState(item?.assignee ?? "");
++  const [err, setErr] = useState("");
++  const [busy, setBusy] = useState(false);
++  const changeType = (v: SurveyType) => { setType(v); if (v !== "custom") setUnit(SURVEY_DEFAULT_UNITS[v] ?? ""); };
++  const submit = async () => {
++    if (type === "custom" && !customLabel.trim()) { setErr(t("common.required")); return; }
++    setBusy(true);
++    try { await onSave({ type, customLabel: type === "custom" ? customLabel.trim() : "", unit: unit.trim(), contractQty: Number(contractQty.replace(",", ".")) || 0, assignee: assignee.trim() }); onClose(); }
++    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
++  };
++  return (
++    <Modal title={item ? t("sv.edit") : t("sv.add")} onClose={onClose}
++      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={submit} disabled={busy}>{t("common.save")}</button></>}>
++      <div className="grid gap-3 sm:grid-cols-2">
++        <Select className="sm:col-span-2" label={t("sv.type")} value={type} onChange={(e) => changeType(e.target.value as SurveyType)}>
++          {SURVEY_TYPES.map((k) => <option key={k} value={k}>{t(`sv.type.${k}`)}</option>)}
++          <option value="custom">{t("sv.custom")}</option>
++        </Select>
++        {type === "custom" && <TextInput className="sm:col-span-2" label={t("sv.customLabel")} value={customLabel} error={err} onChange={(e) => { setCustomLabel(e.target.value); setErr(""); }} maxLength={120} />}
++        <Select label={t("sv.unit")} value={unit} onChange={(e) => setUnit(e.target.value)}>
++          <option value="mốc">{t("unit.benchmark")}</option><option value="Ha">Ha</option><option value="m">m</option><option value="km">km</option><option value="">—</option>
++        </Select>
++        <NumberInput label={t("sv.contractQty")} value={contractQty} onChange={(e) => setContractQty(e.target.value)} min={0} />
++        <TextInput className="sm:col-span-2" label={t("sv.assignee")} value={assignee} onChange={(e) => setAssignee(e.target.value)} maxLength={100} />
++      </div>
++    </Modal>
++  );
++}
++
++function PasteModal({ onClose, onSave }: { onClose: () => void; onSave: (l: data.BoreholeForm[]) => Promise<void> }) {
++  const { t } = useT();
++  const [text, setText] = useState("");
++  const parsed = useMemo(() => parseBoreholePaste(text), [text]);
++  const [busy, setBusy] = useState(false);
++  return (
++    <Modal title={t("bh.pasteExcel")} onClose={onClose} size="lg"
++      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button>
++        <button className="btn btn-primary" disabled={busy || parsed.length === 0} onClick={async () => { setBusy(true); await onSave(parsed); setBusy(false); onClose(); }}>{t("common.add")} ({parsed.length})</button></>}>
++      <p className="mb-2 text-sm text-muted">{t("bh.name")} | {t("bh.contract")} | X | Y | Z | {t("bh.team")}</p>
++      <textarea className="ctl font-mono" rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label={t("bh.pasteExcel")} autoFocus />
++      {parsed.length > 0 && (
++        <div className="mt-3 max-h-56 overflow-auto">
++          <table className="tbl"><thead><tr><th>{t("bh.name")}</th><th className="num">{t("bh.contract")}</th><th>X</th><th>Y</th><th>Z</th><th>{t("bh.team")}</th></tr></thead>
++            <tbody>{parsed.map((r, i) => <tr key={i}><td>{r.name}</td><td className="num">{r.contractVolume}</td><td>{r.coordN}</td><td>{r.coordE}</td><td>{r.elevation}</td><td>{r.team}</td></tr>)}</tbody></table>
++        </div>
++      )}
++    </Modal>
++  );
++}
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 17afa15..2ab5081 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -3,7 +3,7 @@ import type { CompanySettings, Project, ReportConfig, ReportMeta } from "@/types
+ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
+-import { averagePct, groupStats, statusOf, type ProgressRow } from "@/modules/projects/progress";
++import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+ import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+ 
+ type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+@@ -26,7 +26,6 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
+   if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
+   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
+   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+-  flow.push({ t: "block", name: "summary", units: 9 });
+   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+   if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
+   return { flow, geo, topo };
+@@ -78,10 +77,10 @@ function ReportHeader({ d }: { d: ReportData }) {
+           </tr>
+         </tbody>
+       </table>
+-      <table className="rpt-tbl" style={{ marginTop: "-1px" }}>
++      <table className="rpt-tbl" style={{ marginTop: "-2px" }}>
+         <tbody>
+-          <tr><td style={{ ...cell, width: "22%", fontWeight: 700 }}>{t("rp.projectLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.name}</td></tr>
+-          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.locationLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic" }}>{project.location || ""}</td></tr>
++          <tr><td style={{ ...cell, width: "22%", fontWeight: 700 }}>{t("rp.projectLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic", fontWeight: 700 }}>{project.name}</td></tr>
++          <tr><td style={{ ...cell, fontWeight: 700 }}>{t("rp.locationLabel")}:</td><td colSpan={3} style={{ fontStyle: "italic", fontWeight: 700 }}>{project.location || ""}</td></tr>
+           <tr>
+             <td style={{ ...cell, fontWeight: 700 }}>{t("rp.engineerLabel")}:</td><td style={{ width: "30%", fontWeight: 600 }}>{meta.engineer || ""}</td>
+             <td style={{ ...cell, width: "14%", fontWeight: 700 }}>{t("rp.weatherLabel")}:</td><td>{meta.weather || ""}</td>
+@@ -156,25 +155,7 @@ function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[
+   );
+ }
+ 
+-function SummaryBlock({ d, geo, topo }: { d: ReportData; geo: ProgressRow[]; topo: ProgressRow[] }) {
+-  const { t } = d;
+-  const line = (label: string, rows: ProgressRow[]) => {
+-    const s = groupStats(rows);
+-    return <tr key={label}><td style={{ fontWeight: 600 }}>{label}</td><td className="ctr">{s.count}</td><td className="ctr">{s.done}</td><td className="ctr">{s.inProgress}</td><td className="ctr">{s.notStarted}</td><td className="num" style={{ fontWeight: 700 }}>{s.avg.toFixed(1)}%</td></tr>;
+-  };
+-  return (
+-    <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+-      <div className="rpt-sec">{t("rp.sectionSummary")}</div>
+-      <table className="rpt-tbl">
+-        <thead><tr><th>{t("rp.col.group")}</th><th>{t("rp.col.count")}</th><th>{t("rp.col.done")}</th><th>{t("rp.col.inProgress")}</th><th>{t("rp.col.notStarted")}</th><th>{t("rp.col.avg")}</th></tr></thead>
+-        <tbody>{geo.length > 0 && line(t("rp.groupGeo"), geo)}{topo.length > 0 && line(t("rp.groupTopo"), topo)}</tbody>
+-      </table>
+-      <div style={{ fontSize: "7.5pt", fontStyle: "italic", color: "#444", marginTop: "1mm", whiteSpace: "pre-line" }}>{t("rp.avgNote")}</div>
+-    </div>
+-  );
+-}
+-
+-function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summary" | "plan" | "signature"; geo: ProgressRow[]; topo: ProgressRow[] }) {
++function Block({ d, name }: { d: ReportData; name: "overall" | "plan" | "signature" }) {
+   const { t } = d;
+   if (name === "overall") {
+     const avg = averagePct(d.rows);
+@@ -189,12 +170,11 @@ function Block({ d, name, geo, topo }: { d: ReportData; name: "overall" | "summa
+       </div>
+     );
+   }
+-  if (name === "summary") return <SummaryBlock d={d} geo={geo} topo={topo} />;
+   if (name === "signature") return <Signature d={d} />;
+   if (name === "plan") return (
+     <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+       <div className="rpt-sec">{t("rp.sectionNext")}</div>
+-      <div style={{ border: "1px solid #1f2937", borderTop: 0, padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt" }}>{d.plan || t("rp.noNextPlan")}</div>
++      <div className="rpt-box" style={{ padding: "3px 6px", whiteSpace: "pre-wrap", fontStyle: "italic", fontSize: "9pt", textAlign: "center" }}>{d.plan || t("rp.noNextPlan")}</div>
+     </div>
+   );
+   return null;
+@@ -213,7 +193,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
+     let i = 0;
+     while (i < items.length) {
+       const first = items[i];
+-      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} geo={geo} topo={topo} />); i++; continue; }
++      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} />); i++; continue; }
+       const table = first.item.table;
+       const cont = first.item.t === "head" ? !!first.continued : true;
+       const group: PageItem[] = [];
+@@ -243,7 +223,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
+       {hasLayoutPage && (
+         <section className={`a4-page${d.lang === "both" ? " rpt-bi" : ""}`} data-page={total}>
+           <div className="rpt-sec">{d.t("rp.sectionLayout")}</div>
+-          <div style={{ border: "1px solid #1f2937", borderTop: 0, height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
++          <div className="rpt-box" style={{ height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+             <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
+           </div>
+           <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
+diff --git a/src/modules/daily-report/paginate.test.ts b/src/modules/daily-report/paginate.test.ts
+index 21cf442..b2d9384 100644
+--- a/src/modules/daily-report/paginate.test.ts
++++ b/src/modules/daily-report/paginate.test.ts
+@@ -5,7 +5,7 @@ const rows = (n: number, table: "geo" | "topo" = "geo"): FlowItem[] => Array.fro
+ 
+ describe("paginate", () => {
+   it("báo cáo ngắn nằm gọn trang 1", () => {
+-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(5), { t: "block", name: "summary", units: 9 }]);
++    const pages = paginate([{ t: "head", table: "geo" }, ...rows(5), { t: "block", name: "plan", units: 9 }]);
+     expect(pages).toHaveLength(1);
+   });
+   it("bảng dài sang trang mới, lặp lại tiêu đề cột và không mất dòng nào", () => {
+@@ -19,9 +19,9 @@ describe("paginate", () => {
+     }
+   });
+   it("khối (block) không bị cắt đôi: nếu không đủ chỗ thì chuyển sang trang sau", () => {
+-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "summary", units: 12 }]);
++    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "plan", units: 12 }]);
+     expect(pages).toHaveLength(2);
+-    expect(pages[1][0].item).toMatchObject({ t: "block", name: "summary" });
++    expect(pages[1][0].item).toMatchObject({ t: "block", name: "plan" });
+   });
+   it("tiêu đề mục không bị bỏ lẻ cuối trang", () => {
+     const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 4), { t: "head", table: "topo" }, ...rows(3, "topo")]);
+diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+index 3c292ea..4265d90 100644
+--- a/src/modules/daily-report/paginate.ts
++++ b/src/modules/daily-report/paginate.ts
+@@ -8,7 +8,7 @@ export type FlowItem =
+   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
+   | { t: "row"; table: TableKind; index: number }          // 1 dòng dữ liệu (index trong bảng của nó)
+   | { t: "groupAvg"; table: TableKind }                    // dòng "tiến độ trung bình nhóm"
+-  | { t: "block"; name: "overall" | "summary" | "plan" | "signature"; units: number };
++  | { t: "block"; name: "overall" | "plan" | "signature"; units: number };
+ 
+ export const PAGE_CAPACITY = 47;   // tổng đơn vị dòng khả dụng trên một trang A4
+ export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin dự án) chỉ ở trang 1
+diff --git a/src/modules/daily-report/reportNo.test.ts b/src/modules/daily-report/reportNo.test.ts
+new file mode 100644
+index 0000000..7382ef0
+--- /dev/null
++++ b/src/modules/daily-report/reportNo.test.ts
+@@ -0,0 +1,20 @@
++import { describe, expect, it } from "vitest";
++import { formatReportNo, isLegacyReportNo, nextReportNo } from "./reportNo";
++
++describe("số báo cáo", () => {
++  it("ngày đầu tiên là DR-01", () => expect(nextReportNo([])).toBe("DR-01"));
++  it("tự tăng theo số báo cáo đã có", () => {
++    expect(nextReportNo(["DR-01"])).toBe("DR-02");
++    expect(nextReportNo(["DR-01", "DR-02", "DR-03"])).toBe("DR-04");
++  });
++  it("tiếp tục từ số người dùng tự đặt", () => expect(nextReportNo(["DR-10"])).toBe("DR-11"));
++  it("số BCN-xx cũ (mọi ngày đều BCN-01) không làm kẹt số", () => expect(nextReportNo(["BCN-01", "BCN-01", "BCN-01"])).toBe("DR-04"));
++  it("báo cáo cũ chưa có số vẫn được đếm", () => expect(nextReportNo([undefined, "", "DR-02"])).toBe("DR-04"));
++  it("định dạng và nhận diện số cũ", () => {
++    expect(formatReportNo(7)).toBe("DR-07");
++    expect(formatReportNo(120)).toBe("DR-120");
++    expect(isLegacyReportNo("BCN-03")).toBe(true);
++    expect(isLegacyReportNo("DR-03")).toBe(false);
++    expect(isLegacyReportNo("ABC-01")).toBe(false);
++  });
++});
+diff --git a/src/modules/daily-report/reportNo.ts b/src/modules/daily-report/reportNo.ts
+new file mode 100644
+index 0000000..3042027
+--- /dev/null
++++ b/src/modules/daily-report/reportNo.ts
+@@ -0,0 +1,28 @@
++/** Số báo cáo: mặc định DR-01, các ngày sau tự tăng (DR-02, DR-03...). */
++export const REPORT_NO_PREFIX = "DR";
++
++export const formatReportNo = (n: number): string => `${REPORT_NO_PREFIX}-${String(Math.max(1, Math.floor(n))).padStart(2, "0")}`;
++
++/** Mẫu số báo cáo mặc định cũ của app (BCN-01...) — được đổi sang DR-xx. */
++export const isLegacyReportNo = (s?: string): boolean => /^BCN-\d+$/i.test((s ?? "").trim());
++
++const trailingNumber = (s?: string): number | null => {
++  const m = /(\d+)\s*$/.exec(s ?? "");
++  return m ? Number(m[1]) : null;
++};
++
++/**
++ * Số báo cáo mặc định cho một ngày chưa có báo cáo.
++ * @param earlier số báo cáo (có thể trống) của TẤT CẢ các báo cáo đã lưu ở những ngày TRƯỚC ngày này.
++ * Số thứ tự = số báo cáo đã có + 1; nếu người dùng tự đặt số cao hơn (vd DR-10) thì tiếp tục từ số đó.
++ * Số kiểu cũ BCN-xx không được dùng để tính (vì trước đây mọi ngày đều mặc định BCN-01).
++ */
++export function nextReportNo(earlier: (string | undefined)[]): string {
++  let n = earlier.length + 1;
++  for (const s of earlier) {
++    if (isLegacyReportNo(s)) continue;
++    const v = trailingNumber(s);
++    if (v != null && v + 1 > n) n = v + 1;
++  }
++  return formatReportNo(n);
++}
+diff --git a/src/modules/projects/ProjectDetailPage.tsx b/src/modules/projects/ProjectDetailPage.tsx
+index 3c4cb9a..c9c0474 100644
+--- a/src/modules/projects/ProjectDetailPage.tsx
++++ b/src/modules/projects/ProjectDetailPage.tsx
+@@ -1,88 +1,57 @@
+-import { useEffect, useMemo, useState } from "react";
++import { useMemo, useState } from "react";
+ import { Link, useParams } from "react-router-dom";
+-import { orderBy } from "firebase/firestore";
+-import { ArrowLeft, ClipboardPaste, Eraser, Mountain, Pencil, Plus, Route, Trash2 } from "lucide-react";
++import { ArrowLeft, Mountain, Route } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+-import { useAuth } from "@/app/providers/AuthProvider";
+ import { useProjects } from "@/app/providers/ProjectProvider";
+-import { useFeedback } from "@/app/providers/FeedbackProvider";
+ import { useCollection } from "@/lib/useFirestore";
+-import { can } from "@/core/permissions";
+-import { errorMessage } from "@/core/errors";
+ import { dateKey, displayDate } from "@/core/dates";
+ import { EmptyState, ErrorState, LoadingState, PageHeader, PctBadge, StatCard, Tabs } from "@/components/ui/Display";
+-import { DateInput, NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+-import { Modal } from "@/components/ui/Modal";
+-import { parseBoreholePaste } from "@/lib/paste";
+-import { SURVEY_DEFAULT_UNITS, SURVEY_TYPES, type Borehole, type SurveyItem, type SurveyType } from "@/types";
+-import { buildRows, computeSummary, type ProgressRow } from "./progress";
++import { DateInput } from "@/components/ui/Form";
++import type { Borehole, SurveyItem } from "@/types";
++import { buildRows, computeSummary } from "./progress";
+ import { surveyLabel, unitLabel, useSummarySync } from "./shared";
+-import * as data from "./data";
+ 
+ type Tab = "bh" | "sv";
+ 
+-/** Ô nhập khối lượng của ngày đang chọn: lưu khi rời ô hoặc nhấn Enter. */
+-function QtyInput({ value, disabled, label, onCommit }: { value: number; disabled: boolean; label: string; onCommit: (v: number | null) => void }) {
+-  const [draft, setDraft] = useState(value ? String(value) : "");
+-  useEffect(() => { setDraft(value ? String(value) : ""); }, [value]);
+-  const commit = () => {
+-    const s = draft.trim().replace(",", ".");
+-    if (s === "") { if (value) onCommit(null); return; }
+-    const n = Number(s);
+-    if (!Number.isFinite(n) || n < 0) { setDraft(value ? String(value) : ""); return; }
+-    if (n !== value) onCommit(n);
+-  };
+-  return <input className="ctl !h-8 w-24 text-right tabular-nums" inputMode="decimal" value={draft} disabled={disabled} aria-label={label}
+-    onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
++/** Một dòng thông tin dự án (nhãn + giá trị). */
++function Info({ label, value }: { label: string; value?: string }) {
++  return (
++    <div className="min-w-0">
++      <div className="text-xs text-muted">{label}</div>
++      <div className="truncate font-semibold text-fg">{value || "—"}</div>
++    </div>
++  );
+ }
+ 
++/**
++ * Trang Dự án: CHỈ XEM — thông tin dự án và bảng tổng quát tiến độ.
++ * Việc nhập liệu (thêm/sửa hố khoan, nhập khối lượng theo ngày, dán từ Excel) nằm ở trang Báo cáo ngày.
++ */
+ export default function ProjectDetailPage() {
+   const { t } = useT();
+   const { id = "" } = useParams();
+-  const { profile } = useAuth();
+   const { projects, loading: pLoading } = useProjects();
+-  const { toast, confirm } = useFeedback();
+   const project = projects.find((p) => p.id === id) ?? null;
+-  const writable = can(profile?.role, "data.write");
+-  const actor = { uid: profile!.uid, name: profile!.name };
+ 
+   const [dKey, setDKey] = useState(dateKey());
+   const [tab, setTab] = useState<Tab>("bh");
+-  const [q, setQ] = useState("");
+-  const [bhModal, setBhModal] = useState<{ item?: Borehole } | null>(null);
+-  const [svModal, setSvModal] = useState<{ item?: SurveyItem } | null>(null);
+-  const [pasteOpen, setPasteOpen] = useState(false);
+-  const [plan, setPlan] = useState("");
+ 
+-  const bhs = useCollection<Borehole>(id ? `projects/${id}/boreholes` : null, [orderBy("name")]);
++  const bhs = useCollection<Borehole>(id ? `projects/${id}/boreholes` : null);
+   const svs = useCollection<SurveyItem>(id ? `projects/${id}/surveyItems` : null);
+ 
+-  useEffect(() => { if (project) setTab(project.workTypes?.soil === false && project.workTypes?.survey ? "sv" : "bh"); /* eslint-disable-next-line */ }, [project?.id]);
+-  useEffect(() => { setPlan(project?.nextDayPlan?.[dKey] ?? ""); }, [project?.nextDayPlan, dKey]);
+-
+   const rows = useMemo(() => buildRows(bhs.data, svs.data, dKey, surveyLabel(t), unitLabel(t)), [bhs.data, svs.data, dKey, t]);
+   const summary = useMemo(() => computeSummary(rows), [rows]);
+   useSummarySync(project, rows, !bhs.loading && !svs.loading && !bhs.error && !svs.error);
+ 
+-  const rowById = useMemo(() => new Map(rows.map((r) => [`${r.kind}:${r.id}`, r])), [rows]);
+-  const kw = q.trim().toLowerCase();
+-  const bhList = useMemo(() => bhs.data.filter((b) => !kw || b.name.toLowerCase().includes(kw)).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })), [bhs.data, kw]);
+-
+   if (pLoading) return <LoadingState />;
+   if (!project) return <ErrorState text={t("project.empty")} />;
+ 
+-  const guard = async (fn: () => Promise<void>) => {
+-    try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
+-  };
+-  const setQty = (col: data.QtyCollection, itemId: string, v: number | null, label: string) => guard(() => data.setDailyQty(id, col, itemId, dKey, v, actor, label));
+-  const resetDay = async (col: data.QtyCollection, itemId: string, label: string) => {
+-    if (await confirm({ message: t("qty.resetConfirm", { date: displayDate(dKey), name: label }), danger: true })) await setQty(col, itemId, null, label);
+-  };
+-  const delBh = async (b: Borehole) => { if (await confirm({ message: t("common.deleteConfirm", { name: b.name }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteBorehole(id, b.id, actor, b.name)); };
+-  const delSv = async (s: SurveyItem) => { const l = surveyLabel(t)(s); if (await confirm({ message: t("common.deleteConfirm", { name: l }), danger: true, confirmLabel: t("common.delete") })) await guard(() => data.deleteSurveyItem(id, s.id, actor, l)); };
+-
+   const geoRows = rows.filter((r) => r.kind === "soil");
++  const svRows = rows.filter((r) => r.kind === "survey");
+   const geoDone = geoRows.filter((r) => r.pct >= 100).length;
++  const shown = tab === "bh" ? geoRows : svRows;
++  const loading = bhs.loading || svs.loading;
++  const error = bhs.error || svs.error;
+ 
+   return (
+     <>
+@@ -92,204 +61,49 @@ export default function ProjectDetailPage() {
+         actions={<DateInput aria-label={t("common.date")} value={dKey} onChange={(e) => e.target.value && setDKey(e.target.value)} className="w-44" />}
+       />
+ 
++      <div className="card mb-4 grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
++        <Info label={t("project.location")} value={project.location} />
++        <Info label={t("project.siteEngineer")} value={project.siteEngineer} />
++        <Info label={t("project.manager")} value={project.manager} />
++        <Info label={`${t("project.startDate")} → ${t("project.endDate")}`} value={project.startDateSite || project.endDateSite ? `${project.startDateSite ? displayDate(project.startDateSite) : "—"} → ${project.endDateSite ? displayDate(project.endDateSite) : "—"}` : ""} />
++      </div>
++
+       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+         <StatCard value={`${summary.pctAvg.toFixed(1)}%`} label={t("dash.avgProgress")} />
+         <StatCard value={`${summary.itemsDone}/${summary.itemsTotal}`} label={t("dash.itemsDone")} tone="success" />
+         <StatCard value={`${geoDone}/${geoRows.length}`} label={t("project.soil")} tone="teal" />
+-        <StatCard value={rows.filter((r) => r.kind === "survey").length} label={t("project.survey")} tone="warning" />
++        <StatCard value={svRows.length} label={t("project.survey")} tone="warning" />
+       </div>
+ 
+-      <div className="card mb-4">
++      <div className="card">
+         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+           { id: "bh", label: t("bh.title"), icon: <Mountain size={16} /> },
+           { id: "sv", label: t("sv.title"), icon: <Route size={16} /> },
+         ]} />
+         <div className="p-3">
+-          {tab === "bh" ? (
+-            <>
+-              <div className="mb-3 flex flex-wrap items-center gap-2">
+-                <input className="ctl max-w-xs" placeholder={t("bh.search")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("common.search")} />
+-                {writable && <div className="ml-auto flex gap-2">
+-                  <button className="btn btn-secondary btn-sm" onClick={() => setPasteOpen(true)}><ClipboardPaste size={15} /> {t("bh.pasteExcel")}</button>
+-                  <button className="btn btn-primary btn-sm" onClick={() => setBhModal({})}><Plus size={15} /> {t("bh.add")}</button>
+-                </div>}
+-              </div>
+-              {bhs.loading ? <LoadingState /> : bhs.error ? <ErrorState /> : bhList.length === 0 ? <EmptyState text={t("bh.empty")} /> : (
+-                <div className="overflow-x-auto">
+-                  <table className="tbl">
+-                    <thead><tr>
+-                      <th>{t("bh.name")}</th><th>{t("bh.team")}</th><th className="num">{t("qty.contract")} (m)</th>
+-                      <th className="num">{t("bh.todayQty")}</th><th className="num">{t("qty.total")}</th><th className="num">{t("qty.remaining")}</th><th>{t("qty.progress")}</th><th />
+-                    </tr></thead>
+-                    <tbody>{bhList.map((b) => {
+-                      const r = rowById.get(`soil:${b.id}`) as ProgressRow;
+-                      return (
+-                        <tr key={b.id}>
+-                          <td className="font-semibold">{b.name}</td><td>{b.team || "—"}</td>
+-                          <td className="num">{r.contract}</td>
+-                          <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} /></td>
+-                          <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
+-                          <td className="whitespace-nowrap text-right">
+-                            {writable && <>
+-                              <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("boreholes", b.id, b.name)}><Eraser size={15} /></button>
+-                              <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setBhModal({ item: b })}><Pencil size={15} /></button>
+-                              <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delBh(b)}><Trash2 size={15} /></button>
+-                            </>}
+-                          </td>
+-                        </tr>
+-                      );
+-                    })}</tbody>
+-                  </table>
+-                </div>
+-              )}
+-            </>
+-          ) : (
+-            <>
+-              {writable && <div className="mb-3 flex justify-end"><button className="btn btn-primary btn-sm" onClick={() => setSvModal({})}><Plus size={15} /> {t("sv.add")}</button></div>}
+-              {svs.loading ? <LoadingState /> : svs.error ? <ErrorState /> : svs.data.length === 0 ? <EmptyState text={t("sv.empty")} /> : (
+-                <div className="overflow-x-auto">
+-                  <table className="tbl">
+-                    <thead><tr>
+-                      <th>{t("rp.col.item")}</th><th>{t("sv.assignee")}</th><th>{t("sv.unit")}</th><th className="num">{t("qty.contract")}</th>
+-                      <th className="num">{t("sv.todayQty")}</th><th className="num">{t("qty.total")}</th><th className="num">{t("qty.remaining")}</th><th>{t("qty.progress")}</th><th />
+-                    </tr></thead>
+-                    <tbody>{svs.data.map((s) => {
+-                      const r = rowById.get(`survey:${s.id}`) as ProgressRow;
+-                      return (
+-                        <tr key={s.id}>
+-                          <td className="font-semibold">{r.label}</td><td>{s.assignee || "—"}</td><td>{r.unit || "—"}</td><td className="num">{r.contract}</td>
+-                          <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${r.label} — ${t("sv.todayQty")}`} onCommit={(v) => void setQty("surveyItems", s.id, v, r.label)} /></td>
+-                          <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
+-                          <td className="whitespace-nowrap text-right">
+-                            {writable && <>
+-                              <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("surveyItems", s.id, r.label)}><Eraser size={15} /></button>
+-                              <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setSvModal({ item: s })}><Pencil size={15} /></button>
+-                              <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delSv(s)}><Trash2 size={15} /></button>
+-                            </>}
+-                          </td>
+-                        </tr>
+-                      );
+-                    })}</tbody>
+-                  </table>
+-                </div>
+-              )}
+-            </>
++          {loading ? <LoadingState /> : error ? <ErrorState /> : shown.length === 0 ? <EmptyState text={tab === "bh" ? t("bh.empty") : t("sv.empty")} /> : (
++            <div className="overflow-x-auto">
++              <table className="tbl">
++                <thead><tr>
++                  <th>{tab === "bh" ? t("bh.name") : t("rp.col.item")}</th>
++                  <th>{tab === "bh" ? t("bh.team") : t("sv.assignee")}</th>
++                  {tab === "sv" && <th>{t("sv.unit")}</th>}
++                  <th className="num">{t("qty.contract")}{tab === "bh" ? " (m)" : ""}</th>
++                  <th className="num">{t("qty.today")}</th><th className="num">{t("qty.total")}</th><th className="num">{t("qty.remaining")}</th><th>{t("qty.progress")}</th>
++                </tr></thead>
++                <tbody>{shown.map((r) => (
++                  <tr key={`${r.kind}:${r.id}`}>
++                    <td className="font-semibold">{r.label}</td><td>{r.assignee || "—"}</td>
++                    {tab === "sv" && <td>{r.unit || "—"}</td>}
++                    <td className="num">{r.contract}</td><td className="num">{r.today || "—"}</td><td className="num">{r.total}</td><td className="num">{r.remaining}</td>
++                    <td><PctBadge pct={r.pct} /></td>
++                  </tr>
++                ))}</tbody>
++              </table>
++            </div>
+           )}
+         </div>
+       </div>
+-
+-      <div className="card p-3">
+-        <TextArea label={`${t("project.nextDayPlan")} — ${displayDate(dKey)}`} value={plan} placeholder={t("project.nextDayPlanHint")} disabled={!writable}
+-          onChange={(e) => setPlan(e.target.value)}
+-          onBlur={() => { if (writable && plan !== (project.nextDayPlan?.[dKey] ?? "")) void guard(() => data.saveNextDayPlan(id, dKey, plan, actor)); }} />
+-      </div>
+-
+-      {bhModal && <BoreholeModal item={bhModal.item} onClose={() => setBhModal(null)} onSave={async (f) => {
+-        if (bhModal.item) await data.updateBorehole(id, bhModal.item.id, f, actor, f.name); else await data.addBorehole(id, f, actor);
+-      }} />}
+-      {svModal && <SurveyModal item={svModal.item} onClose={() => setSvModal(null)} onSave={async (f) => {
+-        const label = surveyLabel(t)({ id: "", ...f } as SurveyItem);
+-        if (svModal.item) await data.updateSurveyItem(id, svModal.item.id, f, actor, label); else await data.addSurveyItem(id, f, actor, label);
+-      }} />}
+-      {pasteOpen && <PasteModal onClose={() => setPasteOpen(false)} onSave={(list) => guard(() => data.addBoreholesBulk(id, list, actor))} />}
+     </>
+   );
+ }
+-
+-function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: () => void; onSave: (f: data.BoreholeForm) => Promise<void> }) {
+-  const { t } = useT();
+-  const { toast } = useFeedback();
+-  const [f, setF] = useState({
+-    name: item?.name ?? "", team: item?.team ?? "", contractVolume: item?.contractVolume != null ? String(item.contractVolume) : "",
+-    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
+-    soilM: item?.soilM != null ? String(item.soilM) : "", rockM: item?.rockM != null ? String(item.rockM) : "", note: item?.note ?? "",
+-  });
+-  const [err, setErr] = useState("");
+-  const [busy, setBusy] = useState(false);
+-  const set = (k: keyof typeof f, v: string) => setF((x) => ({ ...x, [k]: v }));
+-  const num = (s: string) => (s.trim() === "" ? undefined : Number(s.replace(",", ".")));
+-  const submit = async () => {
+-    if (!f.name.trim()) { setErr(t("common.required")); return; }
+-    setBusy(true);
+-    try {
+-      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
+-      onClose();
+-    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
+-  };
+-  return (
+-    <Modal title={item ? t("bh.edit") : t("bh.add")} onClose={onClose}
+-      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={submit} disabled={busy}>{t("common.save")}</button></>}>
+-      <div className="grid gap-3 sm:grid-cols-2">
+-        <TextInput label={t("bh.name")} value={f.name} error={err} onChange={(e) => { set("name", e.target.value); setErr(""); }} autoFocus maxLength={60} />
+-        <TextInput label={t("bh.team")} value={f.team} onChange={(e) => set("team", e.target.value)} maxLength={100} />
+-        <NumberInput label={t("bh.contract")} value={f.contractVolume} onChange={(e) => set("contractVolume", e.target.value)} min={0} />
+-        <TextInput label={t("bh.elevation")} value={f.elevation} onChange={(e) => set("elevation", e.target.value)} />
+-        <TextInput label={t("bh.coordN")} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
+-        <TextInput label={t("bh.coordE")} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
+-        <TextInput label={t("bh.waterLevel")} value={f.waterLevel} onChange={(e) => set("waterLevel", e.target.value)} />
+-        <div className="grid grid-cols-2 gap-3">
+-          <NumberInput label={t("bh.soilM")} value={f.soilM} onChange={(e) => set("soilM", e.target.value)} min={0} />
+-          <NumberInput label={t("bh.rockM")} value={f.rockM} onChange={(e) => set("rockM", e.target.value)} min={0} />
+-        </div>
+-        <TextArea className="sm:col-span-2" label={t("common.note")} value={f.note} onChange={(e) => set("note", e.target.value)} maxLength={500} />
+-      </div>
+-    </Modal>
+-  );
+-}
+-
+-function SurveyModal({ item, onClose, onSave }: { item?: SurveyItem; onClose: () => void; onSave: (f: data.SurveyForm) => Promise<void> }) {
+-  const { t } = useT();
+-  const { toast } = useFeedback();
+-  const [type, setType] = useState<SurveyType>(item?.type ?? "benchmark_place");
+-  const [customLabel, setCustomLabel] = useState(item?.customLabel ?? "");
+-  const [unit, setUnit] = useState(item?.unit ?? SURVEY_DEFAULT_UNITS[item?.type ?? "benchmark_place"] ?? "");
+-  const [contractQty, setContractQty] = useState(item?.contractQty != null ? String(item.contractQty) : "");
+-  const [assignee, setAssignee] = useState(item?.assignee ?? "");
+-  const [err, setErr] = useState("");
+-  const [busy, setBusy] = useState(false);
+-  const changeType = (v: SurveyType) => { setType(v); if (v !== "custom") setUnit(SURVEY_DEFAULT_UNITS[v] ?? ""); };
+-  const submit = async () => {
+-    if (type === "custom" && !customLabel.trim()) { setErr(t("common.required")); return; }
+-    setBusy(true);
+-    try { await onSave({ type, customLabel: type === "custom" ? customLabel.trim() : "", unit: unit.trim(), contractQty: Number(contractQty.replace(",", ".")) || 0, assignee: assignee.trim() }); onClose(); }
+-    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
+-  };
+-  return (
+-    <Modal title={item ? t("sv.edit") : t("sv.add")} onClose={onClose}
+-      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={submit} disabled={busy}>{t("common.save")}</button></>}>
+-      <div className="grid gap-3 sm:grid-cols-2">
+-        <Select className="sm:col-span-2" label={t("sv.type")} value={type} onChange={(e) => changeType(e.target.value as SurveyType)}>
+-          {SURVEY_TYPES.map((k) => <option key={k} value={k}>{t(`sv.type.${k}`)}</option>)}
+-          <option value="custom">{t("sv.custom")}</option>
+-        </Select>
+-        {type === "custom" && <TextInput className="sm:col-span-2" label={t("sv.customLabel")} value={customLabel} error={err} onChange={(e) => { setCustomLabel(e.target.value); setErr(""); }} maxLength={120} />}
+-        <Select label={t("sv.unit")} value={unit} onChange={(e) => setUnit(e.target.value)}>
+-          <option value="mốc">{t("unit.benchmark")}</option><option value="Ha">Ha</option><option value="m">m</option><option value="km">km</option><option value="">—</option>
+-        </Select>
+-        <NumberInput label={t("sv.contractQty")} value={contractQty} onChange={(e) => setContractQty(e.target.value)} min={0} />
+-        <TextInput className="sm:col-span-2" label={t("sv.assignee")} value={assignee} onChange={(e) => setAssignee(e.target.value)} maxLength={100} />
+-      </div>
+-    </Modal>
+-  );
+-}
+-
+-function PasteModal({ onClose, onSave }: { onClose: () => void; onSave: (l: data.BoreholeForm[]) => Promise<void> }) {
+-  const { t } = useT();
+-  const [text, setText] = useState("");
+-  const parsed = useMemo(() => parseBoreholePaste(text), [text]);
+-  const [busy, setBusy] = useState(false);
+-  return (
+-    <Modal title={t("bh.pasteExcel")} onClose={onClose} size="lg"
+-      footer={<><button className="btn btn-secondary" onClick={onClose}>{t("common.cancel")}</button>
+-        <button className="btn btn-primary" disabled={busy || parsed.length === 0} onClick={async () => { setBusy(true); await onSave(parsed); setBusy(false); onClose(); }}>{t("common.add")} ({parsed.length})</button></>}>
+-      <p className="mb-2 text-sm text-muted">{t("bh.name")} | {t("bh.contract")} | X | Y | Z | {t("bh.team")}</p>
+-      <textarea className="ctl font-mono" rows={6} value={text} onChange={(e) => setText(e.target.value)} aria-label={t("bh.pasteExcel")} autoFocus />
+-      {parsed.length > 0 && (
+-        <div className="mt-3 max-h-56 overflow-auto">
+-          <table className="tbl"><thead><tr><th>{t("bh.name")}</th><th className="num">{t("bh.contract")}</th><th>X</th><th>Y</th><th>Z</th><th>{t("bh.team")}</th></tr></thead>
+-            <tbody>{parsed.map((r, i) => <tr key={i}><td>{r.name}</td><td className="num">{r.contractVolume}</td><td>{r.coordN}</td><td>{r.coordE}</td><td>{r.elevation}</td><td>{r.team}</td></tr>)}</tbody></table>
+-        </div>
+-      )}
+-    </Modal>
+-  );
+-}
