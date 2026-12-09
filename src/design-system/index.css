@@ -25,7 +25,8 @@
 @layer components {
   /* ----- Điều khiển nhập liệu ----- */
   .ctl {
-    @apply w-full rounded-md border border-line bg-input px-3 text-fg;
+    @apply w-full rounded-md border bg-input px-3 text-fg;
+    border-color: var(--c-input-border, var(--c-border));
     height: var(--h-ctl);
     font-size: var(--fs-md);
     transition: border-color var(--dur), box-shadow var(--dur);
@@ -49,6 +50,8 @@
   .btn:disabled { opacity: 0.55; cursor: not-allowed; }
   .btn-sm { height: var(--h-ctl-sm); padding-inline: 0.625rem; font-size: var(--fs-sm); }
   .btn-primary { background: var(--c-accent); color: var(--c-on-accent); }
+  [data-grad="1"] .btn-primary { background-image: var(--grad-accent, linear-gradient(135deg, var(--c-accent), var(--c-teal))); }
+  [data-glow="1"] .btn-primary { box-shadow: 0 0 10px -1px var(--c-glow, transparent); }
   .btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
   .btn-secondary { background: var(--c-card); color: var(--c-text); border-color: var(--c-border); }
   .btn-secondary:hover:not(:disabled) { background: var(--c-hover); }
@@ -63,10 +66,12 @@
 
   /* ----- Card & bảng ----- */
   .card { @apply rounded-lg border border-line bg-card shadow-card; }
+  [data-glow="1"] .card:focus-within { box-shadow: var(--shadow-card), 0 0 12px -4px var(--c-glow, transparent); }
   .tbl { @apply w-full border-collapse; font-size: var(--fs-sm); }
-  .tbl th { @apply border-b border-line bg-bg-2 px-3 py-2 text-left font-semibold text-muted; position: sticky; top: 0; white-space: nowrap; }
+  .tbl th { @apply border-b border-line px-3 py-2 text-left font-semibold; background: var(--c-table-head, var(--c-bg-2)); color: var(--c-table-head-text, var(--c-text-2)); position: sticky; top: 0; white-space: nowrap; }
   .tbl td { @apply border-b border-line px-3 py-2; }
-  .tbl tbody tr:hover { background: var(--c-hover); }
+  .tbl tbody tr { background: var(--c-row, transparent); }
+  .tbl tbody tr:hover { background: var(--c-row-hover, var(--c-hover)); }
   .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
 
   .badge { @apply inline-flex items-center rounded-full px-2 py-0.5 font-semibold; font-size: var(--fs-xs); }
@@ -76,6 +81,26 @@
   .badge-info    { background: var(--c-accent-soft); color: var(--c-accent); }
   .badge-muted   { background: var(--c-bg-2); color: var(--c-text-2); }
 }
+
+/* ============================================================
+   MÀU PDF — mặc định "Professional Blue"; ThemeProvider ghi đè các biến --p-* theo theme của
+   người dùng đang đăng nhập (hoặc lựa chọn "PDF Color Theme" khi xuất). Nền giấy luôn trắng.
+   ============================================================ */
+:root {
+  --p-sec: #17365d; --p-sec-text: #ffffff; --p-th: #17365d; --p-th-text: #ffffff;
+  --p-line: #1f2937; --p-line-strong: #111827; --p-tint: #e5edf7; --p-title: #1d3f8f; --p-accent: #2563eb;
+  --p-grad: linear-gradient(90deg, #2563eb, #38bdf8, #0f9d9a); --p-track: #e5e7eb;
+}
+
+/* ============================================================
+   HIỆU ỨNG GIAO DIỆN (tùy chọn của người dùng) & giảm chuyển động
+   ============================================================ */
+[data-anim="0"] *:not(.animate-spin), [data-anim="0"] *::before, [data-anim="0"] *::after { transition-duration: 0s !important; animation-duration: 0s !important; }
+@media (prefers-reduced-motion: reduce) {
+  *:not(.animate-spin), *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+}
+[data-glow="1"] .ctl:focus { box-shadow: 0 0 0 3px var(--c-focus), 0 0 10px -2px var(--c-glow, transparent); }
+[data-grad="1"] header.bg-head-bg { background-image: linear-gradient(90deg, var(--c-header-bg), color-mix(in srgb, var(--c-header-bg) 70%, var(--c-accent))); }
 
 /* ============================================================
    BÁO CÁO A4 — luôn nền trắng chữ đen, bất kể theme
@@ -95,21 +120,21 @@
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
 }
-.a4-page * { border-color: #1f2937; }
+.a4-page * { border-color: var(--p-line); }
 /* Mọi bảng: khung viền ngoài đậm (2px), chữ/logo canh giữa cả ngang lẫn dọc. */
-.rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; border: 2px solid #111827; }
-.rpt-tbl th, .rpt-tbl td { border: 1px solid #1f2937; padding: 2px 5px; vertical-align: middle; text-align: center; }
+.rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; border: 2px solid var(--p-line-strong); }
+.rpt-tbl th, .rpt-tbl td { border: 1px solid var(--p-line); padding: 2px 5px; vertical-align: middle; text-align: center; }
 .rpt-tbl img { display: inline-block; vertical-align: middle; }
 .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
-.rpt-tbl th { white-space: pre-line; background: #17365d; color: #fff; text-align: center; font-weight: 600; }
+.rpt-tbl th { white-space: pre-line; background: var(--p-th); color: var(--p-th-text); text-align: center; font-weight: 600; }
 .rpt-tbl td.num { text-align: center; font-variant-numeric: tabular-nums; }
 .rpt-tbl td.ctr { text-align: center; }
 /* Báo cáo song ngữ: chữ tiêu đề cột nhỏ hơn để bảng vừa khổ A4 */
 .rpt-bi .rpt-tbl th { font-size: 7.5pt; padding: 2px 3px; line-height: 1.15; }
 .rpt-tbl td.nw { white-space: nowrap; }
-.rpt-sec { background: #17365d; color: #fff; font-weight: 700; padding: 3px 6px; font-size: 9.5pt; border: 2px solid #111827; border-bottom: 0; }
-.rpt-box { border: 2px solid #111827; }
-.rpt-sub { background: #e5edf7; font-weight: 700; }
+.rpt-sec { background: var(--p-sec); color: var(--p-sec-text); font-weight: 700; padding: 3px 6px; font-size: 9.5pt; border: 2px solid var(--p-line-strong); border-bottom: 0; }
+.rpt-box { border: 2px solid var(--p-line-strong); }
+.rpt-sub { background: var(--p-tint); font-weight: 700; }
 
 /* Bản báo cáo không co giãn, nằm ngoài màn hình — dùng cho xuất PDF và in vector */
 .offscreen { position: fixed; left: -10000px; top: 0; pointer-events: none; }

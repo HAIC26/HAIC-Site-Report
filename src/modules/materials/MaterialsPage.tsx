@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { orderBy } from "firebase/firestore";
 import { ChevronLeft, ChevronRight, Copy, ExternalLink, FileSpreadsheet, FileText, ImageIcon, MapPin, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -95,7 +96,7 @@ export default function MaterialsPage() {
             {MATERIAL_CATEGORIES.map((c) => <option key={c} value={c}>{t(`materials.cat.${c}`)}</option>)}
             {customCats.map((c) => <option key={c} value={c}>{c}</option>)}
           </select>
-          <button className="btn btn-secondary" disabled={!!exporting || !filtered.length} onClick={() => void doPdf()}><FileText size={16} /> {exporting === "pdf" ? t("common.saving") : t("materials.exportPdf")}</button>
+          <PdfThemeSelect /><button className="btn btn-secondary" disabled={!!exporting || !filtered.length} onClick={() => void doPdf()}><FileText size={16} /> {exporting === "pdf" ? t("common.saving") : t("materials.exportPdf")}</button>
           <button className="btn btn-secondary" disabled={!!exporting || !filtered.length} onClick={doExcel}><FileSpreadsheet size={16} /> {t("materials.exportExcel")}</button>
         </div>
       </div>

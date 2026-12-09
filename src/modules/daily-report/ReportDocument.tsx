@@ -54,7 +54,7 @@ function Signature({ d }: { d: ReportData }) {
 function ReportHeader({ d }: { d: ReportData }) {
   const { t, meta, project, company, lang } = d;
   const companyName = companyDisplayName(lang, company.nameVi, company.nameEn);
-  const cell = { border: "1px solid #1f2937", padding: "2px 6px" } as const;
+  const cell = { border: "1px solid var(--p-line)", padding: "2px 6px" } as const;
   return (
     <div style={{ marginBottom: "3mm" }}>
       <table className="rpt-tbl" style={{ marginBottom: 0 }}>
@@ -64,11 +64,11 @@ function ReportHeader({ d }: { d: ReportData }) {
               {company.logo && <img src={company.logo} alt="" style={{ maxHeight: "16mm", maxWidth: "52mm", objectFit: "contain" }} />}
               <div style={{ fontSize: "7pt", fontWeight: 700, marginTop: "1mm" }}>{companyName}</div>
             </td>
-            <td style={{ textAlign: "center", fontStyle: "italic", fontWeight: 700, color: "#1d3f8f", fontSize: "11pt", whiteSpace: "pre-line" }}>
+            <td style={{ textAlign: "center", fontStyle: "italic", fontWeight: 700, color: "var(--p-title)", fontSize: "11pt", whiteSpace: "pre-line" }}>
               {(meta.title || t("rp.reportTitleDefault")).toUpperCase()}
             </td>
             <td style={{ width: "26%", padding: 0 }}>
-              <div style={{ padding: "3px 6px", textAlign: "center", borderBottom: "1px solid #1f2937" }}>
+              <div style={{ padding: "3px 6px", textAlign: "center", borderBottom: "1px solid var(--p-line)" }}>
                 <div style={{ fontSize: "7pt", color: "#555", fontWeight: 700 }}>{t("rp.reportNoLabel")}</div>
                 <div style={{ fontWeight: 700, fontSize: "11pt" }}>{meta.reportNo || ""}</div>
               </div>
@@ -167,10 +167,11 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
         <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, fontSize: "9.5pt", marginBottom: "1mm" }}>
           <span>{t("rp.overallProgress")}</span><span>{avg.toFixed(1)}%</span>
         </div>
-        <div style={{ height: "4mm", borderRadius: "2mm", background: "#e5e7eb", overflow: "hidden", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
-          <div style={{ width: `${Math.min(100, Math.max(0, avg))}%`, height: "100%", background: "linear-gradient(90deg,#2563eb,#0f9d9a)", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} />
+        <div style={{ position: "relative", height: "4.5mm", borderRadius: "2.25mm", background: "var(--p-track)", overflow: "hidden", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}>
+          {/* Gradient thật (nền CSS) trải trên phần đã đầy, luôn thấy đủ các màu */}
+          <div style={{ width: `${Math.min(100, Math.max(0, avg))}%`, height: "100%", borderRadius: "2.25mm", backgroundImage: "var(--p-grad)", WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }} />
         </div>
-      </div>
+        </div>
     );
   }
   if (name === "signature") return <Signature d={d} />;

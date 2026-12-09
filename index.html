@@ -10,13 +10,28 @@
     <script>
       (function () {
         try {
-          var th = localStorage.getItem("sh_theme");
-          if (th !== "light" && th !== "dark") {
-            th = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+          var el = document.documentElement, done = false;
+          var raw = localStorage.getItem("sh_tp_last");
+          if (raw) {
+            // Bản theme đã tính sẵn của lần dùng gần nhất: áp ngay trước khi vẽ UI (không nháy)
+            var o = JSON.parse(raw), p = o.prefs || {}, v = o.vars || {};
+            for (var k in v) el.style.setProperty(k, v[k]);
+            el.setAttribute("data-theme", p.mode === "dark" ? "dark" : "light");
+            el.setAttribute("data-skin", p.themeId || "default");
+            el.setAttribute("data-glow", p.neonGlow ? "1" : "0");
+            el.setAttribute("data-anim", p.animations === false ? "0" : "1");
+            el.setAttribute("data-grad", p.gradients ? "1" : "0");
+            done = true;
           }
-          document.documentElement.setAttribute("data-theme", th);
+          if (!done) {
+            var th = localStorage.getItem("sh_theme");
+            if (th !== "light" && th !== "dark") {
+              th = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+            el.setAttribute("data-theme", th);
+          }
           var lg = localStorage.getItem("sh_lang");
-          document.documentElement.setAttribute("lang", lg === "en" ? "en" : "vi");
+          el.setAttribute("lang", lg === "en" ? "en" : "vi");
         } catch (e) {}
       })();
     </script>

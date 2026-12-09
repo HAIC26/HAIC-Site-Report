@@ -51,6 +51,21 @@ service cloud.firestore {
               && request.resource.data.status in ['pending', 'active', 'rejected', 'disabled']);
 
       allow delete: if isAdmin() && request.auth.uid != uid;
+
+      // Tùy chọn giao diện CÁ NHÂN: chỉ chính chủ đọc/ghi, không ai (kể cả admin) sửa của người khác.
+      match /preferences/{prefId} {
+        allow read, delete: if signedIn() && request.auth.uid == uid;
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && prefId == 'theme'
+          && request.resource.data.keys().hasOnly(['themeId', 'mode', 'accentColor', 'neonGlow', 'animations', 'gradients', 'updatedAt'])
+          && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light']
+          && request.resource.data.mode in ['light', 'dark']
+          && request.resource.data.accentColor in ['theme', 'blue', 'cyan', 'emerald', 'violet', 'pink', 'amber']
+          && request.resource.data.neonGlow is bool
+          && request.resource.data.animations is bool
+          && request.resource.data.gradients is bool
+          && request.resource.data.updatedAt == request.time;
+      }
     }
 
     // ---------- Dự án và dữ liệu con ----------

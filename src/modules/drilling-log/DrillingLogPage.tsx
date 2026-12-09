@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { FileDown, Plus, Wrench } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useAuth } from "@/app/providers/AuthProvider";
@@ -121,7 +122,8 @@ export default function DrillingLogPage() {
           </Select>
         )}
         {isLog && (
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <PdfThemeSelect />
             <button className="btn btn-secondary" onClick={() => void exportLog()} disabled={!!pdfBusy || !shown.length}><FileDown size={16} /> {pdfBusy === "log" ? t("drillLog.exporting") : t("drillLog.exportPdf")}</button>
             <button className="btn btn-secondary" onClick={() => void exportRepair()} disabled={!!pdfBusy || !machines.length}><FileDown size={16} /> {pdfBusy === "repair" ? t("drillLog.exporting") : t("drillLog.exportRepair")}</button>
           </div>

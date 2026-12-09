@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { doc, setDoc } from "firebase/firestore";
 import { Copy, Eye, FileDown, FileText, Image as ImageIcon, Mountain, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
 import { db } from "@/lib/firebase";
@@ -300,7 +301,7 @@ export default function DailyReportPage() {
           <button className="btn btn-secondary btn-sm" onClick={undo} disabled={!canUndo || ro}><Undo2 size={15} /> {t("common.undo")}</button>
           <button className="btn btn-secondary btn-sm" onClick={() => void doCopy()}><Copy size={15} /> {t("rp.copySummary")}</button>
           <button className="btn btn-secondary btn-sm" onClick={() => window.print()}><Printer size={15} /> {t("rp.printVector")}</button>
-          <button className="btn btn-primary btn-sm" onClick={() => void doExport()} disabled={busy}><FileDown size={15} /> {busy ? t("rp.exporting") : t("rp.exportPdf")}</button>
+          <PdfThemeSelect /><button className="btn btn-primary btn-sm" onClick={() => void doExport()} disabled={busy}><FileDown size={15} /> {busy ? t("rp.exporting") : t("rp.exportPdf")}</button>
         </>} />
       <div className="mb-2 flex items-center justify-between text-xs text-muted" aria-live="polite">
         <span>{t("rp.autosave")}: {saving ? t("common.saving") : savedAt ? t("common.savedAt", { time: savedAt }) : t("common.saved")}</span>

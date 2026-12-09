@@ -18,15 +18,15 @@ const FIELD_LABEL: Record<string, TranslationKey> = {
   repairItem: "drillLog.f.repairItem", suspensionTime: "drillLog.f.suspensionTime", suspensionReason: "drillLog.f.suspensionReason",
 };
 
-const cell = { border: "1px solid #1f2937", padding: "2px 6px", verticalAlign: "top" } as const;
+const cell = { border: "1px solid var(--p-line)", padding: "2px 6px", verticalAlign: "top" } as const;
 
 function Head({ c, title, dKey }: { c: PrintCtx; title: ReactNode; dKey?: string }) {
   const { t } = c;
   return (
     <div style={{ marginBottom: "3mm" }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid #17365d", paddingBottom: "2mm" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid var(--p-accent)", paddingBottom: "2mm" }}>
         <div>
-          <div style={{ fontWeight: 700, fontSize: "12pt", color: "#17365d" }}>{c.companyName}</div>
+          <div style={{ fontWeight: 700, fontSize: "12pt", color: "var(--p-title)" }}>{c.companyName}</div>
           <div style={{ fontSize: "8pt", color: "#555" }}>{t("drillLog.p.tag")}</div>
         </div>
         <div style={{ fontSize: "8.5pt", textAlign: "right" }}>
@@ -60,7 +60,7 @@ function Sign({ c, three = true }: { c: PrintCtx; three?: boolean }) {
 function InfoTable({ rows }: { rows: [string, string][] }) {
   return (
     <table className="rpt-tbl" style={{ marginBottom: "3mm" }}>
-      <tbody>{rows.map(([k, v]) => <tr key={k}><td style={{ ...cell, width: "38%", fontWeight: 600, background: "#e5edf7" }}>{k}</td><td style={cell}>{v}</td></tr>)}</tbody>
+      <tbody>{rows.map(([k, v]) => <tr key={k}><td style={{ ...cell, width: "38%", fontWeight: 600, background: "var(--p-tint)" }}>{k}</td><td style={cell}>{v}</td></tr>)}</tbody>
     </table>
   );
 }

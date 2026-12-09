@@ -1,4 +1,9 @@
 // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
+import { useEffect } from "react";
+import { useTheme } from "@/app/providers/ThemeProvider";
+import { FeedbackProvider } from "@/app/providers/FeedbackProvider";
+import { PersonalizationSection } from "@/modules/settings/PersonalizationSection";
+import { normalizePrefs } from "@/theme/themes";
 import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
 import { buildRows } from "@/modules/projects/progress";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -35,6 +40,15 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = 
 
 export function Harness({ mode }: { mode: string }) {
   const { t } = useT();
+  const th = useTheme();
+  const q = new URLSearchParams(location.search);
+  const skin = q.get("skin"), pdfT = q.get("pdf");
+  useEffect(() => {
+    if (skin) th.save(normalizePrefs({ themeId: skin, mode: q.get("mode") ?? "light", accentColor: q.get("accent") ?? "theme", neonGlow: q.get("glow") === "1", gradients: q.get("grad") === "1" }));
+    if (pdfT) th.setPdfTheme(pdfT as never);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (mode === "pz") return <FeedbackProvider><div className="mx-auto max-w-6xl p-4"><PersonalizationSection /></div></FeedbackProvider>;
   if (mode === "report") {
     const n = Number(new URLSearchParams(location.search).get("n") ?? 30);
     const long = new URLSearchParams(location.search).get("long") === "1";

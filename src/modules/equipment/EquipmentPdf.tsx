@@ -57,7 +57,7 @@ function build(d: PdfData): { tables: Record<string, TableDef>; entries: FlowEnt
     const items = d.log?.items || [];
     addTable("main", { heads: [t("equipment.pdf.no"), t("equipment.colName"), t("equipment.colSpec"), t("equipment.colQty"), t("equipment.pdf.viewImage"), t("equipment.note")], widths: ["12mm", "70mm", "34mm", "20mm", "24mm", "30mm"] },
       items.map((it, i) => [no(i + 1), { v: itemName(it, lang) }, { v: dash(it.spec) }, num(fmt(toNum(it.qty))),
-        { v: it.imageUrl ? <a href={it.imageUrl} style={{ color: "#17365d" }}>{t("equipment.pdf.viewImage")}</a> : "—", cls: "ctr" }, { v: "" }]));
+        { v: it.imageUrl ? <a href={it.imageUrl} style={{ color: "var(--p-title)" }}>{t("equipment.pdf.viewImage")}</a> : "—", cls: "ctr" }, { v: "" }]));
     return { tables, entries, titles, headerUnits: 14, tailUnits: SIGN_U, docTitle: t("equipment.pdf.checkoutTitle"), info };
   }
   const items = d.log?.checkin?.items || [];
@@ -69,7 +69,7 @@ function build(d: PdfData): { tables: Record<string, TableDef>; entries: FlowEnt
 }
 
 const clip = { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } as const;
-const cellBorder = "1px solid #1f2937";
+const cellBorder = "1px solid var(--p-line)";
 
 function Header({ d, docTitle, info }: { d: PdfData; docTitle: string; info: [string, string][] }) {
   const { company, lang, t } = d;
@@ -87,7 +87,7 @@ function Header({ d, docTitle, info }: { d: PdfData; docTitle: string; info: [st
       <table className="rpt-tbl" style={{ tableLayout: "fixed" }}>
         <colgroup><col style={{ width: "48mm" }} /><col /></colgroup>
         <tbody>{info.map(([k, v]) => (
-          <tr key={k}><td style={{ ...clip, fontWeight: 700, background: "#e5edf7" }}>{k}</td><td style={clip}>{v}</td></tr>
+          <tr key={k}><td style={{ ...clip, fontWeight: 700, background: "var(--p-tint)" }}>{k}</td><td style={clip}>{v}</td></tr>
         ))}</tbody>
       </table>
     </div>
@@ -102,7 +102,7 @@ function Tail({ d, totals }: { d: PdfData; totals?: [string, number][] }) {
         <table className="rpt-tbl" style={{ tableLayout: "fixed", marginTop: "3mm" }}>
           <tbody>
             {[0, 2].map((i) => (
-              <tr key={i}>{[totals[i], totals[i + 1]].map(([k, v]) => (<Fragment key={k}><td style={{ fontWeight: 700, background: "#e5edf7" }}>{k}</td><td className="num">{fmt(v)}</td></Fragment>))}</tr>
+              <tr key={i}>{[totals[i], totals[i + 1]].map(([k, v]) => (<Fragment key={k}><td style={{ fontWeight: 700, background: "var(--p-tint)" }}>{k}</td><td className="num">{fmt(v)}</td></Fragment>))}</tr>
             ))}
           </tbody>
         </table>

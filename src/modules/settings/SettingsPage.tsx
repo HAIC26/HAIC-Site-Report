@@ -16,6 +16,7 @@ import { EmptyState, LoadingState, PageHeader } from "@/components/ui/Display";
 import { Select, TextInput } from "@/components/ui/Form";
 import { safeFileName } from "@/modules/daily-report/export";
 import type { Role, UserProfile, UserStatus } from "@/types";
+import { PersonalizationSection } from "./PersonalizationSection";
 import { exportProject, importProject, InvalidBackupError } from "./backup";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -198,6 +199,7 @@ export default function SettingsPage() {
         {isAdmin && <UsersSection />}
         <ProfileSection />
         <Section title={t("set.appearance")}><div className="flex flex-wrap items-center gap-3"><LanguageSwitcher /><ThemeSwitcher /></div></Section>
+        <PersonalizationSection />
         <PasswordSection />
         <BackupSection />
         {!profile && <EmptyState text={t("common.noData")} />}

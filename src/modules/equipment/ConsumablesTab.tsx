@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { limit, orderBy } from "firebase/firestore";
 import { Download, Plus, X } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -74,6 +75,7 @@ export function ConsumablesTab({ project, writable, actor }: { project: Project;
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
         <DateInput label={t("equipment.date")} value={dKey} onChange={(e) => setDKey(e.target.value || dateKey())} className="w-44" />
+        <PdfThemeSelect />
         <button className="btn btn-secondary" disabled={!!pdf.busy || !items.data.length} onClick={() => void exportReport()}><Download size={16} /> {pdf.busy ? t("equipment.exporting") : t("equipment.exportConsumables")}</button>
       </div>
 

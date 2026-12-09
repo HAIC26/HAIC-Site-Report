@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { doc, getDoc, limit, orderBy } from "firebase/firestore";
 import { FileDown, Plus, Save, Trash2, X } from "lucide-react";
 import { db } from "@/lib/firebase";
@@ -298,7 +299,7 @@ export default function DrillingTeamPage() {
             })}
           </div>
         )}
-        <div className="mt-3"><button className="btn btn-primary" disabled={busy || !teams.length} onClick={exportCombined}><FileDown size={16} /> {t(k("combinedExport"))}</button></div>
+        <div className="mt-3 flex flex-wrap items-center gap-2"><PdfThemeSelect /><button className="btn btn-primary" disabled={busy || !teams.length} onClick={exportCombined}><FileDown size={16} /> {t(k("combinedExport"))}</button></div>
       </div>
 
       {team && (
@@ -402,7 +403,7 @@ export default function DrillingTeamPage() {
               <div className="mt-3 flex flex-wrap gap-2">
                 <button className="btn btn-secondary" disabled={busy} onClick={save}><Save size={16} /> {t(k("saveProgress"))}</button>
                 {sheetId && status !== "completed" && <button className="btn btn-secondary" disabled={busy} onClick={() => void closeSheet(sheetId, team)}>{t(k("closeSheet"))}</button>}
-                <button className="btn btn-primary" disabled={busy} onClick={exportSingle}><FileDown size={16} /> {t(k("saveExport"))}</button>
+                <PdfThemeSelect /><button className="btn btn-primary" disabled={busy} onClick={exportSingle}><FileDown size={16} /> {t(k("saveExport"))}</button>
               </div>
             )}
           </div>

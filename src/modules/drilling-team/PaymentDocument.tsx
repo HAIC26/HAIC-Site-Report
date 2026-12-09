@@ -7,11 +7,11 @@ import type { Totals } from "./types";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 const k = (s: string) => `drillTeam.${s}` as TranslationKey;
-const NAVY = "#17365d";
-const th: React.CSSProperties = { background: NAVY, color: "#fff", textAlign: "center", fontWeight: 600, border: "1px solid #1f2937", padding: "2px 5px" };
-const td: React.CSSProperties = { border: "1px solid #1f2937", padding: "2px 5px" };
+const NAVY = "var(--p-th)";
+const th: React.CSSProperties = { background: NAVY, color: "var(--p-th-text)", textAlign: "center", fontWeight: 600, border: "1px solid var(--p-line)", padding: "2px 5px" };
+const td: React.CSSProperties = { border: "1px solid var(--p-line)", padding: "2px 5px" };
 const num: React.CSSProperties = { ...td, textAlign: "right", fontVariantNumeric: "tabular-nums" };
-const foot: React.CSSProperties = { ...num, fontWeight: 700, background: "#e5edf7" };
+const foot: React.CSSProperties = { ...num, fontWeight: 700, background: "var(--p-tint)" };
 const label: React.CSSProperties = { ...td, fontWeight: 700, width: "30%" };
 const tbl: React.CSSProperties = { width: "100%", borderCollapse: "collapse", fontSize: "9pt" };
 const sec: React.CSSProperties = { marginBottom: "4mm" };
@@ -19,11 +19,11 @@ const dmy = (s: string) => (s ? displayDate(s) : "—");
 const lines = (o: Totals) => (Object.keys(o).length ? Object.entries(o).map(([c, v]) => M(v, c)).join("; ") : M(0, "VND"));
 
 function Section({ title, children }: { title?: string; children: ReactNode }) {
-  return <div style={sec}>{title && <div style={{ background: NAVY, color: "#fff", fontWeight: 700, padding: "3px 6px", fontSize: "9.5pt" }}>{title}</div>}{children}</div>;
+  return <div style={sec}>{title && <div style={{ background: "var(--p-sec)", color: "var(--p-sec-text)", fontWeight: 700, padding: "3px 6px", fontSize: "9.5pt" }}>{title}</div>}{children}</div>;
 }
 function FinalBox({ title, totals }: { title: string; totals: Totals }) {
   return (
-    <div data-keep style={{ border: "2px solid #1f2937", padding: "3mm", textAlign: "center", marginTop: "3mm" }}>
+    <div data-keep style={{ border: "2px solid var(--p-line)", padding: "3mm", textAlign: "center", marginTop: "3mm" }}>
       <div style={{ fontWeight: 700, fontSize: "10pt" }}>{title}</div>
       {formatTotals(totals).map((l, i) => <div key={i} style={{ fontWeight: 800, fontSize: "14pt" }}>{l}</div>)}
     </div>
@@ -41,7 +41,7 @@ function Head({ company, lang, exportedAt, t, title }: { company: CompanySetting
         </div>
         <div style={{ fontSize: "8pt" }}><b>{t(k("exportedAt"))}:</b> {exportedAt}</div>
       </div>
-      <div style={{ textAlign: "center", fontWeight: 700, fontSize: "13pt", color: "#1d3f8f" }}>{title}</div>
+      <div style={{ textAlign: "center", fontWeight: 700, fontSize: "13pt", color: "var(--p-title)" }}>{title}</div>
     </div>
   );
 }
@@ -185,7 +185,7 @@ export function CombinedPayment({ c, teams }: { c: Common; teams: (CombinedTeam 
       </Section>
       {teams.map((tm, n) => (
         <div key={n}>
-          <div data-keep style={{ background: "#e5edf7", fontWeight: 700, padding: "3px 6px", marginBottom: "2mm" }}>{n + 1}. {t(k("teamLabel"))}: {tm.team} · {methodName(String(tm.method))}</div>
+          <div data-keep style={{ background: "var(--p-tint)", fontWeight: 700, padding: "3px 6px", marginBottom: "2mm" }}>{n + 1}. {t(k("teamLabel"))}: {tm.team} · {methodName(String(tm.method))}</div>
           {!tm.hasSheet && <div style={{ fontSize: "9pt", fontStyle: "italic", marginBottom: "2mm" }}>{t(k("combinedNoSheetNote"))}</div>}
           <TeamBody i={tm} totals={tm.totals} t={t} />
         </div>

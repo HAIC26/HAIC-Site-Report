@@ -32,7 +32,7 @@ export function MaterialsPdf({ items, company, lang, t, userName }: { items: Mat
                 <div style={{ fontSize: "8pt", color: "#555" }}>{exportedAt}</div>
               </div>
             )}
-            {pi === 0 && <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14pt", color: "#1d3f8f", marginBottom: "4mm" }}>{t("materials.reportTitle")}</div>}
+            {pi === 0 && <div style={{ textAlign: "center", fontWeight: 700, fontSize: "14pt", color: "var(--p-title)", marginBottom: "4mm" }}>{t("materials.reportTitle")}</div>}
             <table className="rpt-tbl">
               <thead><tr>
                 {([["materials.colNo", 10], ["materials.name", 44], ["materials.category", 26], ["materials.spec", 26], ["materials.price", 24], ["materials.buyLocation", 30], ["materials.lastUpdated", 26]] as [TranslationKey, number][]).map(([k, w]) => (

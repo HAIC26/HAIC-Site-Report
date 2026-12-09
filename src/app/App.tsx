@@ -4,6 +4,7 @@ import { LanguageProvider } from "./providers/LanguageProvider";
 import { AuthProvider, useAuth } from "./providers/AuthProvider";
 import { FeedbackProvider } from "./providers/FeedbackProvider";
 import { ProjectProvider } from "./providers/ProjectProvider";
+import { ThemePrefsSync } from "@/theme/ThemePrefsSync";
 import { AppRoutes } from "./routes";
 import { AuthPage, PendingPage } from "@/modules/auth/AuthPages";
 import { LoadingState } from "@/components/ui/Display";
@@ -28,6 +29,7 @@ export default function App() {
       <LanguageProvider>
         <FeedbackProvider>
           <AuthProvider>
+            <ThemePrefsSync />
             <Gate />
           </AuthProvider>
         </FeedbackProvider>

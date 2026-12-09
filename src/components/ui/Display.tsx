@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, Loader2 } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
+import { GradientProgressBar } from "./GradientProgressBar";
 
 export function StatCard({ value, label, tone = "accent" }: { value: ReactNode; label: string; tone?: "accent" | "success" | "warning" | "danger" | "teal" }) {
   const color = { accent: "text-accent", success: "text-success", warning: "text-warning", danger: "text-danger", teal: "text-teal" }[tone];
@@ -12,14 +13,9 @@ export function StatCard({ value, label, tone = "accent" }: { value: ReactNode; 
   );
 }
 
-export function ProgressBar({ pct, className = "" }: { pct: number; className?: string }) {
-  const v = Math.max(0, Math.min(100, pct));
-  const color = pct >= 100 ? "var(--c-success)" : pct >= 40 ? "var(--c-warning)" : "var(--c-danger)";
-  return (
-    <div className={`h-2 w-full overflow-hidden rounded-full bg-bg-2 ${className}`} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full" style={{ width: `${v}%`, background: color }} />
-    </div>
-  );
+/** Giữ tên cũ cho các trang; thực chất là GradientProgressBar dùng chung. */
+export function ProgressBar({ pct, className = "", height = 8, label = false }: { pct: number; className?: string; height?: number; label?: boolean }) {
+  return <GradientProgressBar value={pct} height={height} label={label} className={className} />;
 }
 
 export function PctBadge({ pct }: { pct: number }) {

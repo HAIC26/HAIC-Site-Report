@@ -1,0 +1,128 @@
+import { useEffect, useState } from "react";
+import { Check, RotateCcw } from "lucide-react";
+import { useT } from "@/app/providers/LanguageProvider";
+import { useTheme } from "@/app/providers/ThemeProvider";
+import { useFeedback } from "@/app/providers/FeedbackProvider";
+import { GradientProgressBar } from "@/components/ui/GradientProgressBar";
+import { ACCENTS, THEMES, type ThemeDef, type ThemePrefs } from "@/theme/themes";
+
+const same = (a: ThemePrefs, b: ThemePrefs) => JSON.stringify(a) === JSON.stringify(b);
+
+/** Thẻ xem trước thu nhỏ — dùng màu của chính theme (không phụ thuộc theme đang bật). */
+function PreviewCard({ th, selected, lang, onPick, label, modeLabel }: { th: ThemeDef; selected: boolean; lang: "vi" | "en"; onPick: () => void; label: string; modeLabel: string }) {
+  const v = th.vars;
+  return (
+    <button type="button" onClick={onPick} aria-pressed={selected}
+      className="group relative overflow-hidden rounded-lg border text-left transition-shadow"
+      style={{ borderColor: selected ? "var(--c-accent)" : "var(--c-border)", boxShadow: selected ? "0 0 0 2px var(--c-accent)" : "var(--shadow-card)", background: "var(--c-card)" }}>
+      <div style={{ background: v["--c-bg"], padding: 8 }}>
+        <div className="flex overflow-hidden rounded" style={{ border: `1px solid ${v["--c-border"]}`, height: 92 }}>
+          <div style={{ width: 26, background: v["--c-sidebar-bg"], borderRight: `1px solid ${v["--c-border"]}` }} className="flex flex-col gap-1 p-1">
+            <span style={{ height: 5, borderRadius: 2, background: v["--c-accent"], opacity: 0.9 }} />
+            <span style={{ height: 5, borderRadius: 2, background: v["--c-text-2"], opacity: 0.35 }} />
+            <span style={{ height: 5, borderRadius: 2, background: v["--c-text-2"], opacity: 0.35 }} />
+          </div>
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div style={{ height: 12, background: v["--c-header-bg"] }} />
+            <div className="flex flex-1 flex-col justify-center gap-1.5 p-1.5" style={{ background: v["--c-bg"] }}>
+              <div className="flex flex-col gap-1 rounded p-1.5" style={{ background: v["--c-card"], border: `1px solid ${v["--c-border"]}` }}>
+                <span style={{ height: 4, width: "60%", borderRadius: 2, background: v["--c-text"], opacity: 0.8 }} />
+                <GradientProgressBar value={72} height={6} theme={th.id} animate={false} />
+              </div>
+              <span className="self-start rounded px-2 text-[9px] font-bold leading-4" style={{ background: v["--c-accent"], color: v["--c-on-accent"] }}>OK</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 px-3 py-2">
+        <div className="min-w-0">
+          <div className="truncate text-sm font-semibold text-fg">{label}</div>
+          <div className="mt-1 flex items-center gap-1" aria-hidden>
+            {[th.swatch.primary, th.swatch.secondary, th.swatch.accent, th.swatch.bg].map((c, i) => <span key={i} className="h-3.5 w-3.5 rounded-full border border-line" style={{ background: c }} />)}
+          </div>
+        </div>
+        <span className="badge badge-muted shrink-0">{modeLabel}</span>
+      </div>
+      {selected && <span className="absolute right-2 top-2 flex h-5 w-5 items-center justify-center rounded-full" style={{ background: "var(--c-accent)", color: "var(--c-on-accent)" }}><Check size={13} /></span>}
+      <span className="sr-only">{lang}</span>
+    </button>
+  );
+}
+
+function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3 rounded-md border border-line px-3 py-2 text-sm text-fg">
+      <span>{label}</span>
+      <input type="checkbox" role="switch" className="h-4 w-4 accent-[var(--c-accent)]" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    </label>
+  );
+}
+
+export function PersonalizationSection() {
+  const { t, lang } = useT();
+  const { prefs, preview, save, reset } = useTheme();
+  const { toast } = useFeedback();
+  const [draft, setDraft] = useState<ThemePrefs>(prefs);
+  const dirty = !same(draft, prefs);
+
+  useEffect(() => { setDraft(prefs); }, [prefs]);
+  useEffect(() => () => preview(null), [preview]); // rời trang: bỏ xem thử chưa lưu
+
+  const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch }; setDraft(n); preview(same(n, prefs) ? null : n); };
+  const pick = (th: ThemeDef) => edit({ themeId: th.id, mode: th.mode });
+  const apply = () => { save(draft); toast("success", t("pz.saved")); };
+  const cancel = () => { preview(null); setDraft(prefs); };
+  const doReset = () => { reset(); toast("success", t("pz.resetDone")); };
+
+  return (
+    <section className="card p-4" aria-labelledby="pz-h">
+      <h2 id="pz-h" className="text-lg font-semibold text-fg">{t("pz.title")}</h2>
+      <p className="mb-3 mt-1 text-sm text-muted">{t("pz.hint")}</p>
+
+      <h3 className="mb-2 text-sm font-semibold text-fg">{t("pz.themes")}</h3>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {THEMES.map((th) => (
+          <PreviewCard key={th.id} th={th} lang={lang} selected={draft.themeId === th.id} onPick={() => pick(th)}
+            label={th.name[lang]} modeLabel={th.mode === "dark" ? t("pz.dark") : t("pz.light")} />
+        ))}
+      </div>
+      {draft.themeId === "default" && <p className="mt-2 text-xs text-muted">{t("pz.defaultHint")}</p>}
+
+      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-fg">{t("pz.accent")}</h3>
+          <div className="flex flex-wrap gap-2">
+            {ACCENTS.map((a) => {
+              const col = a.id === "theme" ? "var(--c-accent)" : a[draft.mode];
+              const on = draft.accentColor === a.id;
+              return (
+                <button key={a.id} type="button" onClick={() => edit({ accentColor: a.id })} aria-pressed={on} title={a.label[lang]}
+                  className="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium text-fg"
+                  style={{ borderColor: on ? "var(--c-accent)" : "var(--c-border)", boxShadow: on ? "0 0 0 1px var(--c-accent)" : "none" }}>
+                  <span className="h-3.5 w-3.5 rounded-full border border-line" style={{ background: a.id === "theme" ? "conic-gradient(#2563eb,#0f9d9a,#a855f7,#2563eb)" : col }} />
+                  {a.label[lang]}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+        <div>
+          <h3 className="mb-2 text-sm font-semibold text-fg">{t("pz.effects")}</h3>
+          <div className="grid gap-2">
+            <Switch checked={draft.neonGlow} onChange={(v) => edit({ neonGlow: v })} label={t("pz.glow")} />
+            <Switch checked={draft.animations} onChange={(v) => edit({ animations: v })} label={t("pz.anim")} />
+            <Switch checked={draft.gradients} onChange={(v) => edit({ gradients: v })} label={t("pz.grad")} />
+          </div>
+          <p className="mt-1.5 text-xs text-muted">{t("pz.gradNote")}</p>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary" onClick={apply} disabled={!dirty}><Check size={16} />{t("pz.apply")}</button>
+        {dirty && <button className="btn btn-secondary" onClick={cancel}>{t("pz.cancelPreview")}</button>}
+        <button className="btn btn-ghost ml-auto" onClick={doReset}><RotateCcw size={15} />{t("pz.reset")}</button>
+        {dirty && <span className="badge badge-warning">{t("pz.previewing")}</span>}
+      </div>
+    </section>
+  );
+}

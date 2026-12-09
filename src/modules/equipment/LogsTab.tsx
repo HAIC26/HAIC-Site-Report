@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
 import { limit, orderBy } from "firebase/firestore";
 import { Copy, Download, PackageCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -64,6 +65,7 @@ export function LogsTab({ project, writable, isAdmin, actor, onEditing }: Props)
       {writable && (
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-primary" onClick={() => setView({ k: "form", logId: null, draft: [] })}><Plus size={16} /> {t("equipment.new")}</button>
+          <PdfThemeSelect />
           <button className="btn btn-secondary" onClick={() => setRepeatOpen(true)} disabled={!projects.length}><Copy size={16} /> {t("equipment.repeat")}</button>
         </div>
       )}
