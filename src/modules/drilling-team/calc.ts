@@ -14,7 +14,7 @@
  */
 import { sumDailyLog } from "@/modules/projects/progress";
 import type { Borehole } from "@/types";
-import type { DailyOverrides, DayRow, DrillTeamPayment, MoneyItem, PayMethod, SheetData, Totals } from "./types";
+import type { DailyOverrides, DateRange, DayRow, DrillTeamPayment, MoneyItem, PayMethod, SheetData, Totals } from "./types";
 
 // ---------- Chuẩn hóa tên đội ----------
 /** Bỏ khoảng trắng thừa, không phân biệt hoa/thường và dấu (store.js normTeamKey). */
@@ -104,11 +104,25 @@ export function allowancesOf(sh: Partial<DrillTeamPayment>): MoneyItem[] {
   return [];
 }
 
-type DayInput = { startDate?: string; endDate?: string; dailyOverrides?: DailyOverrides; workerCount?: number; laborCount?: number; workerRate?: number; laborRate?: number };
+type DayInput = { startDate?: string; endDate?: string; extraRanges?: DateRange[]; dailyOverrides?: DailyOverrides; workerCount?: number; laborCount?: number; workerRate?: number; laborRate?: number };
 
 /** Từng ngày với số thợ/công nhân/đơn giá (ghi đè theo ngày ưu tiên). Số lượng mặc định 1, đơn giá mặc định 0. */
+/** Mọi khoảng ngày của phiếu: khoảng đầu + các khoảng bổ sung (bỏ khoảng trống). */
+export function rangesOf(sh: { startDate?: string; endDate?: string; extraRanges?: DateRange[] }): DateRange[] {
+  const first = { startDate: sh.startDate || "", endDate: sh.endDate || "" };
+  const extra = (Array.isArray(sh.extraRanges) ? sh.extraRanges : []).map((r) => ({ startDate: r?.startDate || "", endDate: r?.endDate || "" }));
+  return [first, ...extra].filter((r) => r.startDate || r.endDate);
+}
+
+/** Các ngày làm việc: hợp của mọi khoảng, bỏ trùng, sắp xếp tăng dần. */
+export function workDays(sh: { startDate?: string; endDate?: string; extraRanges?: DateRange[] }): string[] {
+  const set = new Set<string>();
+  for (const r of rangesOf(sh)) for (const d of dateRangeArray(r.startDate, r.endDate)) set.add(d);
+  return [...set].sort();
+}
+
 export function daysFromSheet(sh: DayInput): DayRow[] {
-  return dateRangeArray(sh.startDate || "", sh.endDate || "").map((dKey) => {
+  return workDays(sh).map((dKey) => {
     const o = (sh.dailyOverrides || {})[dKey] || {};
     return {
       dKey,
@@ -129,7 +143,7 @@ export function emptyForm(team = ""): SheetForm {
   return {
     method: "contract", drillTeamRep: team,
     soilRate: 0, soilCurrency: "USD", rockRate: 0, rockCurrency: "USD",
-    startDate: "", endDate: "",
+    startDate: "", endDate: "", extraRanges: [],
     workerRate: 0, workerCurrency: "USD", laborRate: 0, laborCurrency: "USD", workerCount: 1, laborCount: 1,
     dailyOverrides: {}, allowances: [], advances: [],
   };
@@ -143,6 +157,7 @@ export function formFromPayment(p: DrillTeamPayment | null, selectedTeam: string
     soilRate: p.soilRate || 0, soilCurrency: p.soilCurrency || "USD",
     rockRate: p.rockRate || 0, rockCurrency: p.rockCurrency || "USD",
     startDate: p.startDate || "", endDate: p.endDate || "",
+    extraRanges: Array.isArray(p.extraRanges) ? p.extraRanges.map((r) => ({ startDate: r.startDate || "", endDate: r.endDate || "" })) : [],
     workerRate: p.workerRate || 0, workerCurrency: p.workerCurrency || "USD",
     laborRate: p.laborRate || 0, laborCurrency: p.laborCurrency || "USD",
     workerCount: p.workerCount ?? 1, laborCount: p.laborCount ?? 1,
@@ -227,6 +242,8 @@ export interface TeamBodyInput {
   soilRate: number; soilCurrency: string; rockRate: number; rockCurrency: string;
   workerCurrency: string; laborCurrency: string;
   startDate: string; endDate: string;
+  /** Mọi khoảng ngày (khoảng đầu + bổ sung) để in lên phiếu; thiếu -> chỉ dùng startDate/endDate. */
+  ranges?: DateRange[];
   allowances: MoneyItem[]; advances: MoneyItem[]; totals: Totals;
 }
 export interface ContractRow { name: string; soilM: number; soilMoney: number; rockM: number; rockMoney: number }
@@ -284,7 +301,7 @@ export function buildCombinedTeam(label: string, sheet: DrillTeamPayment | null,
     boreholes: mb, days,
     soilRate: sh.soilRate || 0, soilCurrency: sh.soilCurrency || "USD", rockRate: sh.rockRate || 0, rockCurrency: sh.rockCurrency || "USD",
     workerCurrency: sh.workerCurrency || "USD", laborCurrency: sh.laborCurrency || "USD",
-    startDate: sh.startDate || "", endDate: sh.endDate || "",
+    startDate: sh.startDate || "", endDate: sh.endDate || "", ranges: rangesOf(sh),
     allowances: allowancesOf(sh),
     advances: sh.advances || [],
     totals: totalsFromSheet(sh, mb, days),

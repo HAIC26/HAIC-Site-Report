@@ -16,13 +16,13 @@ import type { TranslationKey } from "@/i18n";
 import type { Borehole, CompanySettings } from "@/types";
 import { safeFileName } from "@/modules/daily-report/export";
 import {
-  buildCombinedTeam, computeTotals, dateRangeArray, dayTotal, daysFromSheet, doneBoreholes, emptyForm, formatMoney, formatTotals, formFromPayment,
+  buildCombinedTeam, computeTotals, dateRangeArray, dayTotal, daysFromSheet, doneBoreholes, rangesOf, emptyForm, formatMoney, formatTotals, formFromPayment,
   normTeamKey, otherCompleted, sumRock, sumSoil, teamSheetFor, teamsList, type SheetForm, type CombinedTeam, type TeamBodyInput,
 } from "./calc";
 import * as data from "./data";
 import { exportLongPdf } from "./pdf";
 import { CombinedPayment, SinglePayment } from "./PaymentDocument";
-import type { DrillTeamPayment, MoneyItem, PayMethod, SheetData, Totals } from "./types";
+import type { DateRange, DrillTeamPayment, MoneyItem, PayMethod, SheetData, Totals } from "./types";
 
 const k = (s: string) => `drillTeam.${s}` as TranslationKey;
 const lastTeamKey = (pid: string) => `dtp_lastTeam_${pid}`;
@@ -179,7 +179,7 @@ export default function DrillingTeamPage() {
         input: {
           method: form.method, boreholes: matched, days: form.method === "daily" ? days : [],
           soilRate: form.soilRate, soilCurrency: form.soilCurrency, rockRate: form.rockRate, rockCurrency: form.rockCurrency,
-          workerCurrency: form.workerCurrency, laborCurrency: form.laborCurrency, startDate: form.startDate, endDate: form.endDate,
+          workerCurrency: form.workerCurrency, laborCurrency: form.laborCurrency, startDate: form.startDate, endDate: form.endDate, ranges: rangesOf(form),
           allowances: form.allowances, advances: form.advances,
         },
       });
@@ -230,7 +230,10 @@ export default function DrillingTeamPage() {
     );
   };
 
-  const rangeTooLong = form.startDate && form.endDate && daysBetween(form.startDate, form.endDate) >= 400;
+  const setRange = (i: number, r: Partial<DateRange>) => patch({ extraRanges: (form.extraRanges ?? []).map((x, j) => (j === i ? { ...x, ...r } : x)) });
+  const addRange = () => patch({ extraRanges: [...(form.extraRanges ?? []), { startDate: "", endDate: "" }] });
+  const delRange = (i: number) => patch({ extraRanges: (form.extraRanges ?? []).filter((_, j) => j !== i) });
+  const rangeTooLong = rangesOf(form).some((r) => r.startDate && r.endDate && daysBetween(r.startDate, r.endDate) >= 400);
   const dayGrand = days.reduce((s, d) => s + dayTotal(d), 0);
   const sheetList = sheets.data;
 
@@ -348,6 +351,17 @@ export default function DrillingTeamPage() {
                   <DateInput label={t(k("startDate"))} value={form.startDate} disabled={ro} onChange={(e) => patch({ startDate: e.target.value })} />
                   <DateInput label={t(k("endDate"))} value={form.endDate} disabled={ro} onChange={(e) => patch({ endDate: e.target.value })} />
                 </div>
+                {(form.extraRanges ?? []).map((r, i) => (
+                  <div key={i} className="mb-3 grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                    <DateInput label={`${t(k("period"))} ${i + 2}: ${t(k("startDate"))}`} value={r.startDate} disabled={ro} onChange={(e) => setRange(i, { startDate: e.target.value })} />
+                    <DateInput label={`${t(k("period"))} ${i + 2}: ${t(k("endDate"))}`} value={r.endDate} disabled={ro} onChange={(e) => setRange(i, { endDate: e.target.value })} />
+                    {!ro && <button className="icon-btn text-danger" title={t(k("removeRange"))} aria-label={t(k("removeRange"))} onClick={() => delRange(i)}><X size={16} /></button>}
+                  </div>
+                ))}
+                {!ro && <div className="mb-3 flex flex-wrap items-center gap-3">
+                  <button className="btn btn-ghost btn-sm" onClick={addRange}><Plus size={15} /> {t(k("addRange"))}</button>
+                  {(form.extraRanges ?? []).length > 0 && <span className="text-xs text-muted">{t(k("rangeOverlap"))}</span>}
+                </div>}
                 {rangeTooLong && <p className="mb-2 text-warning">{t(k("dateRangeCapped"))}</p>}
                 <div className="mb-3 grid gap-3 sm:grid-cols-2">
                   {([["workerRate", "workerCurrency", "workerCount"], ["laborRate", "laborCurrency", "laborCount"]] as const).map(([r, c, n]) => (
@@ -372,7 +386,7 @@ export default function DrillingTeamPage() {
                         <td className="num">{dayTotal(d).toLocaleString(lang === "vi" ? "vi-VN" : "en-US")}</td>
                       </tr>
                     ))}</tbody>
-                    <tfoot><tr className="font-semibold"><td colSpan={5}>{t("common.total")} ({dateRangeArray(form.startDate, form.endDate).length} {t(k("days"))})</td>
+                    <tfoot><tr className="font-semibold"><td colSpan={5}>{t("common.total")} ({days.length} {t(k("days"))})</td>
                       <td className="num">{form.workerCurrency === form.laborCurrency ? money(dayGrand, form.workerCurrency) : "—"}</td></tr></tfoot>
                   </table></div>
                 )}

@@ -86,6 +86,8 @@ export default function DailyReportPage() {
   const commitPlan = () => void savePlan(plan);
 
   const [draft, setDraft] = useState<Draft>({ meta: {}, config: {} });
+  // (dự án, ngày) mà bản nháp hiện tại thực sự thuộc về — chưa khớp thì chưa hiển thị/ghi gì.
+  const [loaded, setLoaded] = useState<{ meta: string; cfg: string }>({ meta: "", cfg: "" });
   const [company, setCompany] = useState<CompanySettings>({});
   const hydrated = useRef<{ meta: string; cfg: string; company: boolean }>({ meta: "", cfg: "", company: false });
   const draftRef = useRef(draft); draftRef.current = draft;
@@ -106,14 +108,14 @@ export default function DailyReportPage() {
     const defaults = defaultsFor();
     const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
     if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
-    setDraft((d) => ({ ...d, meta }));
+    setDraft((d) => ({ ...d, meta })); setLoaded((l) => ({ ...l, meta: key }));
     hist.current = []; setCanUndo(false);
   }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, defaultsFor]);
   useEffect(() => {
     if (!selectedId || remoteCfg.loading) return;
     if (hydrated.current.cfg === selectedId) return;
     hydrated.current.cfg = selectedId;
-    setDraft((d) => ({ ...d, config: { layoutHeightMm: 150, layoutFit: "contain", ...(remoteCfg.data ?? {}) } }));
+    setDraft((d) => ({ ...d, config: { layoutHeightMm: 150, layoutFit: "contain", ...(remoteCfg.data ?? {}) } })); setLoaded((l) => ({ ...l, cfg: selectedId }));
   }, [selectedId, remoteCfg.loading, remoteCfg.data]);
   useEffect(() => {
     if (remoteCompany.loading || hydrated.current.company) return;
@@ -125,6 +127,9 @@ export default function DailyReportPage() {
   const timers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const flush = useCallback(async (what: "meta" | "cfg" | "company") => {
     if (!selectedId) return;
+    // Chỉ ghi khi bản nháp ĐÚNG là của (dự án, ngày) này — không bao giờ ghi dữ liệu dự án này vào dự án khác.
+    if (what === "meta" && hydrated.current.meta !== `${selectedId}:${dKey}`) return;
+    if (what === "cfg" && hydrated.current.cfg !== selectedId) return;
     setSaving(true);
     try {
       if (what === "meta") await setDoc(doc(db, "projects", selectedId, "reports", dKey), draftRef.current.meta, { merge: true });
@@ -196,7 +201,8 @@ export default function DailyReportPage() {
     catch (e) { toast("error", e instanceof ImageTooBigError ? t("rp.imageTooBig") : t("common.error")); }
   };
 
-  if (pLoading) return <LoadingState />;
+  const draftReady = loaded.meta.startsWith(`${selectedId}:`) && loaded.cfg === selectedId;
+  if (pLoading || (project && !draftReady)) return <LoadingState />;
   if (!project || !reportData) return <><PageHeader title={t("rp.title")} /><div className="card"><EmptyState text={t("rp.noProject")} /></div></>;
 
   const ro = !writable;

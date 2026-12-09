@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  allowancesOf, boreholePct, buildCombinedModel, buildCombinedTeam, buildTeamBody, computeTotals, dateRangeArray, daysFromSheet,
+  allowancesOf, rangesOf, workDays, boreholePct, buildCombinedModel, buildCombinedTeam, buildTeamBody, computeTotals, dateRangeArray, daysFromSheet,
   doneBoreholes, emptyForm, formatMoney, formatTotals, formFromPayment, normTeamKey, otherCompleted, pickOpenSheet, teamSheetFor, teamsList, totalsFromSheet,
 } from "./calc";
 import type { Borehole } from "@/types";
@@ -166,5 +166,21 @@ describe("thân phiếu PDF và phiếu tổng hợp", () => {
     expect(m.volRows[1]).toMatchObject({ isContract: false, soilMoney: 0 });
     expect(m.allMoneyTot.USD).toBeCloseTo(1.111 * 10 + 2.222 * 20, 9);
     expect(m.sumSoilM).toBe(4.11);
+  });
+});
+
+describe("nhiều khoảng ngày (đội nghỉ giữa chừng)", () => {
+  it("hợp các khoảng, bỏ ngày trùng, sắp xếp", () => {
+    const sh = { startDate: "2026-01-10", endDate: "2026-01-12", extraRanges: [{ startDate: "2026-01-20", endDate: "2026-01-21" }, { startDate: "2026-01-12", endDate: "2026-01-13" }] };
+    expect(workDays(sh)).toEqual(["2026-01-10", "2026-01-11", "2026-01-12", "2026-01-13", "2026-01-20", "2026-01-21"]);
+    expect(daysFromSheet(sh)).toHaveLength(6);
+  });
+  it("phiếu cũ không có extraRanges vẫn như trước; khoảng trống bị bỏ", () => {
+    expect(workDays({ startDate: "2026-01-01", endDate: "2026-01-02" })).toHaveLength(2);
+    expect(rangesOf({ startDate: "2026-01-01", endDate: "2026-01-02", extraRanges: [{ startDate: "", endDate: "" }] })).toHaveLength(1);
+  });
+  it("tiền tính theo tổng số ngày của mọi khoảng; ghi đè theo ngày vẫn đúng", () => {
+    const f = { ...emptyForm("A"), method: "daily" as const, startDate: "2026-01-01", endDate: "2026-01-02", extraRanges: [{ startDate: "2026-01-10", endDate: "2026-01-10" }], workerRate: 100, workerCount: 2, laborRate: 10, laborCount: 1, dailyOverrides: { "2026-01-10": { workerCount: 1 } } };
+    expect(computeTotals(f, [])).toEqual({ USD: (2 * 100 + 10) * 2 + (1 * 100 + 10) });
   });
 });

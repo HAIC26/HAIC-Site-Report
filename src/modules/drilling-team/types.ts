@@ -7,6 +7,9 @@ export type SheetStatus = "open" | "completed";
 /** Khoản phụ cấp / tạm ứng. date = yyyy-mm-dd (phụ cấp của phiếu cũ có thể để trống). */
 export interface MoneyItem { date: string; amount: number; currency: Currency | string; note: string }
 
+/** Một khoảng ngày làm việc (yyyy-mm-dd). Đội nghỉ giữa chừng thì thêm nhiều khoảng. */
+export interface DateRange { startDate: string; endDate: string }
+
 export interface DailyOverride { workerCount?: number; laborCount?: number; workerRate?: number; laborRate?: number }
 export type DailyOverrides = Record<string, DailyOverride>;
 
@@ -18,6 +21,8 @@ export interface SheetData {
   boreholeIds: string[];
   soilRate: number; soilCurrency: Currency | string; rockRate: number; rockCurrency: Currency | string;
   startDate: string; endDate: string;
+  /** Các khoảng ngày bổ sung (ngoài khoảng đầu startDate–endDate). Phiếu cũ không có -> []. */
+  extraRanges?: DateRange[];
   workerRate: number; workerCurrency: Currency | string; laborRate: number; laborCurrency: Currency | string;
   workerCount: number; laborCount: number;
   dailyOverrides: DailyOverrides;

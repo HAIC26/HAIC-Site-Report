@@ -75,7 +75,9 @@ function TeamBody({ i, totals, t }: { i: Omit<TeamBodyInput, "totals">; totals: 
       ) : (
         <>
           <Section><table style={tbl}><tbody>
-            <tr><td style={label}>{t(k("startDate"))}</td><td style={td}>{dmy(i.startDate)}</td><td style={label}>{t(k("endDate"))}</td><td style={td}>{dmy(i.endDate)}</td></tr>
+            {(i.ranges && i.ranges.length > 1 ? i.ranges : null)?.map((r, n) => (
+              <tr key={n}><td style={label}>{t(k("period"))} {n + 1}</td><td style={td}>{dmy(r.startDate)}</td><td style={label}>{t(k("endDate"))}</td><td style={td}>{dmy(r.endDate)}</td></tr>
+            )) ?? <tr><td style={label}>{t(k("startDate"))}</td><td style={td}>{dmy(i.startDate)}</td><td style={label}>{t(k("endDate"))}</td><td style={td}>{dmy(i.endDate)}</td></tr>}
             <tr><td style={label}>{t(k("totalDays"))}</td><td style={td} colSpan={3}>{i.days.length} {t(k("days"))}</td></tr>
           </tbody></table></Section>
           <Section>
