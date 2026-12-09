@@ -20,7 +20,8 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = 
     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
   }));
   const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;
-  const sv: SurveyItem[] = names.map((k, i) => ({ id: `s${i}`, type: k, unit: i > 3 ? "Ha" : "mốc", contractQty: 12, assignee: "Tổ trắc địa", dailyLog: i % 2 ? { "2026-12-05": 6 } : { "2026-12-05": 12 } }));
+  const noTopo = typeof location !== "undefined" && new URLSearchParams(location.search).get("notopo") === "1";
+  const sv: SurveyItem[] = (noTopo ? [] : [...names]).map((k, i) => ({ id: `s${i}`, type: k, unit: i > 3 ? "Ha" : "mốc", contractQty: 12, assignee: "Tổ trắc địa", dailyLog: i % 2 ? { "2026-12-05": 6 } : { "2026-12-05": 12 } }));
   const rows = buildRows(bh, sv, "2026-12-05", (s) => t(`sv.type.${s.type}` as never), (u) => (u === "mốc" ? t("unit.benchmark") : u));
   return {
     project: { id: "p", name: "TRUNG TÂM HUẤN LUYỆN THỂ THAO QUỐC GIA - MŨI NÉ", location: "Nguyễn Thông, Phú Thủy, Lâm Đồng", siteEngineer: "VŨ SỸ LƯƠNG" },

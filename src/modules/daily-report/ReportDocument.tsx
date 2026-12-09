@@ -4,7 +4,7 @@ import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
-import { HEADER_UNITS, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
@@ -27,7 +27,10 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
-  if (!d.config.layoutImage) flow.push({ t: "block", name: "signature", units: 10 });
+  if (d.config.layoutImage) {
+    const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
+    flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
+  } else flow.push({ t: "block", name: "signature", units: 10 });
   return { flow, geo, topo };
 }
 
@@ -155,7 +158,7 @@ function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[
   );
 }
 
-function Block({ d, name }: { d: ReportData; name: "overall" | "plan" | "signature" }) {
+function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" | "signature" | "layout"; fitUnits?: number }) {
   const { t } = d;
   if (name === "overall") {
     const avg = averagePct(d.rows);
@@ -171,6 +174,20 @@ function Block({ d, name }: { d: ReportData; name: "overall" | "plan" | "signatu
     );
   }
   if (name === "signature") return <Signature d={d} />;
+  if (name === "layout") {
+    const want = d.config.layoutHeightMm ?? 150;
+    const h = fitUnits ? Math.max(LAYOUT_MIN_MM, Math.min(want, Math.floor(fitUnits * MM_PER_UNIT - LAYOUT_OVERHEAD_MM - SIGNATURE_MM))) : want;
+    return (
+      <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+        <div className="rpt-sec">{t("rp.sectionLayout")}</div>
+        <div className="rpt-box" style={{ height: `${h}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+          <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
+        </div>
+        <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
+        <Signature d={d} />
+      </div>
+    );
+  }
   if (name === "plan") return (
     <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
       <div className="rpt-sec">{t("rp.sectionNext")}</div>
@@ -184,8 +201,7 @@ function Block({ d, name }: { d: ReportData; name: "overall" | "plan" | "signatu
 export function ReportDocument({ data: d }: { data: ReportData }) {
   const { flow, geo, topo } = useMemo(() => buildFlow(d), [d]);
   const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
-  const hasLayoutPage = !!d.config.layoutImage;
-  const total = pages.length + (hasLayoutPage ? 1 : 0);
+  const total = pages.length;
 
   const renderPage = (items: PageItem[]) => {
     // Gom các dòng liên tiếp của cùng một bảng vào một <table>
@@ -193,7 +209,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
     let i = 0;
     while (i < items.length) {
       const first = items[i];
-      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} />); i++; continue; }
+      if (first.item.t === "block") { out.push(<Block key={i} d={d} name={first.item.name} fitUnits={first.fitUnits} />); i++; continue; }
       const table = first.item.table;
       const cont = first.item.t === "head" ? !!first.continued : true;
       const group: PageItem[] = [];
@@ -220,17 +236,6 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
           {footer(pi + 1)}
         </section>
       ))}
-      {hasLayoutPage && (
-        <section className={`a4-page${d.lang === "both" ? " rpt-bi" : ""}`} data-page={total}>
-          <div className="rpt-sec">{d.t("rp.sectionLayout")}</div>
-          <div className="rpt-box" style={{ height: `${d.config.layoutHeightMm ?? 150}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
-            <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
-          </div>
-          <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
-          <Signature d={d} />
-          {footer(total)}
-        </section>
-      )}
     </>
   );
 }

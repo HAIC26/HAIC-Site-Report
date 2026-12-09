@@ -29,3 +29,23 @@ describe("paginate", () => {
     expect(last[0].item).toMatchObject({ t: "head", table: "topo" });
   });
 });
+
+describe("paginate – khối layout", () => {
+  const base: FlowItem[] = [{ t: "head", table: "geo" }, { t: "row", table: "geo", index: 0 }, { t: "groupAvg", table: "geo" }];
+  it("vừa trang hiện tại thì không sang trang mới", () => {
+    const p = paginate([...base, { t: "block", name: "layout", units: 15, minUnits: 10 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0][p[0].length - 1].fitUnits).toBeUndefined();
+  });
+  it("thiếu chỗ nhưng thu nhỏ được thì dồn lên trang hiện tại", () => {
+    const p = paginate([...base, { t: "block", name: "layout", units: 60, minUnits: 20 }]);
+    expect(p).toHaveLength(1);
+    expect(p[0][p[0].length - 1].fitUnits).toBeGreaterThanOrEqual(20);
+  });
+  it("không thu nhỏ đủ thì sang trang mới, giữ cỡ đầy đủ", () => {
+    const rows: FlowItem[] = Array.from({ length: 25 }, (_, index) => ({ t: "row", table: "geo", index }));
+    const p = paginate([{ t: "head", table: "geo" }, ...rows, { t: "block", name: "layout", units: 40, minUnits: 30 }]);
+    expect(p).toHaveLength(2);
+    expect(p[1][0].fitUnits).toBeUndefined();
+  });
+});
