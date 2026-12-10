@@ -4,15 +4,61 @@
  * Mỗi trang A4 được chụp bằng html-to-image (dùng chính bộ dựng chữ của trình duyệt) rồi ghép vào PDF.
  * Trước đây dùng html2canvas: nó tự vẽ lại chữ nên chữ trong ô bảng bị lệch xuống, "díu" vào đường kẻ.
  */
+/**
+ * Vẽ lại mọi <img> của trang lên canvas bằng drawImage.
+ * Lý do: trên iPhone/Safari, html-to-image (SVG foreignObject) thường làm MẤT ảnh nhúng dạng data URL
+ * (ảnh mặt bằng, logo, chữ ký) — ô ảnh hiện trống. drawImage thì không phụ thuộc cơ chế đó nên luôn có ảnh.
+ */
+function paintImages(page: HTMLElement, canvas: HTMLCanvasElement, imgs: HTMLImageElement[]): void {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const pageRect = page.getBoundingClientRect();
+  const sx = pageRect.width / (page.offsetWidth || 1);   // phòng trường hợp trang đang bị thu nhỏ bằng CSS transform
+  const k = canvas.width / (page.offsetWidth || 1);      // CSS px -> điểm ảnh canvas
+  for (const img of imgs) {
+    if (!img.naturalWidth || !img.naturalHeight) continue;
+    const r = img.getBoundingClientRect();
+    const x = ((r.left - pageRect.left) / sx) * k, y = ((r.top - pageRect.top) / sx) * k;
+    const w = (r.width / sx) * k, h = (r.height / sx) * k;
+    if (w < 1 || h < 1) continue;
+    const fit = getComputedStyle(img).objectFit;
+    let dw = w, dh = h;
+    const ratio = img.naturalWidth / img.naturalHeight;
+    if (fit === "contain" || fit === "scale-down") { if (w / h > ratio) dw = h * ratio; else dh = w / ratio; }
+    else if (fit === "cover") { if (w / h > ratio) dh = w / ratio; else dw = h * ratio; }
+    const dx = x + (w - dw) / 2, dy = y + (h - dh) / 2;
+    try {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip();   // không tràn ra ngoài khung ảnh
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    } catch (e) { console.warn("paintImages", e); }
+  }
+}
+
 export async function renderPageCanvas(page: HTMLElement, pixelRatio = 2): Promise<HTMLCanvasElement> {
   const { toCanvas } = await import("html-to-image");
   const width = page.offsetWidth;
   const height = page.offsetHeight;
-  return toCanvas(page, {
-    pixelRatio, backgroundColor: "#ffffff", width, height,
-    // Bỏ bóng đổ của trang (chỉ dùng để xem trên màn hình) để không lẫn vào bản PDF.
-    style: { boxShadow: "none", margin: "0" },
-  });
+  const imgs = Array.from(page.querySelectorAll<HTMLImageElement>("img"));
+  // Đảm bảo ảnh đã giải mã xong trước khi chụp/vẽ.
+  await Promise.all(imgs.map((i) => (i.decode ? i.decode().catch(() => undefined) : undefined)));
+  // Ẩn ảnh (vẫn giữ chỗ) khi chụp, rồi vẽ lại bằng canvas để chắc chắn có ảnh trên mọi trình duyệt.
+  const prev = imgs.map((i) => i.style.visibility);
+  imgs.forEach((i) => { i.style.visibility = "hidden"; });
+  try {
+    const canvas = await toCanvas(page, {
+      pixelRatio, backgroundColor: "#ffffff", width, height,
+      // Bỏ bóng đổ của trang (chỉ dùng để xem trên màn hình) để không lẫn vào bản PDF.
+      style: { boxShadow: "none", margin: "0" },
+    });
+    imgs.forEach((i, n) => { i.style.visibility = prev[n]; });
+    paintImages(page, canvas, imgs);
+    return canvas;
+  } finally {
+    imgs.forEach((i, n) => { i.style.visibility = prev[n]; });
+  }
 }
 
 /**

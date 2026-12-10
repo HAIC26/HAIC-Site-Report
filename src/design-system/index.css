@@ -99,11 +99,6 @@
 @media (prefers-reduced-motion: reduce) {
   *:not(.animate-spin), *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
 }
-/* Theme "nổi bật": nút, chữ số thống kê, menu đang chọn dùng gradient nhiều màu + ánh sáng nhẹ */
-[data-vivid="1"] .btn-primary { background-image: var(--grad-accent); box-shadow: 0 0 14px -3px var(--c-glow, transparent); border-color: transparent; }
-[data-vivid="1"] .stat-grad { background-image: var(--grad-progress); -webkit-background-clip: text; background-clip: text; color: transparent; }
-[data-vivid="1"] nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--c-accent), 0 0 14px -6px var(--c-glow, transparent); }
-[data-vivid="1"] .card { border-color: color-mix(in srgb, var(--c-accent) 22%, var(--c-border)); }
 [data-glow="1"] .ctl:focus { box-shadow: 0 0 0 3px var(--c-focus), 0 0 10px -2px var(--c-glow, transparent); }
 [data-grad="1"] header.bg-head-bg { background-image: linear-gradient(90deg, var(--c-header-bg), color-mix(in srgb, var(--c-header-bg) 70%, var(--c-accent))); }
 

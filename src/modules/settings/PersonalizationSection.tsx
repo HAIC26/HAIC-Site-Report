@@ -4,7 +4,7 @@ import { useT } from "@/app/providers/LanguageProvider";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { GradientProgressBar } from "@/components/ui/GradientProgressBar";
-import { ACCENTS, THEMES, themeById, type Mode, type ThemeDef, type ThemePrefs } from "@/theme/themes";
+import { ACCENTS, THEMES, type ThemeDef, type ThemePrefs } from "@/theme/themes";
 
 const same = (a: ThemePrefs, b: ThemePrefs) => JSON.stringify(a) === JSON.stringify(b);
 
@@ -64,19 +64,12 @@ export function PersonalizationSection() {
   const { toast } = useFeedback();
   const [draft, setDraft] = useState<ThemePrefs>(prefs);
   const dirty = !same(draft, prefs);
-  const [view, setView] = useState<Mode>(prefs.mode);
 
-  useEffect(() => { setDraft(prefs); setView(prefs.mode); }, [prefs]);
+  useEffect(() => { setDraft(prefs); }, [prefs]);
   useEffect(() => () => preview(null), [preview]); // rời trang: bỏ xem thử chưa lưu
 
   const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch }; setDraft(n); preview(same(n, prefs) ? null : n); };
   const pick = (th: ThemeDef) => edit({ themeId: th.id, mode: th.mode });
-  // Đổi tab Sáng/Tối: nếu đang chọn một theme thì chuyển sang theme đối ứng cùng họ màu.
-  const switchView = (m: Mode) => {
-    setView(m);
-    const cur = draft.themeId === "default" ? undefined : themeById(draft.themeId);
-    if (cur && cur.mode !== m) pick(themeById(cur.pair)!);
-  };
   const apply = () => { save(draft); toast("success", t("pz.saved")); };
   const cancel = () => { preview(null); setDraft(prefs); };
   const doReset = () => { reset(); toast("success", t("pz.resetDone")); };
@@ -86,19 +79,9 @@ export function PersonalizationSection() {
       <h2 id="pz-h" className="text-lg font-semibold text-fg">{t("pz.title")}</h2>
       <p className="mb-3 mt-1 text-sm text-muted">{t("pz.hint")}</p>
 
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold text-fg">{t("pz.themes")}</h3>
-        <div role="tablist" className="inline-flex overflow-hidden rounded-md border border-line">
-          {(["dark", "light"] as const).map((m) => (
-            <button key={m} role="tab" aria-selected={view === m} onClick={() => switchView(m)}
-              className={`h-8 px-3 text-xs font-bold ${view === m ? "bg-accent" : "text-muted hover:bg-hover"}`} style={view === m ? { color: "var(--c-on-accent)" } : undefined}>
-              {m === "dark" ? t("pz.dark") : t("pz.light")}
-            </button>
-          ))}
-        </div>
-      </div>
+      <h3 className="mb-2 text-sm font-semibold text-fg">{t("pz.themes")}</h3>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {THEMES.filter((th) => th.mode === view).map((th) => (
+        {THEMES.map((th) => (
           <PreviewCard key={th.id} th={th} lang={lang} selected={draft.themeId === th.id} onPick={() => pick(th)}
             label={th.name[lang]} modeLabel={th.mode === "dark" ? t("pz.dark") : t("pz.light")} />
         ))}

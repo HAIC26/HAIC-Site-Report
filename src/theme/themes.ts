@@ -5,8 +5,6 @@
  */
 export type Mode = "light" | "dark";
 export type ThemeId =
-  | "royal-gold" | "royal-gold-light" | "aurora" | "aurora-light" | "sunset-blaze" | "sunrise-light"
-  | "prism-noir" | "prism-light" | "jade-emperor" | "jade-light" | "orchid-noir" | "orchid-light"
   | "tva-archive" | "tva-terminal" | "ocean-deep" | "arctic-ice" | "crimson-night" | "rose-quartz"
   | "neon-cyberpunk" | "midnight-blue" | "matrix-green" | "royal-purple"
   | "clean-white" | "neon-cyber-light" | "emerald-light" | "lavender-light";
@@ -38,8 +36,6 @@ export interface PdfPalette {
 interface Swatch { primary: string; secondary: string; accent: string; bg: string }
 export interface ThemeDef {
   id: ThemeId; mode: Mode; name: { vi: string; en: string }; neon: boolean; pair: ThemeId;
-  /** Theme "nổi bật": nút/chữ số/thanh dùng gradient nhiều màu mặc định. */
-  vivid?: boolean;
   swatch: Swatch; grad: string[]; vars: Record<string, string>; pdf: PdfPalette;
 }
 
@@ -73,7 +69,6 @@ function def(id: ThemeId, mode: Mode, name: ThemeDef["name"], neon: boolean, pai
   return { id, mode, name, neon, pair, swatch: { primary: s.accent, secondary: s.secondary, accent: s.accent2, bg: s.bg }, grad, vars: buildVarsFrom(s, mode, grad), pdf };
 }
 
-const vivid = (d: ThemeDef): ThemeDef => ({ ...d, vivid: true });
 const OK = { success: "#34d399", warning: "#fbbf24", danger: "#fb7185" };
 const OK_L = { success: "#15803d", warning: "#b45309", danger: "#dc2626" };
 
@@ -87,55 +82,6 @@ export const THEMES: ThemeDef[] = [
     { bg: "#120c07", bg2: "#1b120a", card: "#21160d", modal: "#2a1c10", text: "#ffd9a0", text2: "#b58f5e", border: "#4a3320", accent: "#ff9f1c", secondary: "#3fae8f", accent2: "#ff6b35", header: "#1a0f06", sidebar: "#160e07", input: "#150d07", hover: "#2e2013", onAccent: "#1a0c02", glow: "rgba(255,159,28,0.4)", success: "#5fd39b", warning: "#ffd166", danger: "#ff7a6b" },
     ["#8a3b0a", "#e0701a", "#ff9f1c", "#ffd166"],
     { sec: "#3b1f0c", secText: "#ffe9c7", th: "#5b3a1e", thText: "#ffd9a0", line: "#b07a3a", lineStrong: "#5b3a1e", tint: "#fbefd8", title: "#a8480a", accent: "#e0701a", grad: ["#8a3b0a", "#e0701a", "#ff9f1c", "#ffd166"], track: "#eadcc0" }),
-  // ---- 6 theme tối nổi bật (màu sặc sỡ nhưng sang) + bản sáng đối ứng ----
-  vivid(def("royal-gold", "dark", { vi: "Royal Gold", en: "Royal Gold" }, true, "royal-gold-light",
-    { bg: "#0a090b", bg2: "#131015", card: "#17141a", modal: "#1e1a22", text: "#fbf3e0", text2: "#b9aa8a", border: "#3a3122", accent: "#f2c14e", secondary: "#e0a98a", accent2: "#ff7e5f", header: "#0d0b08", sidebar: "#0f0d0b", input: "#0e0c0e", hover: "#241f27", onAccent: "#1a1200", glow: "rgba(242,193,78,0.4)", ...OK },
-    ["#b8860b", "#f2c14e", "#ffe08a", "#e0a98a"],
-    { sec: "#1c1408", secText: "#f6dd9a", th: "#3a2c10", thText: "#f6dd9a", line: "#b8963e", lineStrong: "#5c430c", tint: "#fbf3dc", title: "#8a6100", accent: "#c9972b", grad: ["#b8860b", "#f2c14e", "#ffe08a", "#e0a98a"], track: "#efe6cf" })),
-  def("royal-gold-light", "light", { vi: "Royal Gold Light", en: "Royal Gold Light" }, false, "royal-gold",
-    { bg: "#fbf7ee", bg2: "#f1e9d6", card: "#ffffff", modal: "#ffffff", text: "#2b2210", text2: "#7a6a45", border: "#e6dbbd", accent: "#8a5a00", secondary: "#b8860b", accent2: "#d97706", header: "#3a2c10", sidebar: "#ffffff", input: "#ffffff", hover: "#f6efdc", onAccent: "#ffffff", glow: "rgba(184,134,11,0.25)", ...OK_L },
-    ["#b8860b", "#e0a82e", "#f2c14e", "#d97706"],
-    { sec: "#5c430c", secText: "#ffffff", th: "#f6e7bf", thText: "#3a2c10", line: "#cdb36a", lineStrong: "#8a5a00", tint: "#fdf7e6", title: "#8a5a00", accent: "#b8860b", grad: ["#b8860b", "#e0a82e", "#f2c14e", "#d97706"], track: "#efe6cf" }),
-  vivid(def("aurora", "dark", { vi: "Aurora", en: "Aurora" }, true, "aurora-light",
-    { bg: "#050e18", bg2: "#091a28", card: "#0c2030", modal: "#112a3d", text: "#e6fff7", text2: "#8bb9ad", border: "#17403f", accent: "#2ef2b0", secondary: "#7c6cff", accent2: "#38bdf8", header: "#06141f", sidebar: "#07121c", input: "#071a26", hover: "#12303f", onAccent: "#02150e", glow: "rgba(46,242,176,0.4)", ...OK },
-    ["#2ef2b0", "#38bdf8", "#7c6cff", "#d946ef"],
-    { sec: "#0f3d3a", secText: "#ffffff", th: "#0f766e", thText: "#ffffff", line: "#3aa89a", lineStrong: "#0f3d3a", tint: "#e3f9f3", title: "#0f766e", accent: "#7c6cff", grad: ["#2ef2b0", "#38bdf8", "#7c6cff", "#d946ef"], track: "#dcece8" })),
-  def("aurora-light", "light", { vi: "Aurora Light", en: "Aurora Light" }, false, "aurora",
-    { bg: "#f1faf8", bg2: "#e0f1ee", card: "#ffffff", modal: "#ffffff", text: "#0e2a2a", text2: "#4f7470", border: "#cde5e1", accent: "#0f766e", secondary: "#6d5dfc", accent2: "#0ea5e9", header: "#134e4a", sidebar: "#ffffff", input: "#ffffff", hover: "#e8f5f2", onAccent: "#ffffff", glow: "rgba(15,118,110,0.25)", ...OK_L },
-    ["#2ef2b0", "#0ea5e9", "#6d5dfc", "#d946ef"],
-    { sec: "#0f766e", secText: "#ffffff", th: "#ccfbf1", thText: "#134e4a", line: "#7cc7bd", lineStrong: "#0f766e", tint: "#effcf9", title: "#0f766e", accent: "#6d5dfc", grad: ["#2ef2b0", "#0ea5e9", "#6d5dfc", "#d946ef"], track: "#dcece8" }),
-  vivid(def("sunset-blaze", "dark", { vi: "Sunset Blaze", en: "Sunset Blaze" }, true, "sunrise-light",
-    { bg: "#130a1b", bg2: "#1c1027", card: "#21132e", modal: "#2a1a3a", text: "#fff0e6", text2: "#c4a3b8", border: "#43264d", accent: "#ff7a45", secondary: "#ff3d81", accent2: "#ffc857", header: "#170b20", sidebar: "#140a1c", input: "#150a1d", hover: "#2e1c3f", onAccent: "#1f0a00", glow: "rgba(255,122,69,0.4)", ...OK },
-    ["#ffc857", "#ff7a45", "#ff3d81", "#9b5de5"],
-    { sec: "#4a1942", secText: "#ffffff", th: "#c2410c", thText: "#ffffff", line: "#d27a5a", lineStrong: "#4a1942", tint: "#fff0e8", title: "#c2410c", accent: "#ff3d81", grad: ["#ffc857", "#ff7a45", "#ff3d81", "#9b5de5"], track: "#f1e1dc" })),
-  def("sunrise-light", "light", { vi: "Sunrise Light", en: "Sunrise Light" }, false, "sunset-blaze",
-    { bg: "#fff7f1", bg2: "#fbe9de", card: "#ffffff", modal: "#ffffff", text: "#3a1a14", text2: "#85584c", border: "#f0d6c8", accent: "#c2410c", secondary: "#db2777", accent2: "#f59e0b", header: "#7c2d12", sidebar: "#ffffff", input: "#ffffff", hover: "#fdeee4", onAccent: "#ffffff", glow: "rgba(194,65,12,0.25)", ...OK_L },
-    ["#f59e0b", "#ff7a45", "#e11d48", "#9b5de5"],
-    { sec: "#9a3412", secText: "#ffffff", th: "#ffedd5", thText: "#7c2d12", line: "#e9a47e", lineStrong: "#9a3412", tint: "#fff7ed", title: "#c2410c", accent: "#db2777", grad: ["#f59e0b", "#ff7a45", "#e11d48", "#9b5de5"], track: "#f1e1dc" }),
-  vivid(def("prism-noir", "dark", { vi: "Prism Noir", en: "Prism Noir" }, true, "prism-light",
-    { bg: "#09090b", bg2: "#121215", card: "#151519", modal: "#1c1c22", text: "#f5f5f7", text2: "#a1a1ad", border: "#2c2c36", accent: "#67e8f9", secondary: "#f472b6", accent2: "#facc15", header: "#0b0b0e", sidebar: "#0c0c0f", input: "#0c0c0f", hover: "#22222b", onAccent: "#051318", glow: "rgba(103,232,249,0.35)", ...OK },
-    ["#22d3ee", "#818cf8", "#e879f9", "#fb923c", "#facc15"],
-    { sec: "#18181b", secText: "#ffffff", th: "#3f3f46", thText: "#ffffff", line: "#8a8a96", lineStrong: "#18181b", tint: "#f4f4f6", title: "#4338ca", accent: "#818cf8", grad: ["#22d3ee", "#818cf8", "#e879f9", "#fb923c", "#facc15"], track: "#e4e4e7" })),
-  def("prism-light", "light", { vi: "Prism Light", en: "Prism Light" }, false, "prism-noir",
-    { bg: "#f7f7fa", bg2: "#ececf2", card: "#ffffff", modal: "#ffffff", text: "#18181b", text2: "#5b5b68", border: "#dedee6", accent: "#4338ca", secondary: "#c026d3", accent2: "#0891b2", header: "#27272a", sidebar: "#ffffff", input: "#ffffff", hover: "#f0f0f5", onAccent: "#ffffff", glow: "rgba(67,56,202,0.25)", ...OK_L },
-    ["#22d3ee", "#818cf8", "#e879f9", "#fb923c", "#facc15"],
-    { sec: "#3f3f46", secText: "#ffffff", th: "#e4e4e7", thText: "#18181b", line: "#a1a1aa", lineStrong: "#3f3f46", tint: "#f4f4f5", title: "#4338ca", accent: "#c026d3", grad: ["#22d3ee", "#818cf8", "#e879f9", "#fb923c", "#facc15"], track: "#e4e4e7" }),
-  vivid(def("jade-emperor", "dark", { vi: "Jade Emperor", en: "Jade Emperor" }, true, "jade-light",
-    { bg: "#06110d", bg2: "#0b1c15", card: "#0e231a", modal: "#132d22", text: "#e8fff2", text2: "#8dbfa4", border: "#1c4a35", accent: "#2dd4a6", secondary: "#d4af37", accent2: "#f43f5e", header: "#07160f", sidebar: "#08130e", input: "#08170f", hover: "#153828", onAccent: "#031a12", glow: "rgba(45,212,166,0.35)", ...OK },
-    ["#047857", "#2dd4a6", "#d4af37", "#f43f5e"],
-    { sec: "#064e3b", secText: "#ffffff", th: "#047857", thText: "#ffffff", line: "#3f9b79", lineStrong: "#064e3b", tint: "#e5f8ee", title: "#047857", accent: "#d4af37", grad: ["#047857", "#2dd4a6", "#d4af37", "#f43f5e"], track: "#dcebe3" })),
-  def("jade-light", "light", { vi: "Jade Light", en: "Jade Light" }, false, "jade-emperor",
-    { bg: "#f3faf6", bg2: "#e2f0e8", card: "#ffffff", modal: "#ffffff", text: "#0f2a1f", text2: "#52756a", border: "#cfe4d8", accent: "#047857", secondary: "#a16207", accent2: "#e11d48", header: "#064e3b", sidebar: "#ffffff", input: "#ffffff", hover: "#e9f5ee", onAccent: "#ffffff", glow: "rgba(4,120,87,0.25)", ...OK_L },
-    ["#047857", "#2dd4a6", "#d4af37", "#f43f5e"],
-    { sec: "#047857", secText: "#ffffff", th: "#d1fae5", thText: "#064e3b", line: "#7ec7a5", lineStrong: "#047857", tint: "#ecfdf5", title: "#047857", accent: "#b8860b", grad: ["#047857", "#2dd4a6", "#d4af37", "#f43f5e"], track: "#dcebe3" }),
-  vivid(def("orchid-noir", "dark", { vi: "Orchid Noir", en: "Orchid Noir" }, true, "orchid-light",
-    { bg: "#10061a", bg2: "#190b27", card: "#1e0f2e", modal: "#281639", text: "#fbeaff", text2: "#bd9fcc", border: "#402457", accent: "#e879f9", secondary: "#6366f1", accent2: "#fde047", header: "#14071f", sidebar: "#12071b", input: "#12061b", hover: "#2c1941", onAccent: "#1d0526", glow: "rgba(232,121,249,0.4)", ...OK },
-    ["#6366f1", "#c026d3", "#e879f9", "#fde047"],
-    { sec: "#4a044e", secText: "#ffffff", th: "#a21caf", thText: "#ffffff", line: "#b86ac4", lineStrong: "#4a044e", tint: "#fbeafe", title: "#a21caf", accent: "#c026d3", grad: ["#6366f1", "#c026d3", "#e879f9", "#fde047"], track: "#efdff3" })),
-  def("orchid-light", "light", { vi: "Orchid Light", en: "Orchid Light" }, false, "orchid-noir",
-    { bg: "#fcf6fe", bg2: "#f3e6f8", card: "#ffffff", modal: "#ffffff", text: "#2e1237", text2: "#7a5a87", border: "#ead6f0", accent: "#a21caf", secondary: "#4f46e5", accent2: "#d97706", header: "#701a75", sidebar: "#ffffff", input: "#ffffff", hover: "#f7ecfa", onAccent: "#ffffff", glow: "rgba(162,28,175,0.25)", ...OK_L },
-    ["#4f46e5", "#a21caf", "#e879f9", "#f5b50b"],
-    { sec: "#86198f", secText: "#ffffff", th: "#fae8ff", thText: "#4a044e", line: "#d9a5e0", lineStrong: "#86198f", tint: "#fdf4ff", title: "#a21caf", accent: "#c026d3", grad: ["#4f46e5", "#a21caf", "#e879f9", "#f5b50b"], track: "#efdff3" }),
   // ---- Theme bổ sung ----
   def("ocean-deep", "dark", { vi: "Ocean Deep", en: "Ocean Deep" }, false, "arctic-ice",
     { bg: "#06161d", bg2: "#0b212b", card: "#0e2a36", modal: "#123443", text: "#e3f6fb", text2: "#8fb6c4", border: "#1d4757", accent: "#2dd4bf", secondary: "#0ea5e9", accent2: "#a7f3d0", header: "#05202a", sidebar: "#081c25", input: "#07202a", hover: "#123443", onAccent: "#031a1c", glow: "rgba(45,212,191,0.35)", ...OK },
