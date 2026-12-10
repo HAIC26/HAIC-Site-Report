@@ -7,7 +7,7 @@ export function StatCard({ value, label, tone = "accent" }: { value: ReactNode; 
   const color = { accent: "text-accent", success: "text-success", warning: "text-warning", danger: "text-danger", teal: "text-teal" }[tone];
   return (
     <div className="card px-4 py-3">
-      <div className={`text-2xl font-bold tabular-nums ${color}`}>{value}</div>
+      <div className={`text-2xl font-bold tabular-nums ${color}${tone === "accent" || tone === "teal" ? " stat-grad" : ""}`}>{value}</div>
       <div className="mt-0.5 text-sm text-muted">{label}</div>
     </div>
   );
