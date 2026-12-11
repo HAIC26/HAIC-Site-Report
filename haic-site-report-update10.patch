@@ -1,0 +1,13 @@
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 09096ec..37a744a 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -125,7 +125,7 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+               <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
+               <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.actualN || ""}</td><td className="num">{r.actualE || ""}</td>
+               <td className="num">{r.elevation || ""}</td>
+-              <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
++              <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+               <td className="num">{dash(r.extra)}</td>
+               <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
+             </tr>
