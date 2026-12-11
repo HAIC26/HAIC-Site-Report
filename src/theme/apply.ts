@@ -1,4 +1,4 @@
-import { resolveVars, pdfPalette, type PdfThemeId, type ThemePrefs, type Mode, normalizePrefs, THEMES } from "./themes";
+import { resolveVars, pdfPalette, themeById, type PdfThemeId, type ThemePrefs, type Mode, normalizePrefs, THEMES } from "./themes";
 
 /** Khóa localStorage. LAST = bản "đã tính sẵn" để index.html áp trước khi vẽ UI (không nháy). */
 export const LS_MODE = "sh_theme";              // khóa cũ: "light" | "dark"
@@ -29,9 +29,11 @@ export function applyPrefs(p: ThemePrefs, writeLast = true): void {
   el.setAttribute("data-glow", p.neonGlow ? "1" : "0");
   el.setAttribute("data-anim", p.animations ? "1" : "0");
   el.setAttribute("data-grad", p.gradients ? "1" : "0");
+  const vivid = p.themeId !== "default" && !!themeById(p.themeId)?.vivid;
+  el.setAttribute("data-vivid", vivid ? "1" : "0");
   if (writeLast) {
     try {
-      localStorage.setItem(LS_LAST, JSON.stringify({ prefs: p, vars }));
+      localStorage.setItem(LS_LAST, JSON.stringify({ prefs: p, vars, vivid }));
       localStorage.setItem(LS_MODE, p.mode);
     } catch { /* bỏ qua */ }
   }
