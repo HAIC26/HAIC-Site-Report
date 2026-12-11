@@ -40,6 +40,11 @@ export interface Borehole {
   contractVolume?: number;
   coordN?: string;
   coordE?: string;
+  /** Tọa độ thực tế (coordN/coordE = tọa độ thiết kế). */
+  actualN?: string;
+  actualE?: string;
+  startDate?: string; // yyyy-mm-dd
+  endDate?: string;
   elevation?: string;
   waterLevel?: string;
   soilM?: number;
@@ -95,6 +100,8 @@ export interface ReportConfig {
   signName?: string;
   signRole?: string;
   signature?: string; // dataUrl PNG nền trong suốt
+  equipment?: string; // thiết bị mặc định của dự án (lưu đến khi người dùng sửa)
+  showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
 }
 

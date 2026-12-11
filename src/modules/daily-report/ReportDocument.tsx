@@ -19,19 +19,21 @@ const dash = (n: number) => (n ? fmt(n) : "-");
 // Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
 const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
 
-export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[] } {
+export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[] } {
   const geo = d.rows.filter((r) => r.kind === "soil");
   const topo = d.rows.filter((r) => r.kind === "survey");
   const flow: FlowItem[] = [];
   if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
+  const bh = d.config.showBoreholeSummary ? geo : [];
+  if (bh.length) { flow.push({ t: "head", table: "bh" }); bh.forEach((_, index) => flow.push({ t: "row", table: "bh", index })); flow.push({ t: "groupAvg", table: "bh" }); }
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
   if (d.config.layoutImage) {
     const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
     flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
   } else flow.push({ t: "block", name: "signature", units: 10 });
-  return { flow, geo, topo };
+  return { flow, geo, topo, bh };
 }
 
 function Signature({ d }: { d: ReportData }) {
@@ -104,22 +106,60 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
       </div>}
       <table className="rpt-tbl">
-        <thead><tr>
-          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th>
-          <th>X</th><th>Y</th><th>Z</th><th>{t("rp.col.unit")}</th><th>{t("rp.col.contract")}</th><th>{t("rp.col.today")}</th>
-          <th>{t("rp.col.total")}</th><th>{t("rp.col.remaining")}</th><th>{t("rp.col.progress")}</th>
-        </tr></thead>
+        <thead>
+          <tr>
+            <th rowSpan={3} style={{ width: "5%" }}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
+            <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
+            <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
+            <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
+          </tr>
+          <tr><th colSpan={2}>{t("rp.col.design")}</th><th colSpan={2}>{t("rp.col.actual")}</th></tr>
+          <tr><th>N</th><th>E</th><th>N</th><th>E</th></tr>
+        </thead>
         <tbody>{items.map((p, k) => {
           if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={11} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
           if (p.item.t !== "row") return null;
           const r = rows[p.item.index];
           return (
             <tr key={k}>
-              <td className="ctr">{p.item.index + 1}</td><td style={clip(26, { fontWeight: 700 })}>{r.label}</td><td style={clip(28)}>{r.assignee}</td>
-              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.elevation || ""}</td>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
+              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.actualN || ""}</td><td className="num">{r.actualE || ""}</td>
+              <td className="num">{r.elevation || ""}</td>
               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
-              <td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
+              <td className="num">{dash(r.extra)}</td>
               <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
+}
+
+function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
+  const { t } = d;
+  const sum = (f: (r: ProgressRow) => number) => Math.round(rows.reduce((a, r) => a + f(r), 0) * 100) / 100;
+  return (
+    <>
+      {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
+      <table className="rpt-tbl">
+        <thead><tr>
+          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
+          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.note")}</th>
+        </tr></thead>
+        <tbody>{items.map((p, k) => {
+          if (p.item.t === "groupAvg") return (
+            <tr key={k} className="rpt-sub"><td colSpan={3} className="num">{t("rp.col.count")}: {rows.length}</td>
+              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td />
+            </tr>);
+          if (p.item.t !== "row") return null;
+          const r = rows[p.item.index];
+          return (
+            <tr key={k}>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td>
+              <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+              <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
+              <td className="num">{dash(r.extra)}</td><td style={clip(46)}>{r.note || ""}</td>
             </tr>
           );
         })}</tbody>
@@ -200,7 +240,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
 
 /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
 export function ReportDocument({ data: d }: { data: ReportData }) {
-  const { flow, geo, topo } = useMemo(() => buildFlow(d), [d]);
+  const { flow, geo, topo, bh } = useMemo(() => buildFlow(d), [d]);
   const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
   const total = pages.length;
 
@@ -216,7 +256,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
       const group: PageItem[] = [];
       let j = i + (first.item.t === "head" ? 1 : 0);
       while (j < items.length && items[j].item.t !== "head" && items[j].item.t !== "block") { group.push(items[j]); j++; }
-      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
+      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : table === "bh" ? <BhTable d={d} rows={bh} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
       i = j;
     }
     return out;

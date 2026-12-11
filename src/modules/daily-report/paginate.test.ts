@@ -19,12 +19,12 @@ describe("paginate", () => {
     }
   });
   it("khối (block) không bị cắt đôi: nếu không đủ chỗ thì chuyển sang trang sau", () => {
-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "plan", units: 12 }]);
+    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 19), { t: "block", name: "plan", units: 12 }]);
     expect(pages).toHaveLength(2);
     expect(pages[1][0].item).toMatchObject({ t: "block", name: "plan" });
   });
   it("tiêu đề mục không bị bỏ lẻ cuối trang", () => {
-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 4), { t: "head", table: "topo" }, ...rows(3, "topo")]);
+    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 7), { t: "head", table: "topo" }, ...rows(3, "topo")]);
     const last = pages[pages.length - 1];
     expect(last[0].item).toMatchObject({ t: "head", table: "topo" });
   });
@@ -47,5 +47,19 @@ describe("paginate – khối layout", () => {
     const p = paginate([{ t: "head", table: "geo" }, ...rows, { t: "block", name: "layout", units: 40, minUnits: 30 }]);
     expect(p).toHaveLength(2);
     expect(p[1][0].fitUnits).toBeUndefined();
+  });
+});
+
+describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
+  it("tiêu đề geo cao hơn topo/bh", async () => {
+    const m = await import("./paginate");
+    expect(m.headUnits("geo")).toBeGreaterThan(m.headUnits("topo"));
+    expect(m.headUnits("bh")).toBe(m.headUnits("topo"));
+    expect(m.contUnits("geo")).toBeGreaterThan(m.contUnits("bh"));
+  });
+  it("bảng bh được chia trang như bảng khác", () => {
+    const pages = paginate([{ t: "head", table: "bh" }, ...Array.from({ length: 80 }, (_, index) => ({ t: "row", table: "bh", index }) as FlowItem)]);
+    expect(pages.length).toBeGreaterThan(1);
+    expect(pages[1][0]).toMatchObject({ item: { t: "head", table: "bh" }, continued: true });
   });
 });

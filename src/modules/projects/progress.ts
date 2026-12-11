@@ -32,9 +32,11 @@ export interface ProgressRow {
   today: number;
   total: number;
   remaining: number;
+  /** KL phát sinh = phần vượt hợp đồng (tự tính). */
+  extra: number;
   pct: number;
   // Chỉ có ở hố khoan (dùng cho bảng báo cáo):
-  coordN?: string; coordE?: string; elevation?: string; waterLevel?: string; soilM?: number; rockM?: number; note?: string;
+  coordN?: string; coordE?: string; actualN?: string; actualE?: string; startDate?: string; endDate?: string; elevation?: string; waterLevel?: string; soilM?: number; rockM?: number; note?: string;
 }
 
 export function buildRows(
@@ -52,8 +54,9 @@ export function buildRows(
       id: b.id, kind: "soil", label: b.name || "—", unit: "m", assignee: b.team || "—",
       contract, today: Number(b.dailyLog?.[dKey]) || 0, total,
       remaining: Math.max(0, Math.round((contract - total) * 1e6) / 1e6),
+      extra: Math.max(0, Math.round((total - contract) * 1e6) / 1e6),
       pct: contract > 0 ? (total / contract) * 100 : 0,
-      coordN: b.coordN, coordE: b.coordE, elevation: b.elevation, waterLevel: b.waterLevel, soilM: b.soilM, rockM: b.rockM, note: b.note,
+      coordN: b.coordN, coordE: b.coordE, actualN: b.actualN, actualE: b.actualE, startDate: b.startDate, endDate: b.endDate, elevation: b.elevation, waterLevel: b.waterLevel, soilM: b.soilM, rockM: b.rockM, note: b.note,
     });
   }
   for (const s of surveyItems) {
@@ -63,6 +66,7 @@ export function buildRows(
       id: s.id, kind: "survey", label: surveyLabel(s), unit: unitLabel(s.unit ?? ""), assignee: s.assignee || "—",
       contract, today: Number(s.dailyLog?.[dKey]) || 0, total,
       remaining: Math.max(0, Math.round((contract - total) * 1e6) / 1e6),
+      extra: Math.max(0, Math.round((total - contract) * 1e6) / 1e6),
       pct: contract > 0 ? (total / contract) * 100 : 0,
     });
   }

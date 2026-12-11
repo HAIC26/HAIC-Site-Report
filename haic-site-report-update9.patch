@@ -1,0 +1,648 @@
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index da26be5..238d128 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -21,7 +21,7 @@ const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S
+ 
+ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = false): ReportData {
+   const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
+-    id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2),
++    id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
+     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
+   }));
+   const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;
+@@ -32,7 +32,7 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+     project: { id: "p", name: "TRUNG TÂM HUẤN LUYỆN THỂ THAO QUỐC GIA - MŨI NÉ", location: "Nguyễn Thông, Phú Thủy, Lâm Đồng", siteEngineer: "VŨ SỸ LƯƠNG" },
+     dKey: "2026-12-05", rows, lang, t,
+     meta: { reportNo: "DR-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05" },
+-    config: { layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
++    config: { showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+   };
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 07c0da0..44a9316 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -203,7 +203,7 @@ const en: Record<TranslationKey, string> = {
+   "rp.date": "Report date",
+   "rp.reportNo": "Report No.",
+   "rp.reportTitle": "Report title",
+-  "rp.reportTitleDefault": "DAILY SURVEY REPORT",
++  "rp.reportTitleDefault": "DAILY REPORT",
+   "rp.weather": "Weather",
+   "rp.equipment": "Equipment",
+   "rp.engineer": "Field engineer / Performed by",
+@@ -213,10 +213,33 @@ const en: Record<TranslationKey, string> = {
+   "rp.logo": "Company logo",
+   "rp.nextPlan": "Next plan",
+   "rp.nextPlanTemplates": "+ Insert quick phrase...",
+-  "rp.tpl.continueDrilling": "Continue drilling at the next borehole.",
+-  "rp.tpl.moveRig": "Mobilize the drilling rig to the new location.",
++  "rp.tpl.continueDrilling": "Continue drilling at borehole",
++  "rp.tpl.moveRig": "Move the drilling rig to borehole",
+   "rp.tpl.continueSurvey": "Continue the topographic survey as planned.",
+   "rp.tpl.weatherStop": "Work suspended due to bad weather.",
++  "rp.tpl.done": "The project has been completed.",
++  "rp.col.contractQty": "Contract qty",
++  "rp.col.completed": "Completed",
++  "rp.col.extra": "Extra qty",
++  "rp.col.pctDone": "Progress",
++  "rp.col.coord": "Coordinate",
++  "rp.col.design": "Design",
++  "rp.col.actual": "Actual",
++  "rp.col.elev": "Elev",
++  "rp.col.totalM": "Total (m)",
++  "rp.col.soilM": "Soil (m)",
++  "rp.col.rockM": "Rock (m)",
++  "rp.col.extraM": "Extra (m)",
++  "rp.col.note": "Note",
++  "rp.sectionBh": "VOLUME SUMMARY BY BOREHOLE",
++  "rp.showBhSummary": "Show borehole summary table in the report",
++  "rp.showBhSummaryHint": "Table 2: total volume, soil/rock metres (from Data entry) and extra metres.",
++  "bh.actualN": "Actual X (Northing)",
++  "bh.actualE": "Actual Y (Easting)",
++  "bh.startDate": "Start date",
++  "bh.endDate": "End date",
++  "bh.designCoordHint": "Design coordinates",
++  "bh.actualCoordHint": "Actual (surveyed) coordinates",
+   "rp.sectionGeo": "I. GEOTECHNICAL INVESTIGATION PROGRESS",
+   "rp.sectionTopo": "II. TOPOGRAPHIC SURVEY PROGRESS",
+   "rp.sectionSummary": "SUMMARY BY WORK GROUP",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index b41225b..a9649bf 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -212,7 +212,7 @@ const vi = {
+   "rp.date": "Ngày báo cáo",
+   "rp.reportNo": "Số báo cáo",
+   "rp.reportTitle": "Tiêu đề báo cáo",
+-  "rp.reportTitleDefault": "BÁO CÁO NGÀY KHẢO SÁT",
++  "rp.reportTitleDefault": "BÁO CÁO NGÀY",
+   "rp.weather": "Thời tiết",
+   "rp.equipment": "Thiết bị",
+   "rp.engineer": "Kỹ sư / Người thực hiện",
+@@ -222,10 +222,33 @@ const vi = {
+   "rp.logo": "Logo công ty",
+   "rp.nextPlan": "Công việc tiếp theo",
+   "rp.nextPlanTemplates": "+ Chèn mẫu câu nhanh...",
+-  "rp.tpl.continueDrilling": "Tiếp tục khoan tại hố khoan tiếp theo.",
+-  "rp.tpl.moveRig": "Di chuyển máy khoan sang vị trí mới.",
++  "rp.tpl.continueDrilling": "Tiếp tục khoan tại hố khoan",
++  "rp.tpl.moveRig": "Di chuyển máy khoan sang hố khoan",
+   "rp.tpl.continueSurvey": "Tiếp tục công tác khảo sát địa hình theo kế hoạch.",
+   "rp.tpl.weatherStop": "Tạm dừng thi công do thời tiết xấu.",
++  "rp.tpl.done": "Dự án đã hoàn thành.",
++  "rp.col.contractQty": "KL hợp đồng",
++  "rp.col.completed": "KL hoàn thành",
++  "rp.col.extra": "KL phát sinh",
++  "rp.col.pctDone": "Tỉ lệ HT",
++  "rp.col.coord": "Tọa độ",
++  "rp.col.design": "Thiết kế",
++  "rp.col.actual": "Thực tế",
++  "rp.col.elev": "Cao độ",
++  "rp.col.totalM": "Tổng KL (m)",
++  "rp.col.soilM": "Số m đất",
++  "rp.col.rockM": "Số m đá",
++  "rp.col.extraM": "Số m phát sinh",
++  "rp.col.note": "Ghi chú",
++  "rp.sectionBh": "TỔNG HỢP KHỐI LƯỢNG THEO HỐ KHOAN",
++  "rp.showBhSummary": "Hiện bảng tổng hợp theo hố khoan trong báo cáo",
++  "rp.showBhSummaryHint": "Bảng 2: Tổng KL, số m đất/đá (từ tab Nhập liệu) và số m phát sinh.",
++  "bh.actualN": "Tọa độ thực tế X (Bắc)",
++  "bh.actualE": "Tọa độ thực tế Y (Đông)",
++  "bh.startDate": "Ngày bắt đầu",
++  "bh.endDate": "Ngày kết thúc",
++  "bh.designCoordHint": "Tọa độ thiết kế",
++  "bh.actualCoordHint": "Tọa độ thực tế (đo được)",
+   "rp.sectionGeo": "I. TIẾN ĐỘ KHẢO SÁT ĐỊA CHẤT",
+   "rp.sectionTopo": "II. TIẾN ĐỘ KHẢO SÁT ĐỊA HÌNH",
+   "rp.sectionSummary": "TỔNG HỢP THEO NHÓM CÔNG VIỆC",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index 3a921a8..7c9326f 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -96,21 +96,22 @@ export default function DailyReportPage() {
+   // Mặc định cho ngày chưa có báo cáo: số BC = DR-01 rồi tự tăng theo số báo cáo đã có ở các ngày trước; kỹ sư = kỹ sư hiện trường của dự án.
+   const defaultsFor = useCallback((): ReportMeta => {
+     const earlier = reports.data.filter((r) => r.id < dKey).map((r) => r.reportNo);
+-    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", signDate: dKey };
+-  }, [reports.data, project?.siteEngineer, dKey]);
++    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", equipment: remoteCfg.data?.equipment ?? "", signDate: dKey };
++  }, [reports.data, project?.siteEngineer, remoteCfg.data?.equipment, dKey]);
+ 
+   // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
+   useEffect(() => {
+-    if (!selectedId || remoteMeta.loading || reports.loading) return;
++    if (!selectedId || remoteMeta.loading || reports.loading || remoteCfg.loading) return;
+     const key = `${selectedId}:${dKey}`;
+     if (hydrated.current.meta === key) return;
+     hydrated.current.meta = key;
+     const defaults = defaultsFor();
+     const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
++    if (!meta.equipment) meta.equipment = defaults.equipment; // thiết bị lưu theo dự án cho tới khi người dùng sửa
+     if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
+     setDraft((d) => ({ ...d, meta })); setLoaded((l) => ({ ...l, meta: key }));
+     hist.current = []; setCanUndo(false);
+-  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, defaultsFor]);
++  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, remoteCfg.loading, defaultsFor]);
+   useEffect(() => {
+     if (!selectedId || remoteCfg.loading) return;
+     if (hydrated.current.cfg === selectedId) return;
+@@ -208,7 +209,15 @@ export default function DailyReportPage() {
+   const ro = !writable;
+   const wide = editTab === "data";
+   const m = draft.meta, c = draft.config;
+-  const templates: [TranslationKey, string][] = [["rp.tpl.continueDrilling", ""], ["rp.tpl.moveRig", ""], ["rp.tpl.continueSurvey", ""], ["rp.tpl.weatherStop", ""]];
++  const templates: TranslationKey[] = ["rp.tpl.continueDrilling", "rp.tpl.moveRig", "rp.tpl.continueSurvey", "rp.tpl.weatherStop", "rp.tpl.done"];
++  /** Mẫu câu nhanh: 2 mẫu đầu tự gợi ý tên hố khoan (đang làm dở / hố kế tiếp chưa làm). */
++  const phraseFor = (k: TranslationKey) => {
++    const soil = rows.filter((r) => r.kind === "soil");
++    const pick = k === "rp.tpl.continueDrilling" ? soil.find((r) => r.pct > 0 && r.pct < 100) ?? soil.find((r) => r.pct === 0)
++      : k === "rp.tpl.moveRig" ? soil.find((r) => r.pct === 0) : undefined;
++    if (k === "rp.tpl.continueDrilling" || k === "rp.tpl.moveRig") return pick ? `${t(k)} ${pick.label}.` : `${t(k)} `;
++    return t(k);
++  };
+ 
+   const editor = (
+     <div className="card flex flex-col">
+@@ -227,18 +236,22 @@ export default function DailyReportPage() {
+             <Select className="sm:col-span-2" label={t("rp.reportLang")} value={c.reportLang ?? "auto"} disabled={ro} onChange={(e) => setCfg({ reportLang: e.target.value as NonNullable<ReportConfig["reportLang"]> })}>
+               {(["auto", "vi", "en", "both"] as const).map((k) => <option key={k} value={k}>{t(`rp.reportLang.${k}` as TranslationKey)}</option>)}
+             </Select>
++            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line p-3 sm:col-span-2">
++              <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
++              <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
++            </label>
+             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
+             <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
+             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
+-            <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => setMeta({ equipment: e.target.value })} disabled={ro} maxLength={200} />
++            <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => { setMeta({ equipment: e.target.value }); setCfg({ equipment: e.target.value }); }} disabled={ro} maxLength={200} />
+           </div>
+           <div className="rounded-lg border border-line p-3">
+             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+               <span className="font-semibold text-fg">{t("rp.nextPlan")} — {displayDate(dKey)}</span>
+               <select className="ctl !h-8 !w-auto max-w-[220px] text-sm" value="" disabled={ro} aria-label={t("rp.nextPlanTemplates")}
+-                onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${t(k)}` : t(k); setPlan(next); void savePlan(next); }}>
++                onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${phraseFor(k)}` : phraseFor(k); setPlan(next); void savePlan(next); }}>
+                 <option value="">{t("rp.nextPlanTemplates")}</option>
+-                {templates.map(([k]) => <option key={k} value={k}>{t(k)}</option>)}
++                {templates.map((k) => <option key={k} value={k}>{t(k)}</option>)}
+               </select>
+             </div>
+             <TextArea value={plan} disabled={ro} placeholder={t("project.nextDayPlanHint")} onChange={(e) => setPlan(e.target.value)} onBlur={commitPlan} />
+diff --git a/src/modules/daily-report/DataEntryPanel.tsx b/src/modules/daily-report/DataEntryPanel.tsx
+index 84ee884..d7fecd0 100644
+--- a/src/modules/daily-report/DataEntryPanel.tsx
++++ b/src/modules/daily-report/DataEntryPanel.tsx
+@@ -7,7 +7,7 @@ import { displayDate } from "@/core/dates";
+ import type { Actor } from "@/core/activity";
+ import type { Live } from "@/lib/useFirestore";
+ import { EmptyState, ErrorState, LoadingState, PctBadge, Tabs } from "@/components/ui/Display";
+-import { NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
++import { DateInput, NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+ import { Modal } from "@/components/ui/Modal";
+ import { parseBoreholePaste } from "@/lib/paste";
+ import { SURVEY_DEFAULT_UNITS, SURVEY_TYPES, type Borehole, type Project, type SurveyItem, type SurveyType } from "@/types";
+@@ -32,6 +32,27 @@ function QtyInput({ value, disabled, label, onCommit }: { value: number; disable
+     onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
+ }
+ 
++/** Thẻ gọn cho điện thoại: thay bảng rộng, không hiện Lũy kế / Còn lại. */
++function MobileCard({ title, sub, meta, qty, pct, actions }: { title: string; sub?: string; meta: string; qty: React.ReactNode; pct: number; actions?: React.ReactNode }) {
++  return (
++    <div className="rounded-lg border border-line bg-surface p-3">
++      <div className="flex items-start justify-between gap-2">
++        <div className="min-w-0">
++          <div className="truncate font-semibold text-fg">{title}</div>
++          {sub && <div className="truncate text-xs text-fg-muted">{sub}</div>}
++        </div>
++        <PctBadge pct={pct} />
++      </div>
++      <div className="mt-2 flex items-center justify-between gap-2">
++        <div className="text-xs text-fg-muted">{meta}</div>
++        {qty}
++      </div>
++      {actions && <div className="mt-1 flex justify-end">{actions}</div>}
++    </div>
++  );
++}
++const dateSpan = (a?: string, b?: string) => (a || b ? `${a ? displayDate(a) : "…"} → ${b ? displayDate(b) : "…"}` : "");
++
+ /** Nhập liệu hố khoan + hạng mục địa hình theo ngày. Chuyển từ trang Dự án sang trang Báo cáo ngày. */
+ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows }: {
+   project: Project; dKey: string; writable: boolean; actor: Actor;
+@@ -81,7 +102,21 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows
+                 </div>}
+               </div>
+               {bhs.loading ? <LoadingState /> : bhs.error ? <ErrorState /> : bhList.length === 0 ? <EmptyState text={t("bh.empty")} /> : (
+-                <div className="overflow-x-auto">
++                <>
++                <div className="space-y-2 md:hidden">{bhList.map((b) => {
++                  const r = rowById.get(`soil:${b.id}`) as ProgressRow;
++                  return (
++                    <MobileCard key={b.id} title={b.name} sub={[b.team, dateSpan(b.startDate, b.endDate)].filter(Boolean).join(" · ")}
++                      meta={`${t("qty.contract")}: ${r.contract} m`} pct={r.pct}
++                      qty={<QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} />}
++                      actions={writable && <>
++                        <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("boreholes", b.id, b.name)}><Eraser size={16} /></button>
++                        <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setBhModal({ item: b })}><Pencil size={16} /></button>
++                        <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delBh(b)}><Trash2 size={16} /></button>
++                      </>} />
++                  );
++                })}</div>
++                <div className="hidden overflow-x-auto md:block">
+                   <table className="tbl">
+                     <thead><tr>
+                       <th>{t("bh.name")}</th><th>{t("bh.team")}</th><th className="num">{t("qty.contract")} (m)</th>
+@@ -91,7 +126,7 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows
+                       const r = rowById.get(`soil:${b.id}`) as ProgressRow;
+                       return (
+                         <tr key={b.id}>
+-                          <td className="font-semibold">{b.name}</td><td>{b.team || "—"}</td>
++                          <td><div className="font-semibold">{b.name}</div>{dateSpan(b.startDate, b.endDate) && <div className="text-xs text-fg-muted">{dateSpan(b.startDate, b.endDate)}</div>}</td><td>{b.team || "—"}</td>
+                           <td className="num">{r.contract}</td>
+                           <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} /></td>
+                           <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
+@@ -107,13 +142,28 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows
+                     })}</tbody>
+                   </table>
+                 </div>
++                </>
+               )}
+             </>
+           ) : (
+             <>
+               {writable && <div className="mb-3 flex justify-end"><button className="btn btn-primary btn-sm" onClick={() => setSvModal({})}><Plus size={15} /> {t("sv.add")}</button></div>}
+               {svs.loading ? <LoadingState /> : svs.error ? <ErrorState /> : svs.data.length === 0 ? <EmptyState text={t("sv.empty")} /> : (
+-                <div className="overflow-x-auto">
++                <>
++                <div className="space-y-2 md:hidden">{svs.data.map((s) => {
++                  const r = rowById.get(`survey:${s.id}`) as ProgressRow;
++                  return (
++                    <MobileCard key={s.id} title={r.label} sub={s.assignee || undefined}
++                      meta={`${t("qty.contract")}: ${r.contract} ${r.unit}`.trim()} pct={r.pct}
++                      qty={<QtyInput value={r.today} disabled={!writable} label={`${r.label} — ${t("sv.todayQty")}`} onCommit={(v) => void setQty("surveyItems", s.id, v, r.label)} />}
++                      actions={writable && <>
++                        <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("surveyItems", s.id, r.label)}><Eraser size={16} /></button>
++                        <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setSvModal({ item: s })}><Pencil size={16} /></button>
++                        <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delSv(s)}><Trash2 size={16} /></button>
++                      </>} />
++                  );
++                })}</div>
++                <div className="hidden overflow-x-auto md:block">
+                   <table className="tbl">
+                     <thead><tr>
+                       <th>{t("rp.col.item")}</th><th>{t("sv.assignee")}</th><th>{t("sv.unit")}</th><th className="num">{t("qty.contract")}</th>
+@@ -138,6 +188,7 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows
+                     })}</tbody>
+                   </table>
+                 </div>
++                </>
+               )}
+             </>
+           )}
+@@ -160,7 +211,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
+   const { toast } = useFeedback();
+   const [f, setF] = useState({
+     name: item?.name ?? "", team: item?.team ?? "", contractVolume: item?.contractVolume != null ? String(item.contractVolume) : "",
+-    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
++    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", actualN: item?.actualN ?? "", actualE: item?.actualE ?? "", startDate: item?.startDate ?? "", endDate: item?.endDate ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
+     soilM: item?.soilM != null ? String(item.soilM) : "", rockM: item?.rockM != null ? String(item.rockM) : "", note: item?.note ?? "",
+   });
+   const [err, setErr] = useState("");
+@@ -171,7 +222,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
+     if (!f.name.trim()) { setErr(t("common.required")); return; }
+     setBusy(true);
+     try {
+-      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
++      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), actualN: f.actualN.trim() || undefined, actualE: f.actualE.trim() || undefined, startDate: f.startDate || undefined, endDate: f.endDate || undefined, elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
+       onClose();
+     } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
+   };
+@@ -183,8 +234,12 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
+         <TextInput label={t("bh.team")} value={f.team} onChange={(e) => set("team", e.target.value)} maxLength={100} />
+         <NumberInput label={t("bh.contract")} value={f.contractVolume} onChange={(e) => set("contractVolume", e.target.value)} min={0} />
+         <TextInput label={t("bh.elevation")} value={f.elevation} onChange={(e) => set("elevation", e.target.value)} />
+-        <TextInput label={t("bh.coordN")} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
+-        <TextInput label={t("bh.coordE")} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
++        <TextInput label={`${t("bh.coordN")} (${t("rp.col.design").toLowerCase()})`} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
++        <TextInput label={`${t("bh.coordE")} (${t("rp.col.design").toLowerCase()})`} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
++        <TextInput label={t("bh.actualN")} value={f.actualN} onChange={(e) => set("actualN", e.target.value)} />
++        <TextInput label={t("bh.actualE")} value={f.actualE} onChange={(e) => set("actualE", e.target.value)} />
++        <DateInput label={t("bh.startDate")} value={f.startDate} onChange={(e) => set("startDate", e.target.value)} />
++        <DateInput label={t("bh.endDate")} value={f.endDate} min={f.startDate || undefined} onChange={(e) => set("endDate", e.target.value)} />
+         <TextInput label={t("bh.waterLevel")} value={f.waterLevel} onChange={(e) => set("waterLevel", e.target.value)} />
+         <div className="grid grid-cols-2 gap-3">
+           <NumberInput label={t("bh.soilM")} value={f.soilM} onChange={(e) => set("soilM", e.target.value)} min={0} />
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 3a83e7e..09096ec 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -19,19 +19,21 @@ const dash = (n: number) => (n ? fmt(n) : "-");
+ // Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
+ const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
+ 
+-export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[] } {
++export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[] } {
+   const geo = d.rows.filter((r) => r.kind === "soil");
+   const topo = d.rows.filter((r) => r.kind === "survey");
+   const flow: FlowItem[] = [];
+   if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
+   if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
++  const bh = d.config.showBoreholeSummary ? geo : [];
++  if (bh.length) { flow.push({ t: "head", table: "bh" }); bh.forEach((_, index) => flow.push({ t: "row", table: "bh", index })); flow.push({ t: "groupAvg", table: "bh" }); }
+   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+   if (d.config.layoutImage) {
+     const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
+     flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
+   } else flow.push({ t: "block", name: "signature", units: 10 });
+-  return { flow, geo, topo };
++  return { flow, geo, topo, bh };
+ }
+ 
+ function Signature({ d }: { d: ReportData }) {
+@@ -104,21 +106,27 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
+       </div>}
+       <table className="rpt-tbl">
+-        <thead><tr>
+-          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th>
+-          <th>X</th><th>Y</th><th>Z</th><th>{t("rp.col.unit")}</th><th>{t("rp.col.contract")}</th><th>{t("rp.col.today")}</th>
+-          <th>{t("rp.col.total")}</th><th>{t("rp.col.remaining")}</th><th>{t("rp.col.progress")}</th>
+-        </tr></thead>
++        <thead>
++          <tr>
++            <th rowSpan={3} style={{ width: "5%" }}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
++            <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
++            <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
++            <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
++          </tr>
++          <tr><th colSpan={2}>{t("rp.col.design")}</th><th colSpan={2}>{t("rp.col.actual")}</th></tr>
++          <tr><th>N</th><th>E</th><th>N</th><th>E</th></tr>
++        </thead>
+         <tbody>{items.map((p, k) => {
+           if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={11} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
+           if (p.item.t !== "row") return null;
+           const r = rows[p.item.index];
+           return (
+             <tr key={k}>
+-              <td className="ctr">{p.item.index + 1}</td><td style={clip(26, { fontWeight: 700 })}>{r.label}</td><td style={clip(28)}>{r.assignee}</td>
+-              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.elevation || ""}</td>
++              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
++              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.actualN || ""}</td><td className="num">{r.actualE || ""}</td>
++              <td className="num">{r.elevation || ""}</td>
+               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.today)}</td>
+-              <td className="num">{dash(r.total)}</td><td className="num">{dash(r.remaining)}</td>
++              <td className="num">{dash(r.extra)}</td>
+               <td className="num" style={{ fontWeight: 700, color: pctColor(r.pct) }}>{r.pct > 0 ? `${r.pct.toFixed(1)}%` : "-"}</td>
+             </tr>
+           );
+@@ -128,6 +136,38 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+   );
+ }
+ 
++function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
++  const { t } = d;
++  const sum = (f: (r: ProgressRow) => number) => Math.round(rows.reduce((a, r) => a + f(r), 0) * 100) / 100;
++  return (
++    <>
++      {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
++      <table className="rpt-tbl">
++        <thead><tr>
++          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
++          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.note")}</th>
++        </tr></thead>
++        <tbody>{items.map((p, k) => {
++          if (p.item.t === "groupAvg") return (
++            <tr key={k} className="rpt-sub"><td colSpan={3} className="num">{t("rp.col.count")}: {rows.length}</td>
++              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td />
++            </tr>);
++          if (p.item.t !== "row") return null;
++          const r = rows[p.item.index];
++          return (
++            <tr key={k}>
++              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td>
++              <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
++              <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
++              <td className="num">{dash(r.extra)}</td><td style={clip(46)}>{r.note || ""}</td>
++            </tr>
++          );
++        })}</tbody>
++      </table>
++    </>
++  );
++}
++
+ function TopoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
+   const { t } = d;
+   return (
+@@ -200,7 +240,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan"
+ 
+ /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
+ export function ReportDocument({ data: d }: { data: ReportData }) {
+-  const { flow, geo, topo } = useMemo(() => buildFlow(d), [d]);
++  const { flow, geo, topo, bh } = useMemo(() => buildFlow(d), [d]);
+   const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
+   const total = pages.length;
+ 
+@@ -216,7 +256,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
+       const group: PageItem[] = [];
+       let j = i + (first.item.t === "head" ? 1 : 0);
+       while (j < items.length && items[j].item.t !== "head" && items[j].item.t !== "block") { group.push(items[j]); j++; }
+-      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
++      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : table === "bh" ? <BhTable d={d} rows={bh} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
+       i = j;
+     }
+     return out;
+diff --git a/src/modules/daily-report/paginate.test.ts b/src/modules/daily-report/paginate.test.ts
+index 70a5163..3cc9d92 100644
+--- a/src/modules/daily-report/paginate.test.ts
++++ b/src/modules/daily-report/paginate.test.ts
+@@ -19,12 +19,12 @@ describe("paginate", () => {
+     }
+   });
+   it("khối (block) không bị cắt đôi: nếu không đủ chỗ thì chuyển sang trang sau", () => {
+-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 16), { t: "block", name: "plan", units: 12 }]);
++    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 19), { t: "block", name: "plan", units: 12 }]);
+     expect(pages).toHaveLength(2);
+     expect(pages[1][0].item).toMatchObject({ t: "block", name: "plan" });
+   });
+   it("tiêu đề mục không bị bỏ lẻ cuối trang", () => {
+-    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 4), { t: "head", table: "topo" }, ...rows(3, "topo")]);
++    const pages = paginate([{ t: "head", table: "geo" }, ...rows(PAGE_CAPACITY - 11 - 7), { t: "head", table: "topo" }, ...rows(3, "topo")]);
+     const last = pages[pages.length - 1];
+     expect(last[0].item).toMatchObject({ t: "head", table: "topo" });
+   });
+@@ -49,3 +49,17 @@ describe("paginate – khối layout", () => {
+     expect(p[1][0].fitUnits).toBeUndefined();
+   });
+ });
++
++describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
++  it("tiêu đề geo cao hơn topo/bh", async () => {
++    const m = await import("./paginate");
++    expect(m.headUnits("geo")).toBeGreaterThan(m.headUnits("topo"));
++    expect(m.headUnits("bh")).toBe(m.headUnits("topo"));
++    expect(m.contUnits("geo")).toBeGreaterThan(m.contUnits("bh"));
++  });
++  it("bảng bh được chia trang như bảng khác", () => {
++    const pages = paginate([{ t: "head", table: "bh" }, ...Array.from({ length: 80 }, (_, index) => ({ t: "row", table: "bh", index }) as FlowItem)]);
++    expect(pages.length).toBeGreaterThan(1);
++    expect(pages[1][0]).toMatchObject({ item: { t: "head", table: "bh" }, continued: true });
++  });
++});
+diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+index d88c81c..7bd95e0 100644
+--- a/src/modules/daily-report/paginate.ts
++++ b/src/modules/daily-report/paginate.ts
+@@ -2,7 +2,7 @@
+  * Chia nội dung báo cáo thành các trang A4 theo "đơn vị dòng" (1 đơn vị ≈ chiều cao 1 dòng bảng).
+  * Hàm thuần, có test. Hằng số được hiệu chỉnh bằng ảnh chụp thực tế (xem docs/DESIGN_SYSTEM.md, mục Báo cáo A4).
+  */
+-export type TableKind = "geo" | "topo";
++export type TableKind = "geo" | "topo" | "bh";
+ 
+ export type FlowItem =
+   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
+@@ -15,6 +15,10 @@ export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin
+ export const HEAD_UNITS = 3.4;     // thanh mục + hàng tiêu đề cột
+ export const CONT_UNITS = 2;       // hàng tiêu đề cột lặp lại khi bảng sang trang mới
+ export const ROW_UNITS = 1;
++/** Bảng địa chất có tiêu đề 3 hàng (Tọa độ → Thiết kế/Thực tế → N/E) nên cao hơn. */
++export const GEO_HEAD_EXTRA = 2.2;
++export const headUnits = (table: TableKind) => HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
++export const contUnits = (table: TableKind) => CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
+ 
+ /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
+ export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
+@@ -26,19 +30,19 @@ export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS): PageItem
+ 
+   const newPage = () => { pages.push([]); used = 0; openTable = null; };
+   const cur = () => pages[pages.length - 1];
+-  const unitsOf = (it: FlowItem) => it.t === "head" ? HEAD_UNITS : it.t === "block" ? it.units : ROW_UNITS;
++  const unitsOf = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : ROW_UNITS;
+ 
+   for (let i = 0; i < flow.length; i++) {
+     const it = flow[i];
+     if (it.t === "head") {
+       // Giữ tiêu đề cùng ít nhất 1 dòng dữ liệu
+-      if (used + HEAD_UNITS + ROW_UNITS > PAGE_CAPACITY) newPage();
+-      cur().push({ item: it }); used += HEAD_UNITS; openTable = it.table;
++      if (used + headUnits(it.table) + ROW_UNITS > PAGE_CAPACITY) newPage();
++      cur().push({ item: it }); used += headUnits(it.table); openTable = it.table;
+     } else if (it.t === "row" || it.t === "groupAvg") {
+       const need = unitsOf(it) + (it.t === "groupAvg" ? 0 : 0);
+       if (used + need > PAGE_CAPACITY) {
+         newPage();
+-        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += CONT_UNITS; openTable = it.table;
++        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table); openTable = it.table;
+       }
+       cur().push({ item: it }); used += need;
+     } else {
+diff --git a/src/modules/projects/data.ts b/src/modules/projects/data.ts
+index b34fff9..18a4e49 100644
+--- a/src/modules/projects/data.ts
++++ b/src/modules/projects/data.ts
+@@ -91,7 +91,7 @@ export async function addBoreholesBulk(projectId: string, forms: BoreholeForm[],
+ }
+ export async function updateBorehole(projectId: string, id: string, form: Partial<BoreholeForm>, actor: Actor, label: string) {
+   const patch: Record<string, unknown> = { ...dropUndefined(form), updatedAt: serverTimestamp() };
+-  for (const k of ["soilM", "rockM"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
++  for (const k of ["soilM", "rockM", "actualN", "actualE", "startDate", "endDate"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
+   await updateDoc(doc(db, "projects", projectId, "boreholes", id), patch);
+   await logActivity(projectId, actor, "updated", "borehole", label);
+ }
+diff --git a/src/modules/projects/progress.test.ts b/src/modules/projects/progress.test.ts
+index 0b42fce..86536a9 100644
+--- a/src/modules/projects/progress.test.ts
++++ b/src/modules/projects/progress.test.ts
+@@ -41,8 +41,8 @@ describe("tiến độ trung bình", () => {
+   });
+   it("summary + phân loại dự án", () => {
+     const s = computeSummary([
+-      { id: "a", kind: "soil", label: "a", unit: "m", assignee: "", contract: 1, today: 0, total: 1, remaining: 0, pct: 100 },
+-      { id: "b", kind: "soil", label: "b", unit: "m", assignee: "", contract: 1, today: 0, total: 0, remaining: 1, pct: 0 },
++      { id: "a", kind: "soil", label: "a", unit: "m", assignee: "", contract: 1, today: 0, total: 1, remaining: 0, extra: 0, pct: 100 },
++      { id: "b", kind: "soil", label: "b", unit: "m", assignee: "", contract: 1, today: 0, total: 0, remaining: 1, extra: 0, pct: 0 },
+     ]);
+     expect(s).toEqual({ itemsTotal: 2, itemsDone: 1, pctAvg: 50 });
+     expect(projectState(s)).toBe("inProgress");
+@@ -50,3 +50,14 @@ describe("tiến độ trung bình", () => {
+     expect(statusOf(100)).toBe("done");
+   });
+ });
++
++describe("KL phát sinh", () => {
++  it("extra = phần vượt hợp đồng, không âm", () => {
++    const rows = buildRows([
++      { id: "a", name: "A", contractVolume: 20, dailyLog: { "2026-12-01": 25 } },
++      { id: "b", name: "B", contractVolume: 20, dailyLog: { "2026-12-01": 5 } },
++    ] as never, [], "2026-12-01", (s) => String(s.id));
++    expect(rows.find((r) => r.id === "a")?.extra).toBe(5);
++    expect(rows.find((r) => r.id === "b")?.extra).toBe(0);
++  });
++});
+diff --git a/src/modules/projects/progress.ts b/src/modules/projects/progress.ts
+index ed59126..843fa83 100644
+--- a/src/modules/projects/progress.ts
++++ b/src/modules/projects/progress.ts
+@@ -32,9 +32,11 @@ export interface ProgressRow {
+   today: number;
+   total: number;
+   remaining: number;
++  /** KL phát sinh = phần vượt hợp đồng (tự tính). */
++  extra: number;
+   pct: number;
+   // Chỉ có ở hố khoan (dùng cho bảng báo cáo):
+-  coordN?: string; coordE?: string; elevation?: string; waterLevel?: string; soilM?: number; rockM?: number; note?: string;
++  coordN?: string; coordE?: string; actualN?: string; actualE?: string; startDate?: string; endDate?: string; elevation?: string; waterLevel?: string; soilM?: number; rockM?: number; note?: string;
+ }
+ 
+ export function buildRows(
+@@ -52,8 +54,9 @@ export function buildRows(
+       id: b.id, kind: "soil", label: b.name || "—", unit: "m", assignee: b.team || "—",
+       contract, today: Number(b.dailyLog?.[dKey]) || 0, total,
+       remaining: Math.max(0, Math.round((contract - total) * 1e6) / 1e6),
++      extra: Math.max(0, Math.round((total - contract) * 1e6) / 1e6),
+       pct: contract > 0 ? (total / contract) * 100 : 0,
+-      coordN: b.coordN, coordE: b.coordE, elevation: b.elevation, waterLevel: b.waterLevel, soilM: b.soilM, rockM: b.rockM, note: b.note,
++      coordN: b.coordN, coordE: b.coordE, actualN: b.actualN, actualE: b.actualE, startDate: b.startDate, endDate: b.endDate, elevation: b.elevation, waterLevel: b.waterLevel, soilM: b.soilM, rockM: b.rockM, note: b.note,
+     });
+   }
+   for (const s of surveyItems) {
+@@ -63,6 +66,7 @@ export function buildRows(
+       id: s.id, kind: "survey", label: surveyLabel(s), unit: unitLabel(s.unit ?? ""), assignee: s.assignee || "—",
+       contract, today: Number(s.dailyLog?.[dKey]) || 0, total,
+       remaining: Math.max(0, Math.round((contract - total) * 1e6) / 1e6),
++      extra: Math.max(0, Math.round((total - contract) * 1e6) / 1e6),
+       pct: contract > 0 ? (total / contract) * 100 : 0,
+     });
+   }
+diff --git a/src/types/index.ts b/src/types/index.ts
+index e43edc4..8fca85d 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -40,6 +40,11 @@ export interface Borehole {
+   contractVolume?: number;
+   coordN?: string;
+   coordE?: string;
++  /** Tọa độ thực tế (coordN/coordE = tọa độ thiết kế). */
++  actualN?: string;
++  actualE?: string;
++  startDate?: string; // yyyy-mm-dd
++  endDate?: string;
+   elevation?: string;
+   waterLevel?: string;
+   soilM?: number;
+@@ -95,6 +100,8 @@ export interface ReportConfig {
+   signName?: string;
+   signRole?: string;
+   signature?: string; // dataUrl PNG nền trong suốt
++  equipment?: string; // thiết bị mặc định của dự án (lưu đến khi người dùng sửa)
++  showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
+   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
+ }
+ 

@@ -41,12 +41,23 @@ describe("tiến độ trung bình", () => {
   });
   it("summary + phân loại dự án", () => {
     const s = computeSummary([
-      { id: "a", kind: "soil", label: "a", unit: "m", assignee: "", contract: 1, today: 0, total: 1, remaining: 0, pct: 100 },
-      { id: "b", kind: "soil", label: "b", unit: "m", assignee: "", contract: 1, today: 0, total: 0, remaining: 1, pct: 0 },
+      { id: "a", kind: "soil", label: "a", unit: "m", assignee: "", contract: 1, today: 0, total: 1, remaining: 0, extra: 0, pct: 100 },
+      { id: "b", kind: "soil", label: "b", unit: "m", assignee: "", contract: 1, today: 0, total: 0, remaining: 1, extra: 0, pct: 0 },
     ]);
     expect(s).toEqual({ itemsTotal: 2, itemsDone: 1, pctAvg: 50 });
     expect(projectState(s)).toBe("inProgress");
     expect(projectState(undefined)).toBe("notStarted");
     expect(statusOf(100)).toBe("done");
+  });
+});
+
+describe("KL phát sinh", () => {
+  it("extra = phần vượt hợp đồng, không âm", () => {
+    const rows = buildRows([
+      { id: "a", name: "A", contractVolume: 20, dailyLog: { "2026-12-01": 25 } },
+      { id: "b", name: "B", contractVolume: 20, dailyLog: { "2026-12-01": 5 } },
+    ] as never, [], "2026-12-01", (s) => String(s.id));
+    expect(rows.find((r) => r.id === "a")?.extra).toBe(5);
+    expect(rows.find((r) => r.id === "b")?.extra).toBe(0);
   });
 });

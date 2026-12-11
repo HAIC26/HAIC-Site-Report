@@ -7,7 +7,7 @@ import { displayDate } from "@/core/dates";
 import type { Actor } from "@/core/activity";
 import type { Live } from "@/lib/useFirestore";
 import { EmptyState, ErrorState, LoadingState, PctBadge, Tabs } from "@/components/ui/Display";
-import { NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+import { DateInput, NumberInput, Select, TextArea, TextInput } from "@/components/ui/Form";
 import { Modal } from "@/components/ui/Modal";
 import { parseBoreholePaste } from "@/lib/paste";
 import { SURVEY_DEFAULT_UNITS, SURVEY_TYPES, type Borehole, type Project, type SurveyItem, type SurveyType } from "@/types";
@@ -31,6 +31,27 @@ function QtyInput({ value, disabled, label, onCommit }: { value: number; disable
   return <input className="ctl !h-8 w-24 text-right tabular-nums" inputMode="decimal" value={draft} disabled={disabled} aria-label={label}
     onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={(e) => { if (e.key === "Enter") (e.target as HTMLInputElement).blur(); }} />;
 }
+
+/** Thẻ gọn cho điện thoại: thay bảng rộng, không hiện Lũy kế / Còn lại. */
+function MobileCard({ title, sub, meta, qty, pct, actions }: { title: string; sub?: string; meta: string; qty: React.ReactNode; pct: number; actions?: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-line bg-surface p-3">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate font-semibold text-fg">{title}</div>
+          {sub && <div className="truncate text-xs text-fg-muted">{sub}</div>}
+        </div>
+        <PctBadge pct={pct} />
+      </div>
+      <div className="mt-2 flex items-center justify-between gap-2">
+        <div className="text-xs text-fg-muted">{meta}</div>
+        {qty}
+      </div>
+      {actions && <div className="mt-1 flex justify-end">{actions}</div>}
+    </div>
+  );
+}
+const dateSpan = (a?: string, b?: string) => (a || b ? `${a ? displayDate(a) : "…"} → ${b ? displayDate(b) : "…"}` : "");
 
 /** Nhập liệu hố khoan + hạng mục địa hình theo ngày. Chuyển từ trang Dự án sang trang Báo cáo ngày. */
 export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows }: {
@@ -81,7 +102,21 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows 
                 </div>}
               </div>
               {bhs.loading ? <LoadingState /> : bhs.error ? <ErrorState /> : bhList.length === 0 ? <EmptyState text={t("bh.empty")} /> : (
-                <div className="overflow-x-auto">
+                <>
+                <div className="space-y-2 md:hidden">{bhList.map((b) => {
+                  const r = rowById.get(`soil:${b.id}`) as ProgressRow;
+                  return (
+                    <MobileCard key={b.id} title={b.name} sub={[b.team, dateSpan(b.startDate, b.endDate)].filter(Boolean).join(" · ")}
+                      meta={`${t("qty.contract")}: ${r.contract} m`} pct={r.pct}
+                      qty={<QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} />}
+                      actions={writable && <>
+                        <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("boreholes", b.id, b.name)}><Eraser size={16} /></button>
+                        <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setBhModal({ item: b })}><Pencil size={16} /></button>
+                        <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delBh(b)}><Trash2 size={16} /></button>
+                      </>} />
+                  );
+                })}</div>
+                <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
                     <thead><tr>
                       <th>{t("bh.name")}</th><th>{t("bh.team")}</th><th className="num">{t("qty.contract")} (m)</th>
@@ -91,7 +126,7 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows 
                       const r = rowById.get(`soil:${b.id}`) as ProgressRow;
                       return (
                         <tr key={b.id}>
-                          <td className="font-semibold">{b.name}</td><td>{b.team || "—"}</td>
+                          <td><div className="font-semibold">{b.name}</div>{dateSpan(b.startDate, b.endDate) && <div className="text-xs text-fg-muted">{dateSpan(b.startDate, b.endDate)}</div>}</td><td>{b.team || "—"}</td>
                           <td className="num">{r.contract}</td>
                           <td className="num"><QtyInput value={r.today} disabled={!writable} label={`${b.name} — ${t("bh.todayQty")}`} onCommit={(v) => void setQty("boreholes", b.id, v, b.name)} /></td>
                           <td className="num">{r.total}</td><td className="num">{r.remaining}</td><td><PctBadge pct={r.pct} /></td>
@@ -107,13 +142,28 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows 
                     })}</tbody>
                   </table>
                 </div>
+                </>
               )}
             </>
           ) : (
             <>
               {writable && <div className="mb-3 flex justify-end"><button className="btn btn-primary btn-sm" onClick={() => setSvModal({})}><Plus size={15} /> {t("sv.add")}</button></div>}
               {svs.loading ? <LoadingState /> : svs.error ? <ErrorState /> : svs.data.length === 0 ? <EmptyState text={t("sv.empty")} /> : (
-                <div className="overflow-x-auto">
+                <>
+                <div className="space-y-2 md:hidden">{svs.data.map((s) => {
+                  const r = rowById.get(`survey:${s.id}`) as ProgressRow;
+                  return (
+                    <MobileCard key={s.id} title={r.label} sub={s.assignee || undefined}
+                      meta={`${t("qty.contract")}: ${r.contract} ${r.unit}`.trim()} pct={r.pct}
+                      qty={<QtyInput value={r.today} disabled={!writable} label={`${r.label} — ${t("sv.todayQty")}`} onCommit={(v) => void setQty("surveyItems", s.id, v, r.label)} />}
+                      actions={writable && <>
+                        <button className="icon-btn" title={t("qty.resetDay")} aria-label={t("qty.resetDay")} onClick={() => void resetDay("surveyItems", s.id, r.label)}><Eraser size={16} /></button>
+                        <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setSvModal({ item: s })}><Pencil size={16} /></button>
+                        <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void delSv(s)}><Trash2 size={16} /></button>
+                      </>} />
+                  );
+                })}</div>
+                <div className="hidden overflow-x-auto md:block">
                   <table className="tbl">
                     <thead><tr>
                       <th>{t("rp.col.item")}</th><th>{t("sv.assignee")}</th><th>{t("sv.unit")}</th><th className="num">{t("qty.contract")}</th>
@@ -138,6 +188,7 @@ export function DataEntryPanel({ project, dKey, writable, actor, bhs, svs, rows 
                     })}</tbody>
                   </table>
                 </div>
+                </>
               )}
             </>
           )}
@@ -160,7 +211,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
   const { toast } = useFeedback();
   const [f, setF] = useState({
     name: item?.name ?? "", team: item?.team ?? "", contractVolume: item?.contractVolume != null ? String(item.contractVolume) : "",
-    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
+    coordN: item?.coordN ?? "", coordE: item?.coordE ?? "", actualN: item?.actualN ?? "", actualE: item?.actualE ?? "", startDate: item?.startDate ?? "", endDate: item?.endDate ?? "", elevation: item?.elevation ?? "", waterLevel: item?.waterLevel ?? "",
     soilM: item?.soilM != null ? String(item.soilM) : "", rockM: item?.rockM != null ? String(item.rockM) : "", note: item?.note ?? "",
   });
   const [err, setErr] = useState("");
@@ -171,7 +222,7 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
     if (!f.name.trim()) { setErr(t("common.required")); return; }
     setBusy(true);
     try {
-      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
+      await onSave({ name: f.name.trim(), team: f.team.trim(), contractVolume: num(f.contractVolume) ?? 0, coordN: f.coordN.trim(), coordE: f.coordE.trim(), actualN: f.actualN.trim() || undefined, actualE: f.actualE.trim() || undefined, startDate: f.startDate || undefined, endDate: f.endDate || undefined, elevation: f.elevation.trim(), waterLevel: f.waterLevel.trim(), soilM: num(f.soilM), rockM: num(f.rockM), note: f.note.trim() });
       onClose();
     } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } finally { setBusy(false); }
   };
@@ -183,8 +234,12 @@ function BoreholeModal({ item, onClose, onSave }: { item?: Borehole; onClose: ()
         <TextInput label={t("bh.team")} value={f.team} onChange={(e) => set("team", e.target.value)} maxLength={100} />
         <NumberInput label={t("bh.contract")} value={f.contractVolume} onChange={(e) => set("contractVolume", e.target.value)} min={0} />
         <TextInput label={t("bh.elevation")} value={f.elevation} onChange={(e) => set("elevation", e.target.value)} />
-        <TextInput label={t("bh.coordN")} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
-        <TextInput label={t("bh.coordE")} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
+        <TextInput label={`${t("bh.coordN")} (${t("rp.col.design").toLowerCase()})`} value={f.coordN} onChange={(e) => set("coordN", e.target.value)} />
+        <TextInput label={`${t("bh.coordE")} (${t("rp.col.design").toLowerCase()})`} value={f.coordE} onChange={(e) => set("coordE", e.target.value)} />
+        <TextInput label={t("bh.actualN")} value={f.actualN} onChange={(e) => set("actualN", e.target.value)} />
+        <TextInput label={t("bh.actualE")} value={f.actualE} onChange={(e) => set("actualE", e.target.value)} />
+        <DateInput label={t("bh.startDate")} value={f.startDate} onChange={(e) => set("startDate", e.target.value)} />
+        <DateInput label={t("bh.endDate")} value={f.endDate} min={f.startDate || undefined} onChange={(e) => set("endDate", e.target.value)} />
         <TextInput label={t("bh.waterLevel")} value={f.waterLevel} onChange={(e) => set("waterLevel", e.target.value)} />
         <div className="grid grid-cols-2 gap-3">
           <NumberInput label={t("bh.soilM")} value={f.soilM} onChange={(e) => set("soilM", e.target.value)} min={0} />

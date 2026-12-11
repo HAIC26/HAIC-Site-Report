@@ -2,7 +2,7 @@
  * Chia nội dung báo cáo thành các trang A4 theo "đơn vị dòng" (1 đơn vị ≈ chiều cao 1 dòng bảng).
  * Hàm thuần, có test. Hằng số được hiệu chỉnh bằng ảnh chụp thực tế (xem docs/DESIGN_SYSTEM.md, mục Báo cáo A4).
  */
-export type TableKind = "geo" | "topo";
+export type TableKind = "geo" | "topo" | "bh";
 
 export type FlowItem =
   | { t: "head"; table: TableKind }                       // thanh tiêu đề mục + tiêu đề cột
@@ -15,6 +15,10 @@ export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin
 export const HEAD_UNITS = 3.4;     // thanh mục + hàng tiêu đề cột
 export const CONT_UNITS = 2;       // hàng tiêu đề cột lặp lại khi bảng sang trang mới
 export const ROW_UNITS = 1;
+/** Bảng địa chất có tiêu đề 3 hàng (Tọa độ → Thiết kế/Thực tế → N/E) nên cao hơn. */
+export const GEO_HEAD_EXTRA = 2.2;
+export const headUnits = (table: TableKind) => HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
+export const contUnits = (table: TableKind) => CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
 
 /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
 export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
@@ -26,19 +30,19 @@ export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS): PageItem
 
   const newPage = () => { pages.push([]); used = 0; openTable = null; };
   const cur = () => pages[pages.length - 1];
-  const unitsOf = (it: FlowItem) => it.t === "head" ? HEAD_UNITS : it.t === "block" ? it.units : ROW_UNITS;
+  const unitsOf = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : ROW_UNITS;
 
   for (let i = 0; i < flow.length; i++) {
     const it = flow[i];
     if (it.t === "head") {
       // Giữ tiêu đề cùng ít nhất 1 dòng dữ liệu
-      if (used + HEAD_UNITS + ROW_UNITS > PAGE_CAPACITY) newPage();
-      cur().push({ item: it }); used += HEAD_UNITS; openTable = it.table;
+      if (used + headUnits(it.table) + ROW_UNITS > PAGE_CAPACITY) newPage();
+      cur().push({ item: it }); used += headUnits(it.table); openTable = it.table;
     } else if (it.t === "row" || it.t === "groupAvg") {
       const need = unitsOf(it) + (it.t === "groupAvg" ? 0 : 0);
       if (used + need > PAGE_CAPACITY) {
         newPage();
-        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += CONT_UNITS; openTable = it.table;
+        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table); openTable = it.table;
       }
       cur().push({ item: it }); used += need;
     } else {

@@ -96,21 +96,22 @@ export default function DailyReportPage() {
   // Mặc định cho ngày chưa có báo cáo: số BC = DR-01 rồi tự tăng theo số báo cáo đã có ở các ngày trước; kỹ sư = kỹ sư hiện trường của dự án.
   const defaultsFor = useCallback((): ReportMeta => {
     const earlier = reports.data.filter((r) => r.id < dKey).map((r) => r.reportNo);
-    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", signDate: dKey };
-  }, [reports.data, project?.siteEngineer, dKey]);
+    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", equipment: remoteCfg.data?.equipment ?? "", signDate: dKey };
+  }, [reports.data, project?.siteEngineer, remoteCfg.data?.equipment, dKey]);
 
   // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
   useEffect(() => {
-    if (!selectedId || remoteMeta.loading || reports.loading) return;
+    if (!selectedId || remoteMeta.loading || reports.loading || remoteCfg.loading) return;
     const key = `${selectedId}:${dKey}`;
     if (hydrated.current.meta === key) return;
     hydrated.current.meta = key;
     const defaults = defaultsFor();
     const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
+    if (!meta.equipment) meta.equipment = defaults.equipment; // thiết bị lưu theo dự án cho tới khi người dùng sửa
     if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
     setDraft((d) => ({ ...d, meta })); setLoaded((l) => ({ ...l, meta: key }));
     hist.current = []; setCanUndo(false);
-  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, defaultsFor]);
+  }, [selectedId, dKey, remoteMeta.loading, remoteMeta.data, reports.loading, remoteCfg.loading, defaultsFor]);
   useEffect(() => {
     if (!selectedId || remoteCfg.loading) return;
     if (hydrated.current.cfg === selectedId) return;
@@ -208,7 +209,15 @@ export default function DailyReportPage() {
   const ro = !writable;
   const wide = editTab === "data";
   const m = draft.meta, c = draft.config;
-  const templates: [TranslationKey, string][] = [["rp.tpl.continueDrilling", ""], ["rp.tpl.moveRig", ""], ["rp.tpl.continueSurvey", ""], ["rp.tpl.weatherStop", ""]];
+  const templates: TranslationKey[] = ["rp.tpl.continueDrilling", "rp.tpl.moveRig", "rp.tpl.continueSurvey", "rp.tpl.weatherStop", "rp.tpl.done"];
+  /** Mẫu câu nhanh: 2 mẫu đầu tự gợi ý tên hố khoan (đang làm dở / hố kế tiếp chưa làm). */
+  const phraseFor = (k: TranslationKey) => {
+    const soil = rows.filter((r) => r.kind === "soil");
+    const pick = k === "rp.tpl.continueDrilling" ? soil.find((r) => r.pct > 0 && r.pct < 100) ?? soil.find((r) => r.pct === 0)
+      : k === "rp.tpl.moveRig" ? soil.find((r) => r.pct === 0) : undefined;
+    if (k === "rp.tpl.continueDrilling" || k === "rp.tpl.moveRig") return pick ? `${t(k)} ${pick.label}.` : `${t(k)} `;
+    return t(k);
+  };
 
   const editor = (
     <div className="card flex flex-col">
@@ -227,18 +236,22 @@ export default function DailyReportPage() {
             <Select className="sm:col-span-2" label={t("rp.reportLang")} value={c.reportLang ?? "auto"} disabled={ro} onChange={(e) => setCfg({ reportLang: e.target.value as NonNullable<ReportConfig["reportLang"]> })}>
               {(["auto", "vi", "en", "both"] as const).map((k) => <option key={k} value={k}>{t(`rp.reportLang.${k}` as TranslationKey)}</option>)}
             </Select>
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line p-3 sm:col-span-2">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
+              <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
+            </label>
             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
             <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
-            <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => setMeta({ equipment: e.target.value })} disabled={ro} maxLength={200} />
+            <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => { setMeta({ equipment: e.target.value }); setCfg({ equipment: e.target.value }); }} disabled={ro} maxLength={200} />
           </div>
           <div className="rounded-lg border border-line p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-fg">{t("rp.nextPlan")} — {displayDate(dKey)}</span>
               <select className="ctl !h-8 !w-auto max-w-[220px] text-sm" value="" disabled={ro} aria-label={t("rp.nextPlanTemplates")}
-                onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${t(k)}` : t(k); setPlan(next); void savePlan(next); }}>
+                onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${phraseFor(k)}` : phraseFor(k); setPlan(next); void savePlan(next); }}>
                 <option value="">{t("rp.nextPlanTemplates")}</option>
-                {templates.map(([k]) => <option key={k} value={k}>{t(k)}</option>)}
+                {templates.map((k) => <option key={k} value={k}>{t(k)}</option>)}
               </select>
             </div>
             <TextArea value={plan} disabled={ro} placeholder={t("project.nextDayPlanHint")} onChange={(e) => setPlan(e.target.value)} onBlur={commitPlan} />

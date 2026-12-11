@@ -91,7 +91,7 @@ export async function addBoreholesBulk(projectId: string, forms: BoreholeForm[],
 }
 export async function updateBorehole(projectId: string, id: string, form: Partial<BoreholeForm>, actor: Actor, label: string) {
   const patch: Record<string, unknown> = { ...dropUndefined(form), updatedAt: serverTimestamp() };
-  for (const k of ["soilM", "rockM"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
+  for (const k of ["soilM", "rockM", "actualN", "actualE", "startDate", "endDate"] as const) if (k in form && form[k] === undefined) patch[k] = deleteField(); // ô để trống = xóa giá trị cũ
   await updateDoc(doc(db, "projects", projectId, "boreholes", id), patch);
   await logActivity(projectId, actor, "updated", "borehole", label);
 }
