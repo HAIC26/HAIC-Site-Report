@@ -1,0 +1,71 @@
+diff --git a/src/modules/materials/MaterialsPage.tsx b/src/modules/materials/MaterialsPage.tsx
+index 3dc683e..6e1244d 100644
+--- a/src/modules/materials/MaterialsPage.tsx
++++ b/src/modules/materials/MaterialsPage.tsx
+@@ -86,8 +86,8 @@ export default function MaterialsPage() {
+       />
+ 
+       <div className="card mb-4 p-3">
+-        <div className="flex flex-wrap items-end gap-2">
+-          <div className="relative min-w-[14rem] flex-1">
++        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-end">
++          <div className="relative min-w-0 flex-1 sm:min-w-[14rem]">
+             <Search size={16} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+             <input className="ctl !pl-9" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("materials.searchPlaceholder")} aria-label={t("common.search")} />
+           </div>
+@@ -96,15 +96,52 @@ export default function MaterialsPage() {
+             {MATERIAL_CATEGORIES.map((c) => <option key={c} value={c}>{t(`materials.cat.${c}`)}</option>)}
+             {customCats.map((c) => <option key={c} value={c}>{c}</option>)}
+           </select>
+-          <PdfThemeSelect /><button className="btn btn-secondary" disabled={!!exporting || !filtered.length} onClick={() => void doPdf()}><FileText size={16} /> {exporting === "pdf" ? t("common.saving") : t("materials.exportPdf")}</button>
+-          <button className="btn btn-secondary" disabled={!!exporting || !filtered.length} onClick={doExcel}><FileSpreadsheet size={16} /> {t("materials.exportExcel")}</button>
++          <div className="grid grid-cols-2 gap-2 sm:contents">
++            <div className="col-span-2 sm:col-auto"><PdfThemeSelect /></div>
++            <button className="btn btn-secondary w-full justify-center sm:w-auto" disabled={!!exporting || !filtered.length} onClick={() => void doPdf()}><FileText size={16} /> {exporting === "pdf" ? t("common.saving") : t("materials.exportPdf")}</button>
++            <button className="btn btn-secondary w-full justify-center sm:w-auto" disabled={!!exporting || !filtered.length} onClick={doExcel}><FileSpreadsheet size={16} /> {t("materials.exportExcel")}</button>
++          </div>
+         </div>
+       </div>
+ 
+       <div className="card">
+         {mats.loading ? <LoadingState /> : mats.error ? <ErrorState /> : mats.data.length === 0 ? <EmptyState text={t("materials.empty")} /> : filtered.length === 0 ? <EmptyState text={t("materials.notFound")} /> : (
+           <>
+-            <div className="overflow-x-auto">
++            {/* Điện thoại: mỗi vật tư là một thẻ gọn (không phải vuốt ngang) */}
++            <ul className="divide-y divide-line md:hidden">{view.items.map((m) => {
++              const loc = buyLocationDisplay(m);
++              const href = safeHref(loc?.url);
++              const img = safeHref(m.imageUrl);
++              return (
++                <li key={m.id} className="px-3 py-3">
++                  <div className="flex items-start justify-between gap-3">
++                    <div className="min-w-0">
++                      <div className="break-words font-semibold text-fg">{noLabel(m)}</div>
++                      {m.spec && <div className="mt-0.5 break-words text-sm text-muted">{m.spec}</div>}
++                    </div>
++                    <div className="shrink-0 text-right text-base font-bold tabular-nums text-fg">{formatMaterialPrice(m)}</div>
++                  </div>
++                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
++                    {m.category && <span className="badge badge-muted !whitespace-normal">{categoryText(m.category, t)}</span>}
++                    {loc && <span className="inline-flex min-w-0 items-center gap-1"><MapPin size={13} className="shrink-0" />
++                      {href ? <a className="truncate text-accent" href={href} target="_blank" rel="noopener noreferrer">{loc.text}</a> : <span className="truncate">{loc.text}</span>}</span>}
++                    <span>{formatMaterialTime(m.updatedAt, lang)}{m.updatedBy ? ` · ${m.updatedBy}` : ""}</span>
++                  </div>
++                  {(img || href || writable || isAdmin) && (
++                    <div className="mt-1 flex items-center justify-end gap-1">
++                      {img && <a className="icon-btn" href={img} target="_blank" rel="noopener noreferrer" title={t("materials.viewImage")} aria-label={t("materials.viewImage")}><ImageIcon size={17} /></a>}
++                      {href && <a className="icon-btn" href={href} target="_blank" rel="noopener noreferrer" title={t("materials.buyUrl")} aria-label={t("materials.buyUrl")}><ExternalLink size={17} /></a>}
++                      {writable && <>
++                        <button className="icon-btn" title={t("materials.copy")} aria-label={t("materials.copy")} onClick={() => setModal({ item: m, copy: true })}><Copy size={17} /></button>
++                        <button className="icon-btn" title={t("common.edit")} aria-label={t("common.edit")} onClick={() => setModal({ item: m })}><Pencil size={17} /></button>
++                      </>}
++                      {isAdmin && <button className="icon-btn text-danger" title={t("common.delete")} aria-label={t("common.delete")} onClick={() => void del(m)}><Trash2 size={17} /></button>}
++                    </div>
++                  )}
++                </li>
++              );
++            })}</ul>
++            <div className="hidden overflow-x-auto md:block">
+               <table className="tbl">
+                 <thead><tr>
+                   <th>{t("materials.name")}</th><th>{t("materials.category")}</th><th>{t("materials.spec")}</th>
