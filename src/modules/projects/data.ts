@@ -36,7 +36,7 @@ export async function saveSummary(projectId: string, summary: ProjectSummary) {
   await updateDoc(doc(db, "projects", projectId), { summary });
 }
 
-const CHILD_COLLECTIONS = ["boreholes", "surveyItems", "reports", "assets", "drillingMachines", "drillChecklists", "equipmentLogs", "consumables", "drillTeamPayments"] as const;
+const CHILD_COLLECTIONS = ["boreholes", "surveyItems", "reports", "reportPhotos", "assets", "drillingMachines", "drillChecklists", "equipmentLogs", "consumables", "drillTeamPayments"] as const;
 
 /** Xóa dự án + các tài liệu con (trừ nhật ký hoạt động — rules không cho xóa nhật ký). */
 export async function deleteProject(project: Project, actor: Actor) {

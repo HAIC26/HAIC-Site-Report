@@ -82,7 +82,14 @@ export interface ActivityEntry {
 }
 
 /** Thông tin báo cáo của MỘT ngày: projects/{id}/reports/{yyyy-mm-dd} */
+/** Một dòng nhật trình công việc trong ngày (bảng "Work Activity Timeline"). */
+export interface WorkRow { id: string; loc: string; from: string; to: string; content: string; note: string }
+/** Ảnh hoạt động trong ngày: projects/{id}/reportPhotos/{auto}, lọc theo dKey. */
+export interface ActivityPhoto { id: string; dKey: string; image: string; caption: string; order: number }
+
 export interface ReportMeta {
+  workToday?: WorkRow[]; // bảng công việc hôm nay
+  workNext?: WorkRow[]; // bảng công việc dự kiến ngày mai
   reportNo?: string;
   title?: string;
   weather?: string;
@@ -101,6 +108,9 @@ export interface ReportConfig {
   signRole?: string;
   signature?: string; // dataUrl PNG nền trong suốt
   equipment?: string; // thiết bị mặc định của dự án (lưu đến khi người dùng sửa)
+  showPhotos?: boolean; // bảng ảnh hoạt động
+  showTodayWork?: boolean; // bảng công việc hôm nay
+  showNextWork?: boolean; // bảng công việc ngày mai
   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
 }

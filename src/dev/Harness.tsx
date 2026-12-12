@@ -32,8 +32,16 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = 
   return {
     project: { id: "p", name: "TRUNG TÂM HUẤN LUYỆN THỂ THAO QUỐC GIA - MŨI NÉ", location: "Nguyễn Thông, Phú Thủy, Lâm Đồng", siteEngineer: "VŨ SỸ LƯƠNG" },
     dKey: "2026-12-05", rows, lang, t,
-    meta: { reportNo: "DR-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05" },
-    config: { showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+    meta: { reportNo: "DR-01", weather: "Nắng ráo / Sunny", equipment: "Máy khoan XY-1, Máy toàn đạc điện tử", engineer: "VŨ SỸ LƯƠNG", signDate: "2026-12-05",
+      workToday: [
+        { id: "w1", loc: "HK1", from: "08:00", to: "12:00", content: "Khoan HK1", note: "Khoan: 7m\nD: 7 | SPT: 7" },
+        { id: "w2", loc: "HK1", from: "12:00", to: "13:00", content: "Nghỉ trưa", note: "" },
+        { id: "w3", loc: "HK1", from: "13:00", to: "17:00", content: "Khoan HK1", note: "Khoan: 2m" },
+      ],
+      workNext: [{ id: "n1", loc: "HK2", from: "08:00", to: "12:00", content: "Khoan HK2", note: "" }, { id: "n2", loc: "HK2", from: "13:00", to: "17:00", content: "Khoan HK2", note: "" }] },
+    photos: Array.from({ length: Number(new URLSearchParams(location.search).get("photos") ?? 5) }, (_, i) => ({ id: `p${i}`, dKey: "2026-12-05", order: i, caption: ["Toolbox meeting", "Install casing", "SPT Sample", "UD Sample", "Borehole Termination", "Borehole coordinate"][i % 6],
+      image: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="hsl(${i * 50},45%,60%)"/><text x="200" y="160" font-size="40" text-anchor="middle" fill="#fff">Ảnh ${i + 1}</text></svg>`)}` })),
+    config: { showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
   };

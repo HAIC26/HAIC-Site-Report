@@ -86,6 +86,7 @@ service cloud.firestore {
       match /boreholes/{id}    { allow read: if isActive(); allow write: if canEdit(); }
       match /surveyItems/{id}  { allow read: if isActive(); allow write: if canEdit(); }
       match /reports/{id}      { allow read: if isActive(); allow write: if canEdit(); }  // thông tin báo cáo theo ngày
+      match /reportPhotos/{id} { allow read: if isActive(); allow write: if canEdit(); }  // ảnh hoạt động trong báo cáo ngày
       match /assets/{id}       { allow read: if isActive(); allow write: if canEdit(); }  // ảnh vị trí, mặt bằng, chữ ký
 
       // Các module sẽ bổ sung ở bước sau (đã mở sẵn quyền để thêm module không phải sửa rules)

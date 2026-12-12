@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PdfThemeSelect } from "@/theme/PdfThemeSelect";
-import { doc, setDoc } from "firebase/firestore";
-import { Copy, Eye, FileDown, FileText, Image as ImageIcon, Mountain, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
+import { doc, setDoc, where } from "firebase/firestore";
+import { Camera, Copy, Eye, FileDown, FileText, Image as ImageIcon, Mountain, PenLine, Printer, Undo2, Pencil, Map as MapIcon } from "lucide-react";
 import { db } from "@/lib/firebase";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useAuth } from "@/app/providers/AuthProvider";
@@ -15,19 +15,20 @@ import { dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
-import type { Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
+import type { ActivityPhoto, Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
 import { buildRows } from "@/modules/projects/progress";
 import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/shared";
 import { saveNextDayPlan } from "@/modules/projects/data";
 import type { TranslationKey } from "@/i18n";
 import { makeReportT, resolveReportLang } from "./reportLang";
+import { ActivityPanel } from "./ActivityPanel";
 import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
 import { SignaturePad } from "./SignaturePad";
 import { DataEntryPanel } from "./DataEntryPanel";
 import { isLegacyReportNo, nextReportNo } from "./reportNo";
 import { exportPdf, safeFileName } from "./export";
 
-type EditTab = "info" | "data" | "layout" | "sign";
+type EditTab = "info" | "data" | "activity" | "layout" | "sign";
 interface Draft { meta: ReportMeta; config: ReportConfig }
 
 /** Co bản xem trước A4 (794px) vừa khung chứa. */
@@ -72,6 +73,8 @@ export default function DailyReportPage() {
 
   const bhs = useCollection<Borehole>(selectedId ? `projects/${selectedId}/boreholes` : null);
   const svs = useCollection<SurveyItem>(selectedId ? `projects/${selectedId}/surveyItems` : null);
+  const photosLive = useCollection<ActivityPhoto>(selectedId ? `projects/${selectedId}/reportPhotos` : null, [where("dKey", "==", dKey)], [dKey]);
+  const photos = useMemo(() => [...photosLive.data].sort((a, b) => a.order - b.order), [photosLive.data]);
   const reports = useCollection<ReportMeta & { id: string }>(selectedId ? `projects/${selectedId}/reports` : null);
   const remoteMeta = useDocument<ReportMeta>(selectedId ? `projects/${selectedId}/reports/${dKey}` : null);
   const remoteCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
@@ -179,8 +182,8 @@ export default function DailyReportPage() {
   const rLang = resolveReportLang(draft.config.reportLang, lang);
   const rT = useMemo(() => makeReportT(rLang), [rLang]);
   const reportData: ReportData | null = useMemo(() => project ? ({
-    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT,
-  }) : null, [project, dKey, rows, draft, company, plan, rLang, rT]);
+    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT, photos,
+  }) : null, [project, dKey, rows, draft, company, plan, rLang, rT, photos]);
 
   const printRoot = useRef<HTMLDivElement>(null);
   const doExport = async () => {
@@ -224,11 +227,15 @@ export default function DailyReportPage() {
       <Tabs<EditTab> value={editTab} onChange={setEditTab} tabs={[
         { id: "info", label: t("rp.tabInfo"), icon: <FileText size={16} /> },
         { id: "data", label: t("rp.tabData"), icon: <Mountain size={16} /> },
+        { id: "activity", label: t("rp.tabActivity"), icon: <Camera size={16} /> },
         { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
         { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
       ]} compact />
       <div className="flex flex-col gap-4 p-3">
         {editTab === "data" && <DataEntryPanel project={project} dKey={dKey} writable={writable} actor={actor} bhs={bhs} svs={svs} rows={rows} />}
+
+        {editTab === "activity" && selectedId && <ActivityPanel projectId={selectedId} dKey={dKey} ro={ro} meta={m} setMeta={setMeta} cfg={c} setCfg={setCfg}
+          photos={photos} photosLoading={photosLive.loading} boreholes={bhs.data.map((b) => b.name).filter(Boolean)} />}
 
         {editTab === "info" && (<>
           <div className="grid gap-3 sm:grid-cols-2">

@@ -1,8 +1,9 @@
 import { Fragment, useMemo } from "react";
-import type { CompanySettings, Project, ReportConfig, ReportMeta } from "@/types";
+import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta, WorkRow } from "@/types";
 import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
+import { PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
 import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
@@ -11,6 +12,7 @@ type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 export interface ReportData {
   project: Project; dKey: string; rows: ProgressRow[]; meta: ReportMeta; config: ReportConfig;
   company: CompanySettings; plan: string; lang: ReportLang; t: T;
+  photos?: ActivityPhoto[];
 }
 
 const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100));
@@ -19,7 +21,8 @@ const dash = (n: number) => (n ? fmt(n) : "-");
 // Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
 const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
 
-export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[] } {
+export interface FlowData { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[]; work: WorkRow[]; next: WorkRow[]; photos: ActivityPhoto[] }
+export function buildFlow(d: ReportData): FlowData {
   const geo = d.rows.filter((r) => r.kind === "soil");
   const topo = d.rows.filter((r) => r.kind === "survey");
   const flow: FlowItem[] = [];
@@ -28,12 +31,85 @@ export function buildFlow(d: ReportData): { flow: FlowItem[]; geo: ProgressRow[]
   const bh = d.config.showBoreholeSummary ? geo : [];
   if (bh.length) { flow.push({ t: "head", table: "bh" }); bh.forEach((_, index) => flow.push({ t: "row", table: "bh", index })); flow.push({ t: "groupAvg", table: "bh" }); }
   if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+  const work = d.config.showTodayWork ? cleanRows(d.meta.workToday) : [];
+  const next = d.config.showNextWork ? cleanRows(d.meta.workNext) : [];
+  for (const [table, rows] of [["work", work], ["next", next]] as const) {
+    if (!rows.length) continue;
+    flow.push({ t: "head", table });
+    rows.forEach((r, index) => flow.push({ t: "row", table, index, units: workRowUnits(r) }));
+    flow.push({ t: "groupAvg", table });
+  }
   flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+  const photos = d.config.showPhotos ? (d.photos ?? []) : [];
+  if (photos.length) {
+    flow.push({ t: "head", table: "photo" });
+    for (let index = 0; index * 2 < photos.length; index++) flow.push({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS });
+  }
   if (d.config.layoutImage) {
     const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
     flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
   } else flow.push({ t: "block", name: "signature", units: 10 });
-  return { flow, geo, topo, bh };
+  return { flow, geo, topo, bh, work, next, photos };
+}
+
+const timeRange = (r: WorkRow) => (r.from || r.to ? `${r.from || "…"} – ${r.to || "…"}` : "");
+
+/** Bảng nhật trình công việc (hôm nay / dự kiến ngày mai): Hố khoan | STT | Thời gian | Số phút | Nội dung | Ghi chú. */
+function WorkTable({ d, rows, items, cont, title }: { d: ReportData; rows: WorkRow[]; items: PageItem[]; cont: boolean; title: string }) {
+  const { t } = d;
+  const ids = items.filter((p) => p.item.t === "row").map((p) => (p.item as { index: number }).index);
+  const spans = locationSpans(ids.map((i) => rows[i]));
+  let seen = -1;
+  return (
+    <>
+      {!cont && <div className="rpt-sec">{title}</div>}
+      <table className="rpt-tbl">
+        <thead><tr>
+          <th style={{ width: "14%" }}>{t("rp.col.location")}</th><th style={{ width: "5%" }}>{t("rp.col.no")}</th><th style={{ width: "16%" }}>{t("rp.col.timeRange")}</th>
+          <th style={{ width: "9%" }}>{t("rp.col.minutes")}</th><th>{t("rp.col.operation")}</th><th style={{ width: "22%" }}>{t("rp.col.note")}</th>
+        </tr></thead>
+        <tbody>{items.map((p, k) => {
+          if (p.item.t === "groupAvg") return (
+            <tr key={k} className="rpt-sub"><td colSpan={3} className="num">{t("rp.col.totalMinutes")}</td><td className="num">{totalMinutes(rows)}</td><td /><td /></tr>);
+          if (p.item.t !== "row") return null;
+          const r = rows[p.item.index];
+          seen++;
+          return (
+            <tr key={k}>
+              {spans[seen] > 0 && <td rowSpan={spans[seen]} style={{ fontWeight: 700 }}>{r.loc}</td>}
+              <td className="ctr">{p.item.index + 1}</td><td className="nw">{timeRange(r)}</td><td className="num">{rowMinutes(r) || ""}</td>
+              <td style={{ overflowWrap: "anywhere" }}>{r.content}</td><td style={{ overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{r.note}</td>
+            </tr>
+          );
+        })}</tbody>
+      </table>
+    </>
+  );
+}
+
+/** Bảng ảnh hoạt động: 2 ảnh mỗi hàng, chú thích in đậm nghiêng dưới ảnh. */
+function PhotoTable({ d, photos, items, cont }: { d: ReportData; photos: ActivityPhoto[]; items: PageItem[]; cont: boolean }) {
+  const { t } = d;
+  const cell = (ph?: ActivityPhoto) => (
+    <td style={{ width: "50%", height: `${PHOTO_CELL_MM}mm`, padding: "1.5mm", verticalAlign: "middle" }}>
+      {ph && <>
+        <div style={{ height: `${PHOTO_IMG_MM}mm`, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <img src={ph.image} alt="" style={{ maxWidth: "100%", maxHeight: `${PHOTO_IMG_MM}mm`, objectFit: "contain" }} />
+        </div>
+        <div style={{ marginTop: "1mm", fontWeight: 700, fontStyle: "italic", fontSize: "8.5pt", lineHeight: 1.2, overflow: "hidden", maxHeight: "8mm" }}>{ph.caption}</div>
+      </>}
+    </td>
+  );
+  return (
+    <>
+      {!cont && <div className="rpt-sec">{t("rp.sectionPhotos")} — {displayDate(d.dKey)}</div>}
+      <table className="rpt-tbl"><tbody>{items.map((p, k) => {
+        if (p.item.t !== "row") return null;
+        const i = p.item.index * 2;
+        return <tr key={k} style={{ breakInside: "avoid" }}>{cell(photos[i])}{cell(photos[i + 1])}</tr>;
+      })}</tbody></table>
+    </>
+  );
 }
 
 function Signature({ d }: { d: ReportData }) {
@@ -240,7 +316,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
 
 /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
 export function ReportDocument({ data: d }: { data: ReportData }) {
-  const { flow, geo, topo, bh } = useMemo(() => buildFlow(d), [d]);
+  const { flow, geo, topo, bh, work, next, photos } = useMemo(() => buildFlow(d), [d]);
   const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
   const total = pages.length;
 
@@ -256,7 +332,7 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
       const group: PageItem[] = [];
       let j = i + (first.item.t === "head" ? 1 : 0);
       while (j < items.length && items[j].item.t !== "head" && items[j].item.t !== "block") { group.push(items[j]); j++; }
-      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : table === "bh" ? <BhTable d={d} rows={bh} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
+      out.push(<Fragment key={i}>{table === "geo" ? <GeoTable d={d} rows={geo} items={group} cont={cont} /> : table === "photo" ? <PhotoTable d={d} photos={photos} items={group} cont={cont} /> : table === "work" ? <WorkTable d={d} rows={work} items={group} cont={cont} title={`${d.t("rp.sectionWork")} — ${displayDate(d.dKey)}`} /> : table === "next" ? <WorkTable d={d} rows={next} items={group} cont={cont} title={`${d.t("rp.sectionWorkNext")} — ${displayDate(nextDayKey(d.dKey))}`} /> : table === "bh" ? <BhTable d={d} rows={bh} items={group} cont={cont} /> : <TopoTable d={d} rows={topo} items={group} cont={cont} />}</Fragment>);
       i = j;
     }
     return out;
