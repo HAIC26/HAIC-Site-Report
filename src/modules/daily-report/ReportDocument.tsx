@@ -218,24 +218,27 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
   return (
     <>
       {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
-      <table className="rpt-tbl">
+      <table className="rpt-tbl rpt-fixed rpt-bh">
+        <colgroup>{[3.5, 10, 11, 7, 7, 7, 7.5, 9.5, 9.5, 7.5, 20.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead><tr>
-          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
-          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.note")}</th>
+          <th>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
+          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.startDate")}</th><th>{t("rp.col.endDate")}</th><th>{t("rp.col.waterM")}</th><th>{t("rp.col.note")}</th>
         </tr></thead>
         <tbody>{items.map((p, k) => {
           if (p.item.t === "groupAvg") return (
             <tr key={k} className="rpt-sub"><td colSpan={3} className="num">{t("rp.col.count")}: {rows.length}</td>
-              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td />
+              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td colSpan={4} />
             </tr>);
           if (p.item.t !== "row") return null;
           const r = rows[p.item.index];
           return (
             <tr key={k}>
-              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td>
+              <td className="ctr">{p.item.index + 1}</td><td style={clip(22, { fontWeight: 700 })}>{r.label}</td><td style={clip(24)}>{r.assignee}</td>
               <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
               <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
-              <td className="num">{dash(r.extra)}</td><td style={clip(46)}>{r.note || ""}</td>
+              <td className="num">{dash(r.extra)}</td>
+              <td className="num dt">{r.startDate ? displayDate(r.startDate) : ""}</td><td className="num dt">{r.endDate ? displayDate(r.endDate) : ""}</td><td className="num">{r.waterLevel || ""}</td>
+              <td style={clip(40)}>{r.note || ""}</td>
             </tr>
           );
         })}</tbody>

@@ -23,7 +23,7 @@ const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S
 
 export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = false): ReportData {
   const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
-    id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
+    id: `b${i}`, name: `HK${i + 1}`, startDate: "2026-12-0" + (1 + (i % 8)), endDate: i % 2 ? "2026-12-1" + (i % 5) : undefined, waterLevel: i % 3 ? "-" + (1.5 + i * 0.4).toFixed(1) : undefined, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
   }));
   const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;

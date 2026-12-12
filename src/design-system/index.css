@@ -168,6 +168,9 @@ html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { anima
 .rpt-tbl.rpt-fixed { table-layout: fixed; }
 .rpt-tbl.rpt-fixed th, .rpt-tbl.rpt-fixed td { overflow: hidden; padding-left: 2px; padding-right: 2px; }
 .rpt-tbl.rpt-fixed td.coord { font-size: 8pt; letter-spacing: -.1px; white-space: nowrap; }
+.rpt-tbl.rpt-fixed td.dt { font-size: 8.5pt; white-space: nowrap; }
+.rpt-tbl.rpt-bh th { font-size: 8.5pt; }
+.rpt-bi .rpt-tbl.rpt-bh th { font-size: 7pt; }
 .rpt-tbl img { display: inline-block; vertical-align: middle; }
 .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
 .rpt-tbl th { white-space: pre-line; background: var(--p-th); color: var(--p-th-text); text-align: center; font-weight: 600; }
@@ -193,3 +196,4 @@ html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { anima
   .a4-page:last-child { page-break-after: auto; break-after: auto; }
   .no-print { display: none !important; }
 }
+.rpt-bi .rpt-tbl.rpt-bh .rpt-sub td { font-size: 8pt; white-space: nowrap; }

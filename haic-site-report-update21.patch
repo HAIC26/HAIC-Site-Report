@@ -1,0 +1,98 @@
+diff --git a/src/design-system/index.css b/src/design-system/index.css
+index fb827db..49da2a5 100644
+--- a/src/design-system/index.css
++++ b/src/design-system/index.css
+@@ -168,6 +168,9 @@ html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { anima
+ .rpt-tbl.rpt-fixed { table-layout: fixed; }
+ .rpt-tbl.rpt-fixed th, .rpt-tbl.rpt-fixed td { overflow: hidden; padding-left: 2px; padding-right: 2px; }
+ .rpt-tbl.rpt-fixed td.coord { font-size: 8pt; letter-spacing: -.1px; white-space: nowrap; }
++.rpt-tbl.rpt-fixed td.dt { font-size: 8.5pt; white-space: nowrap; }
++.rpt-tbl.rpt-bh th { font-size: 8.5pt; }
++.rpt-bi .rpt-tbl.rpt-bh th { font-size: 7pt; }
+ .rpt-tbl img { display: inline-block; vertical-align: middle; }
+ .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
+ .rpt-tbl th { white-space: pre-line; background: var(--p-th); color: var(--p-th-text); text-align: center; font-weight: 600; }
+@@ -193,3 +196,4 @@ html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { anima
+   .a4-page:last-child { page-break-after: auto; break-after: auto; }
+   .no-print { display: none !important; }
+ }
++.rpt-bi .rpt-tbl.rpt-bh .rpt-sub td { font-size: 8pt; white-space: nowrap; }
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 2f273a2..9b662c2 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -23,7 +23,7 @@ const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S
+ 
+ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = false): ReportData {
+   const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
+-    id: `b${i}`, name: `HK${i + 1}`, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
++    id: `b${i}`, name: `HK${i + 1}`, startDate: "2026-12-0" + (1 + (i % 8)), endDate: i % 2 ? "2026-12-1" + (i % 5) : undefined, waterLevel: i % 3 ? "-" + (1.5 + i * 0.4).toFixed(1) : undefined, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
+     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
+   }));
+   const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 1d133bc..d7db85f 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -297,6 +297,9 @@ const en: Record<TranslationKey, string> = {
+   "rp.col.rockM": "Rock (m)",
+   "rp.col.extraM": "Extra (m)",
+   "rp.col.note": "Note",
++  "rp.col.startDate": "Start date",
++  "rp.col.endDate": "End date",
++  "rp.col.waterM": "Water level (m)",
+   "rp.sectionBh": "VOLUME SUMMARY BY BOREHOLE",
+   "rp.showBhSummary": "Show borehole summary table in the report",
+   "rp.showBhSummaryHint": "Table 2: total volume, soil/rock metres (from Data entry) and extra metres.",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 2a363c3..2616fb2 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -306,6 +306,9 @@ const vi = {
+   "rp.col.rockM": "Số m đá",
+   "rp.col.extraM": "Số m phát sinh",
+   "rp.col.note": "Ghi chú",
++  "rp.col.startDate": "Ngày bắt đầu",
++  "rp.col.endDate": "Ngày kết thúc",
++  "rp.col.waterM": "Mực nước (m)",
+   "rp.sectionBh": "TỔNG HỢP KHỐI LƯỢNG THEO HỐ KHOAN",
+   "rp.showBhSummary": "Hiện bảng tổng hợp theo hố khoan trong báo cáo",
+   "rp.showBhSummaryHint": "Bảng 2: Tổng KL, số m đất/đá (từ tab Nhập liệu) và số m phát sinh.",
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 59a2ee6..8ff9ca0 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -218,24 +218,27 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
+   return (
+     <>
+       {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
+-      <table className="rpt-tbl">
++      <table className="rpt-tbl rpt-fixed rpt-bh">
++        <colgroup>{[3.5, 10, 11, 7, 7, 7, 7.5, 9.5, 9.5, 7.5, 20.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+         <thead><tr>
+-          <th style={{ width: "5%" }}>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
+-          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.note")}</th>
++          <th>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
++          <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.startDate")}</th><th>{t("rp.col.endDate")}</th><th>{t("rp.col.waterM")}</th><th>{t("rp.col.note")}</th>
+         </tr></thead>
+         <tbody>{items.map((p, k) => {
+           if (p.item.t === "groupAvg") return (
+             <tr key={k} className="rpt-sub"><td colSpan={3} className="num">{t("rp.col.count")}: {rows.length}</td>
+-              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td />
++              <td className="num">{dash(sum((r) => r.total))}</td><td className="num">{dash(sum((r) => r.soilM ?? 0))}</td><td className="num">{dash(sum((r) => r.rockM ?? 0))}</td><td className="num">{dash(sum((r) => r.extra))}</td><td colSpan={4} />
+             </tr>);
+           if (p.item.t !== "row") return null;
+           const r = rows[p.item.index];
+           return (
+             <tr key={k}>
+-              <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td><td style={clip(34)}>{r.assignee}</td>
++              <td className="ctr">{p.item.index + 1}</td><td style={clip(22, { fontWeight: 700 })}>{r.label}</td><td style={clip(24)}>{r.assignee}</td>
+               <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+               <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
+-              <td className="num">{dash(r.extra)}</td><td style={clip(46)}>{r.note || ""}</td>
++              <td className="num">{dash(r.extra)}</td>
++              <td className="num dt">{r.startDate ? displayDate(r.startDate) : ""}</td><td className="num dt">{r.endDate ? displayDate(r.endDate) : ""}</td><td className="num">{r.waterLevel || ""}</td>
++              <td style={clip(40)}>{r.note || ""}</td>
+             </tr>
+           );
+         })}</tbody>
