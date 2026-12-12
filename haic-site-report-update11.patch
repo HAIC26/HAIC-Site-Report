@@ -1,0 +1,181 @@
+diff --git a/index.html b/index.html
+index 93834ee..617ae2e 100644
+--- a/index.html
++++ b/index.html
+@@ -16,6 +16,11 @@
+             // Bản theme đã tính sẵn của lần dùng gần nhất: áp ngay trước khi vẽ UI (không nháy)
+             var o = JSON.parse(raw), p = o.prefs || {}, v = o.vars || {};
+             for (var k in v) el.style.setProperty(k, v[k]);
++            if (v["--font-load"]) {
++              var fl = document.createElement("link"); fl.id = "theme-fonts"; fl.rel = "stylesheet";
++              fl.href = "https://fonts.googleapis.com/css2?" + v["--font-load"].split("|").map(function (f) { return "family=" + f.replace(/ /g, "+"); }).join("&") + "&display=swap";
++              document.head.appendChild(fl);
++            }
+             el.setAttribute("data-theme", p.mode === "dark" ? "dark" : "light");
+             el.setAttribute("data-skin", p.themeId || "default");
+             el.setAttribute("data-glow", p.neonGlow ? "1" : "0");
+diff --git a/src/design-system/index.css b/src/design-system/index.css
+index bd5b107..a3f4f58 100644
+--- a/src/design-system/index.css
++++ b/src/design-system/index.css
+@@ -20,8 +20,15 @@
+   ::selection { background: var(--c-accent-soft); }
+   input[type="date"], input[type="time"] { color-scheme: inherit; }
+   button { font-family: inherit; }
++  /* Font tiêu đề + kiểu biểu tượng Lucide theo theme (chỉ giao diện app) */
++  h1, h2, h3, .font-head { font-family: var(--font-head); }
++  svg.lucide { stroke-width: var(--icon-stroke); stroke-linecap: var(--icon-cap); stroke-linejoin: var(--icon-join); }
+ }
+ 
++/* PDF / A4: luôn dùng font + nét biểu tượng gốc, bất kể theme cá nhân */
++.a4-page, .offscreen, .a4-page *, .offscreen * { font-family: var(--font-pdf) !important; }
++.a4-page svg.lucide, .offscreen svg.lucide { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
++
+ @layer components {
+   /* ----- Điều khiển nhập liệu ----- */
+   .ctl {
+diff --git a/src/design-system/tokens.css b/src/design-system/tokens.css
+index 23a2b51..fb85f74 100644
+--- a/src/design-system/tokens.css
++++ b/src/design-system/tokens.css
+@@ -2,6 +2,12 @@
+    HAIC SITE REPORT — Design tokens (không phụ thuộc theme)
+    ============================================================ */
+ :root {
++  /* Font cố định cho PDF/A4 — KHÔNG theme nào được ghi đè biến này */
++  --font-pdf: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
++  --font-head: var(--font-sans);
++  --icon-stroke: 2;
++  --icon-cap: round;
++  --icon-join: round;
+   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+ 
+   /* Cỡ chữ */
+diff --git a/src/modules/daily-report/export.ts b/src/modules/daily-report/export.ts
+index 4d0d99c..ff770db 100644
+--- a/src/modules/daily-report/export.ts
++++ b/src/modules/daily-report/export.ts
+@@ -50,6 +50,7 @@ export async function renderPageCanvas(page: HTMLElement, pixelRatio = 2): Promi
+   try {
+     const canvas = await toCanvas(page, {
+       pixelRatio, backgroundColor: "#ffffff", width, height,
++      skipFonts: true, // PDF luôn dùng font hệ thống cố định; không nhúng font web của theme
+       // Bỏ bóng đổ của trang (chỉ dùng để xem trên màn hình) để không lẫn vào bản PDF.
+       style: { boxShadow: "none", margin: "0" },
+     });
+diff --git a/src/theme/apply.ts b/src/theme/apply.ts
+index 94bfffa..40b02b1 100644
+--- a/src/theme/apply.ts
++++ b/src/theme/apply.ts
+@@ -9,11 +9,26 @@ export const userKey = (uid: string) => `sh_tp_u_${uid}`;
+ const VAR_KEYS: string[] = Array.from(new Set([
+   ...THEMES.flatMap((t) => Object.keys(t.vars)),
+   "--c-accent", "--c-accent-soft", "--c-focus", "--c-on-accent", "--c-glow", "--grad-accent", "--grad-progress", "--c-menu-active",
++  "--font-sans", "--font-head", "--icon-stroke", "--icon-cap", "--icon-join", "--font-load",
+ ]));
+ const PDF_KEYS = ["--p-sec", "--p-sec-text", "--p-th", "--p-th-text", "--p-line", "--p-line-strong", "--p-tint", "--p-title", "--p-accent", "--p-grad", "--p-track"];
+ 
+ const root = () => document.documentElement;
+ 
++/** Nạp font của theme (Google Fonts, chỉ khi theme cần, swap để không chặn hiển thị). Lỗi mạng → dùng font hệ thống dự phòng. */
++export function ensureThemeFonts(load: string | undefined): void {
++  try {
++    const old = document.getElementById("theme-fonts");
++    if (!load) { old?.remove(); return; }
++    const href = "https://fonts.googleapis.com/css2?" + load.split("|").map((f) => "family=" + f.replace(/ /g, "+")).join("&") + "&display=swap";
++    if (old instanceof HTMLLinkElement && old.href === href) return;
++    old?.remove();
++    const l = document.createElement("link");
++    l.id = "theme-fonts"; l.rel = "stylesheet"; l.href = href;
++    document.head.appendChild(l);
++  } catch { /* bỏ qua */ }
++}
++
+ export function systemMode(): Mode {
+   try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch { return "light"; }
+ }
+@@ -24,6 +39,7 @@ export function applyPrefs(p: ThemePrefs, writeLast = true): void {
+   const vars = resolveVars(p);
+   for (const k of VAR_KEYS) if (!(k in vars)) el.style.removeProperty(k);
+   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
++  ensureThemeFonts(vars["--font-load"]);
+   el.setAttribute("data-theme", p.mode);
+   el.setAttribute("data-skin", p.themeId);
+   el.setAttribute("data-glow", p.neonGlow ? "1" : "0");
+diff --git a/src/theme/themes.test.ts b/src/theme/themes.test.ts
+index e5c9665..f57eb77 100644
+--- a/src/theme/themes.test.ts
++++ b/src/theme/themes.test.ts
+@@ -49,3 +49,18 @@ describe("themes", () => {
+     expect(v["--c-bg"]).toBe(base["--c-bg"]);
+   });
+ });
++
++describe("font + biểu tượng theo theme", () => {
++  it("mọi theme có font, nét biểu tượng và danh sách font cần nạp", async () => {
++    const { THEMES } = await import("./themes");
++    for (const t of THEMES) {
++      for (const k of ["--font-sans", "--font-head", "--icon-stroke", "--icon-cap", "--icon-join", "--font-load"]) expect(t.vars[k], `${t.id} ${k}`).toBeTruthy();
++      const s = Number(t.vars["--icon-stroke"]);
++      expect(s).toBeGreaterThanOrEqual(1.5); expect(s).toBeLessThanOrEqual(2.25);
++    }
++  });
++  it("bảng màu PDF chỉ chứa màu, không có font/biểu tượng", async () => {
++    const { THEMES } = await import("./themes");
++    for (const t of THEMES) expect(Object.keys(t.pdf).sort()).toEqual(["accent", "grad", "line", "lineStrong", "sec", "secText", "th", "thText", "tint", "title", "track"]);
++  });
++});
+diff --git a/src/theme/themes.ts b/src/theme/themes.ts
+index 6251259..1edb7cb 100644
+--- a/src/theme/themes.ts
++++ b/src/theme/themes.ts
+@@ -77,7 +77,40 @@ const vivid = (d: ThemeDef): ThemeDef => ({ ...d, vivid: true });
+ const OK = { success: "#34d399", warning: "#fbbf24", danger: "#fb7185" };
+ const OK_L = { success: "#15803d", warning: "#b45309", danger: "#dc2626" };
+ 
+-export const THEMES: ThemeDef[] = [
++/**
++ * Font chữ + kiểu biểu tượng (Lucide) theo theme — CHỈ áp cho giao diện app.
++ * Tất cả font đều hỗ trợ tiếng Việt. Chỉ là CSS variables (nhẹ); PDF/A4 dùng font cố định riêng (--font-pdf), không đọc các biến này.
++ */
++export interface TypeStyle { head: string; body: string; stroke: number; square?: boolean }
++const sans = (f: string, fallback = "system-ui, -apple-system, \"Segoe UI\", Arial, sans-serif") => `"${f}", ${fallback}`;
++const serif = (f: string) => `"${f}", Georgia, "Times New Roman", serif`;
++const mono = (f: string) => `"${f}", ui-monospace, "Cascadia Code", Consolas, monospace`;
++export const THEME_TYPE: Record<string, TypeStyle & { load: string[] }> = {};
++function typeFor(ids: string[], t: TypeStyle, load: string[]) { for (const id of ids) THEME_TYPE[id] = { ...t, load }; }
++typeFor(["tva-archive", "tva-terminal"], { head: mono("Courier Prime"), body: sans("IBM Plex Sans"), stroke: 1.75, square: true }, ["Courier Prime:wght@400;700", "IBM Plex Sans:wght@400;500;600;700"]);
++typeFor(["royal-gold", "royal-gold-light"], { head: serif("Playfair Display"), body: sans("Inter"), stroke: 1.5 }, ["Playfair Display:wght@500;700", "Inter:wght@400;500;600;700"]);
++typeFor(["aurora", "aurora-light"], { head: sans("Lexend"), body: sans("Inter"), stroke: 2 }, ["Lexend:wght@500;700", "Inter:wght@400;500;600;700"]);
++typeFor(["sunset-blaze", "sunrise-light"], { head: sans("Montserrat"), body: sans("Be Vietnam Pro"), stroke: 2.25 }, ["Montserrat:wght@600;800", "Be Vietnam Pro:wght@400;500;600;700"]);
++typeFor(["prism-noir", "prism-light"], { head: sans("Space Grotesk"), body: sans("Inter"), stroke: 2 }, ["Space Grotesk:wght@500;700", "Inter:wght@400;500;600;700"]);
++typeFor(["jade-emperor", "jade-light"], { head: serif("Noto Serif"), body: sans("Noto Sans"), stroke: 1.5 }, ["Noto Serif:wght@500;700", "Noto Sans:wght@400;500;600;700"]);
++typeFor(["orchid-noir", "orchid-light"], { head: sans("Quicksand"), body: sans("Nunito"), stroke: 2 }, ["Quicksand:wght@500;700", "Nunito:wght@400;600;700"]);
++typeFor(["ocean-deep", "arctic-ice"], { head: sans("Be Vietnam Pro"), body: sans("Source Sans 3"), stroke: 1.75 }, ["Be Vietnam Pro:wght@500;700", "Source Sans 3:wght@400;600;700"]);
++typeFor(["crimson-night", "rose-quartz"], { head: serif("Lora"), body: sans("Inter"), stroke: 1.5 }, ["Lora:wght@500;700", "Inter:wght@400;500;600;700"]);
++typeFor(["neon-cyberpunk", "neon-cyber-light"], { head: mono("JetBrains Mono"), body: sans("Roboto"), stroke: 2, square: true }, ["JetBrains Mono:wght@500;700", "Roboto:wght@400;500;700"]);
++typeFor(["midnight-blue", "clean-white"], { head: sans("Inter"), body: sans("Inter"), stroke: 2 }, ["Inter:wght@400;500;600;700"]);
++typeFor(["matrix-green", "emerald-light"], { head: mono("JetBrains Mono"), body: sans("IBM Plex Sans"), stroke: 1.75, square: true }, ["JetBrains Mono:wght@500;700", "IBM Plex Sans:wght@400;500;600;700"]);
++typeFor(["royal-purple", "lavender-light"], { head: serif("Merriweather"), body: sans("Source Sans 3"), stroke: 1.75 }, ["Merriweather:wght@400;700", "Source Sans 3:wght@400;600;700"]);
++
++const withType = (t: ThemeDef): ThemeDef => {
++  const y = THEME_TYPE[t.id];
++  if (!y) return t;
++  return { ...t, vars: { ...t.vars,
++    "--font-sans": y.body, "--font-head": y.head,
++    "--icon-stroke": String(y.stroke), "--icon-cap": y.square ? "square" : "round", "--icon-join": y.square ? "miter" : "round",
++    "--font-load": y.load.join("|") } };
++};
++
++const RAW_THEMES: ThemeDef[] = [
+   // ---- Phong cách TVA (cơ quan giấy tờ thập niên 70: giấy ố vàng, nâu, cam cháy, màn hình CRT hổ phách) ----
+   def("tva-archive", "light", { vi: "TVA Archive", en: "TVA Archive" }, false, "tva-terminal",
+     { bg: "#efe3c8", bg2: "#e4d3b0", card: "#f7efdc", modal: "#fbf5e6", text: "#3a2414", text2: "#7a5c3e", border: "#cdb68a", accent: "#b34e0a", secondary: "#2f6b5c", accent2: "#e8a317", header: "#5b3a1e", sidebar: "#f3e9d0", input: "#fbf5e6", hover: "#e9d9b8", onAccent: "#ffffff", glow: "rgba(179,78,10,0.3)", ...OK_L },
+@@ -187,6 +220,7 @@ export const THEMES: ThemeDef[] = [
+     ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"],
+     { sec: "#7c3aed", secText: "#ffffff", th: "#ede9fe", thText: "#4c1d95", line: "#c4b5fd", lineStrong: "#6d28d9", tint: "#f5f3ff", title: "#6d28d9", accent: "#9333ea", grad: ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"], track: "#ebe5f5" }),
+ ];
++export const THEMES: ThemeDef[] = RAW_THEMES.map(withType);
+ 
+ export const themeById = (id: string): ThemeDef | undefined => THEMES.find((t) => t.id === id);
+ 

@@ -20,7 +20,14 @@
   ::selection { background: var(--c-accent-soft); }
   input[type="date"], input[type="time"] { color-scheme: inherit; }
   button { font-family: inherit; }
+  /* Font tiêu đề + kiểu biểu tượng Lucide theo theme (chỉ giao diện app) */
+  h1, h2, h3, .font-head { font-family: var(--font-head); }
+  svg.lucide { stroke-width: var(--icon-stroke); stroke-linecap: var(--icon-cap); stroke-linejoin: var(--icon-join); }
 }
+
+/* PDF / A4: luôn dùng font + nét biểu tượng gốc, bất kể theme cá nhân */
+.a4-page, .offscreen, .a4-page *, .offscreen * { font-family: var(--font-pdf) !important; }
+.a4-page svg.lucide, .offscreen svg.lucide { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 @layer components {
   /* ----- Điều khiển nhập liệu ----- */

@@ -2,6 +2,12 @@
    HAIC SITE REPORT — Design tokens (không phụ thuộc theme)
    ============================================================ */
 :root {
+  /* Font cố định cho PDF/A4 — KHÔNG theme nào được ghi đè biến này */
+  --font-pdf: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-head: var(--font-sans);
+  --icon-stroke: 2;
+  --icon-cap: round;
+  --icon-join: round;
   --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
 
   /* Cỡ chữ */

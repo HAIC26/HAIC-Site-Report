@@ -49,3 +49,18 @@ describe("themes", () => {
     expect(v["--c-bg"]).toBe(base["--c-bg"]);
   });
 });
+
+describe("font + biểu tượng theo theme", () => {
+  it("mọi theme có font, nét biểu tượng và danh sách font cần nạp", async () => {
+    const { THEMES } = await import("./themes");
+    for (const t of THEMES) {
+      for (const k of ["--font-sans", "--font-head", "--icon-stroke", "--icon-cap", "--icon-join", "--font-load"]) expect(t.vars[k], `${t.id} ${k}`).toBeTruthy();
+      const s = Number(t.vars["--icon-stroke"]);
+      expect(s).toBeGreaterThanOrEqual(1.5); expect(s).toBeLessThanOrEqual(2.25);
+    }
+  });
+  it("bảng màu PDF chỉ chứa màu, không có font/biểu tượng", async () => {
+    const { THEMES } = await import("./themes");
+    for (const t of THEMES) expect(Object.keys(t.pdf).sort()).toEqual(["accent", "grad", "line", "lineStrong", "sec", "secText", "th", "thText", "tint", "title", "track"]);
+  });
+});

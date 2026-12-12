@@ -9,10 +9,25 @@ export const userKey = (uid: string) => `sh_tp_u_${uid}`;
 const VAR_KEYS: string[] = Array.from(new Set([
   ...THEMES.flatMap((t) => Object.keys(t.vars)),
   "--c-accent", "--c-accent-soft", "--c-focus", "--c-on-accent", "--c-glow", "--grad-accent", "--grad-progress", "--c-menu-active",
+  "--font-sans", "--font-head", "--icon-stroke", "--icon-cap", "--icon-join", "--font-load",
 ]));
 const PDF_KEYS = ["--p-sec", "--p-sec-text", "--p-th", "--p-th-text", "--p-line", "--p-line-strong", "--p-tint", "--p-title", "--p-accent", "--p-grad", "--p-track"];
 
 const root = () => document.documentElement;
+
+/** Nạp font của theme (Google Fonts, chỉ khi theme cần, swap để không chặn hiển thị). Lỗi mạng → dùng font hệ thống dự phòng. */
+export function ensureThemeFonts(load: string | undefined): void {
+  try {
+    const old = document.getElementById("theme-fonts");
+    if (!load) { old?.remove(); return; }
+    const href = "https://fonts.googleapis.com/css2?" + load.split("|").map((f) => "family=" + f.replace(/ /g, "+")).join("&") + "&display=swap";
+    if (old instanceof HTMLLinkElement && old.href === href) return;
+    old?.remove();
+    const l = document.createElement("link");
+    l.id = "theme-fonts"; l.rel = "stylesheet"; l.href = href;
+    document.head.appendChild(l);
+  } catch { /* bỏ qua */ }
+}
 
 export function systemMode(): Mode {
   try { return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"; } catch { return "light"; }
@@ -24,6 +39,7 @@ export function applyPrefs(p: ThemePrefs, writeLast = true): void {
   const vars = resolveVars(p);
   for (const k of VAR_KEYS) if (!(k in vars)) el.style.removeProperty(k);
   for (const [k, v] of Object.entries(vars)) el.style.setProperty(k, v);
+  ensureThemeFonts(vars["--font-load"]);
   el.setAttribute("data-theme", p.mode);
   el.setAttribute("data-skin", p.themeId);
   el.setAttribute("data-glow", p.neonGlow ? "1" : "0");

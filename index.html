@@ -16,6 +16,11 @@
             // Bản theme đã tính sẵn của lần dùng gần nhất: áp ngay trước khi vẽ UI (không nháy)
             var o = JSON.parse(raw), p = o.prefs || {}, v = o.vars || {};
             for (var k in v) el.style.setProperty(k, v[k]);
+            if (v["--font-load"]) {
+              var fl = document.createElement("link"); fl.id = "theme-fonts"; fl.rel = "stylesheet";
+              fl.href = "https://fonts.googleapis.com/css2?" + v["--font-load"].split("|").map(function (f) { return "family=" + f.replace(/ /g, "+"); }).join("&") + "&display=swap";
+              document.head.appendChild(fl);
+            }
             el.setAttribute("data-theme", p.mode === "dark" ? "dark" : "light");
             el.setAttribute("data-skin", p.themeId || "default");
             el.setAttribute("data-glow", p.neonGlow ? "1" : "0");

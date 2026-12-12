@@ -50,6 +50,7 @@ export async function renderPageCanvas(page: HTMLElement, pixelRatio = 2): Promi
   try {
     const canvas = await toCanvas(page, {
       pixelRatio, backgroundColor: "#ffffff", width, height,
+      skipFonts: true, // PDF luôn dùng font hệ thống cố định; không nhúng font web của theme
       // Bỏ bóng đổ của trang (chỉ dùng để xem trên màn hình) để không lẫn vào bản PDF.
       style: { boxShadow: "none", margin: "0" },
     });

@@ -77,7 +77,40 @@ const vivid = (d: ThemeDef): ThemeDef => ({ ...d, vivid: true });
 const OK = { success: "#34d399", warning: "#fbbf24", danger: "#fb7185" };
 const OK_L = { success: "#15803d", warning: "#b45309", danger: "#dc2626" };
 
-export const THEMES: ThemeDef[] = [
+/**
+ * Font chữ + kiểu biểu tượng (Lucide) theo theme — CHỈ áp cho giao diện app.
+ * Tất cả font đều hỗ trợ tiếng Việt. Chỉ là CSS variables (nhẹ); PDF/A4 dùng font cố định riêng (--font-pdf), không đọc các biến này.
+ */
+export interface TypeStyle { head: string; body: string; stroke: number; square?: boolean }
+const sans = (f: string, fallback = "system-ui, -apple-system, \"Segoe UI\", Arial, sans-serif") => `"${f}", ${fallback}`;
+const serif = (f: string) => `"${f}", Georgia, "Times New Roman", serif`;
+const mono = (f: string) => `"${f}", ui-monospace, "Cascadia Code", Consolas, monospace`;
+export const THEME_TYPE: Record<string, TypeStyle & { load: string[] }> = {};
+function typeFor(ids: string[], t: TypeStyle, load: string[]) { for (const id of ids) THEME_TYPE[id] = { ...t, load }; }
+typeFor(["tva-archive", "tva-terminal"], { head: mono("Courier Prime"), body: sans("IBM Plex Sans"), stroke: 1.75, square: true }, ["Courier Prime:wght@400;700", "IBM Plex Sans:wght@400;500;600;700"]);
+typeFor(["royal-gold", "royal-gold-light"], { head: serif("Playfair Display"), body: sans("Inter"), stroke: 1.5 }, ["Playfair Display:wght@500;700", "Inter:wght@400;500;600;700"]);
+typeFor(["aurora", "aurora-light"], { head: sans("Lexend"), body: sans("Inter"), stroke: 2 }, ["Lexend:wght@500;700", "Inter:wght@400;500;600;700"]);
+typeFor(["sunset-blaze", "sunrise-light"], { head: sans("Montserrat"), body: sans("Be Vietnam Pro"), stroke: 2.25 }, ["Montserrat:wght@600;800", "Be Vietnam Pro:wght@400;500;600;700"]);
+typeFor(["prism-noir", "prism-light"], { head: sans("Space Grotesk"), body: sans("Inter"), stroke: 2 }, ["Space Grotesk:wght@500;700", "Inter:wght@400;500;600;700"]);
+typeFor(["jade-emperor", "jade-light"], { head: serif("Noto Serif"), body: sans("Noto Sans"), stroke: 1.5 }, ["Noto Serif:wght@500;700", "Noto Sans:wght@400;500;600;700"]);
+typeFor(["orchid-noir", "orchid-light"], { head: sans("Quicksand"), body: sans("Nunito"), stroke: 2 }, ["Quicksand:wght@500;700", "Nunito:wght@400;600;700"]);
+typeFor(["ocean-deep", "arctic-ice"], { head: sans("Be Vietnam Pro"), body: sans("Source Sans 3"), stroke: 1.75 }, ["Be Vietnam Pro:wght@500;700", "Source Sans 3:wght@400;600;700"]);
+typeFor(["crimson-night", "rose-quartz"], { head: serif("Lora"), body: sans("Inter"), stroke: 1.5 }, ["Lora:wght@500;700", "Inter:wght@400;500;600;700"]);
+typeFor(["neon-cyberpunk", "neon-cyber-light"], { head: mono("JetBrains Mono"), body: sans("Roboto"), stroke: 2, square: true }, ["JetBrains Mono:wght@500;700", "Roboto:wght@400;500;700"]);
+typeFor(["midnight-blue", "clean-white"], { head: sans("Inter"), body: sans("Inter"), stroke: 2 }, ["Inter:wght@400;500;600;700"]);
+typeFor(["matrix-green", "emerald-light"], { head: mono("JetBrains Mono"), body: sans("IBM Plex Sans"), stroke: 1.75, square: true }, ["JetBrains Mono:wght@500;700", "IBM Plex Sans:wght@400;500;600;700"]);
+typeFor(["royal-purple", "lavender-light"], { head: serif("Merriweather"), body: sans("Source Sans 3"), stroke: 1.75 }, ["Merriweather:wght@400;700", "Source Sans 3:wght@400;600;700"]);
+
+const withType = (t: ThemeDef): ThemeDef => {
+  const y = THEME_TYPE[t.id];
+  if (!y) return t;
+  return { ...t, vars: { ...t.vars,
+    "--font-sans": y.body, "--font-head": y.head,
+    "--icon-stroke": String(y.stroke), "--icon-cap": y.square ? "square" : "round", "--icon-join": y.square ? "miter" : "round",
+    "--font-load": y.load.join("|") } };
+};
+
+const RAW_THEMES: ThemeDef[] = [
   // ---- Phong cách TVA (cơ quan giấy tờ thập niên 70: giấy ố vàng, nâu, cam cháy, màn hình CRT hổ phách) ----
   def("tva-archive", "light", { vi: "TVA Archive", en: "TVA Archive" }, false, "tva-terminal",
     { bg: "#efe3c8", bg2: "#e4d3b0", card: "#f7efdc", modal: "#fbf5e6", text: "#3a2414", text2: "#7a5c3e", border: "#cdb68a", accent: "#b34e0a", secondary: "#2f6b5c", accent2: "#e8a317", header: "#5b3a1e", sidebar: "#f3e9d0", input: "#fbf5e6", hover: "#e9d9b8", onAccent: "#ffffff", glow: "rgba(179,78,10,0.3)", ...OK_L },
@@ -187,6 +220,7 @@ export const THEMES: ThemeDef[] = [
     ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"],
     { sec: "#7c3aed", secText: "#ffffff", th: "#ede9fe", thText: "#4c1d95", line: "#c4b5fd", lineStrong: "#6d28d9", tint: "#f5f3ff", title: "#6d28d9", accent: "#9333ea", grad: ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"], track: "#ebe5f5" }),
 ];
+export const THEMES: ThemeDef[] = RAW_THEMES.map(withType);
 
 export const themeById = (id: string): ThemeDef | undefined => THEMES.find((t) => t.id === id);
 
