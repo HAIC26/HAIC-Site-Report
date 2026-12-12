@@ -1,4 +1,5 @@
 // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
+import { ProjectCharts } from "@/modules/projects/ProjectCharts";
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useEffect, useState } from "react";
 import { useTheme } from "@/app/providers/ThemeProvider";
@@ -56,6 +57,7 @@ function PickerDemo() {
 }
 
 export function Harness({ mode }: { mode: string }) {
+  if (mode === "charts") return <div className="mx-auto max-w-6xl p-3"><ChartsDemo /></div>;
   if (mode === "picker") return <PickerDemo />;
   const { t } = useT();
   const th = useTheme();
@@ -100,4 +102,14 @@ export function Harness({ mode }: { mode: string }) {
       {mode === "modal" && <Modal title={t("project.create")} onClose={() => {}} footer={<button className="btn btn-primary">{t("common.save")}</button>}><TextInput label={t("project.name")} /></Modal>}
     </div>
   );
+}
+
+function ChartsDemo() {
+  const n = Number(new URLSearchParams(location.search).get("n") ?? 6);
+  const bhs: Borehole[] = Array.from({ length: n }, (_, i) => ({
+    id: `b${i}`, name: `BGLBK-${i + 1}`, team: i % 2 ? "Đội khoan B" : "Đội khoan A", contractVolume: 30, soilM: 12 + i, rockM: 4 + (i % 3),
+    dailyLog: Object.fromEntries(Array.from({ length: 12 }, (_, k) => [`2026-11-${String(10 + k).padStart(2, "0")}`, ((i * 7 + k * 3) % 5) === 0 ? 0 : 1 + ((i + k) % 3) * (i < 3 ? 1 : 0.4)])),
+  }));
+  const rows = buildRows(bhs, [], "2026-11-21", () => "", (u) => u);
+  return <ProjectCharts rows={rows} boreholes={bhs} />;
 }

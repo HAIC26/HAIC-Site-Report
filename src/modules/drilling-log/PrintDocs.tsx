@@ -10,7 +10,7 @@ import { clStats } from "./logic";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
-export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string }
+export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
 
 const FIELD_LABEL: Record<string, TranslationKey> = {
   operator: "drillLog.f.operator", engineer: "drillLog.f.engineer", morningStart: "drillLog.f.morningStart", lunchBreak: "drillLog.f.lunchBreak",
@@ -39,20 +39,20 @@ function Head({ c, title, dKey }: { c: PrintCtx; title: ReactNode; dKey?: string
   );
 }
 
-function Sign({ c, three = true }: { c: PrintCtx; three?: boolean }) {
+/** Chữ ký một người (giống báo cáo ngày): ngày, chức danh, ảnh chữ ký, họ tên. */
+function Sign({ c, dKey }: { c: PrintCtx; dKey?: string }) {
   const { t } = c;
-  const items: [string, string][] = three
-    ? [[t("drillLog.cl.preparedBy"), c.preparedBy], [t("drillLog.p.checkedBy"), ""], [t("drillLog.p.head"), ""]]
-    : [[t("drillLog.cl.preparedBy"), c.preparedBy]];
   return (
-    <div style={{ display: "flex", justifyContent: three ? "space-between" : "flex-end", marginTop: "8mm", breakInside: "avoid" }}>
-      {items.map(([role, name]) => (
-        <div key={role} style={{ width: "55mm", textAlign: "center", fontSize: "9pt" }}>
-          <div style={{ fontWeight: 700 }}>{role}</div>
-          <div style={{ height: "18mm" }} />
-          <div style={{ fontWeight: 600 }}>{name}</div>
+    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "8mm", breakInside: "avoid" }}>
+      <div style={{ width: "62mm", textAlign: "center", fontSize: "9pt" }}>
+        <div style={{ fontStyle: "italic" }}>{displayDate(dKey || new Date().toISOString().slice(0, 10))}</div>
+        <div style={{ fontWeight: 700, marginTop: "1mm" }}>{c.signRole || t("rp.signRoleDefault")}</div>
+        <div style={{ fontStyle: "italic", fontSize: "8pt", color: "#555" }}>{t("rp.signAndName")}</div>
+        <div style={{ height: "20mm", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          {c.signature && <img src={c.signature} alt="" style={{ maxHeight: "20mm", maxWidth: "60mm" }} />}
         </div>
-      ))}
+        <div style={{ fontWeight: 700 }}>{c.signName || c.preparedBy}</div>
+      </div>
     </div>
   );
 }
@@ -106,7 +106,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
             </table>
           </div>
         ))}
-        {pi === pages.length - 1 && <Sign c={c} />}
+        {pi === pages.length - 1 && <Sign c={c} dKey={dKey} />}
       </>
     )}</Pages>
   );
@@ -180,7 +180,7 @@ export function ChecklistDocument({ c, machine, dKey, operator, engineer, draft 
             </tr>
           ))}</tbody>
         </table>
-        {pi === pages.length - 1 && <Sign c={c} three={false} />}
+        {pi === pages.length - 1 && <Sign c={c} dKey={dKey} />}
       </>
     )}</Pages>
   );

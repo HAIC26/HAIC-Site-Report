@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader, PctBadge, StatCard, T
 import { DateInput } from "@/components/ui/Form";
 import type { Borehole, SurveyItem } from "@/types";
 import { buildRows, computeSummary } from "./progress";
+import { ProjectCharts } from "./ProjectCharts";
 import { surveyLabel, unitLabel, useSummarySync } from "./shared";
 
 type Tab = "bh" | "sv";
@@ -74,6 +75,8 @@ export default function ProjectDetailPage() {
         <StatCard value={`${geoDone}/${geoRows.length}`} label={t("project.soil")} tone="teal" />
         <StatCard value={svRows.length} label={t("project.survey")} tone="warning" />
       </div>
+
+      {!loading && !error && <ProjectCharts rows={rows} boreholes={bhs.data} />}
 
       <div className="card">
         <Tabs<Tab> value={tab} onChange={setTab} tabs={[

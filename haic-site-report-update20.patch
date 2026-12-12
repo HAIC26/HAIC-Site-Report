@@ -1,0 +1,522 @@
+diff --git a/src/design-system/index.css b/src/design-system/index.css
+index fd3241e..fb827db 100644
+--- a/src/design-system/index.css
++++ b/src/design-system/index.css
+@@ -165,6 +165,9 @@ html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { anima
+ /* Mọi bảng: khung viền ngoài đậm (2px), chữ/logo canh giữa cả ngang lẫn dọc. */
+ .rpt-tbl { width: 100%; border-collapse: collapse; font-size: 9pt; border: 2px solid var(--p-line-strong); }
+ .rpt-tbl th, .rpt-tbl td { border: 1px solid var(--p-line); padding: 2px 5px; vertical-align: middle; text-align: center; }
++.rpt-tbl.rpt-fixed { table-layout: fixed; }
++.rpt-tbl.rpt-fixed th, .rpt-tbl.rpt-fixed td { overflow: hidden; padding-left: 2px; padding-right: 2px; }
++.rpt-tbl.rpt-fixed td.coord { font-size: 8pt; letter-spacing: -.1px; white-space: nowrap; }
+ .rpt-tbl img { display: inline-block; vertical-align: middle; }
+ .rpt-tbl tbody td { height: 5.2mm; line-height: 1.25; }
+ .rpt-tbl th { white-space: pre-line; background: var(--p-th); color: var(--p-th-text); text-align: center; font-weight: 600; }
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 9a5315e..2f273a2 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -1,4 +1,5 @@
+ // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
++import { ProjectCharts } from "@/modules/projects/ProjectCharts";
+ import { SearchPicker } from "@/components/ui/SearchPicker";
+ import { useEffect, useState } from "react";
+ import { useTheme } from "@/app/providers/ThemeProvider";
+@@ -56,6 +57,7 @@ function PickerDemo() {
+ }
+ 
+ export function Harness({ mode }: { mode: string }) {
++  if (mode === "charts") return <div className="mx-auto max-w-6xl p-3"><ChartsDemo /></div>;
+   if (mode === "picker") return <PickerDemo />;
+   const { t } = useT();
+   const th = useTheme();
+@@ -101,3 +103,13 @@ export function Harness({ mode }: { mode: string }) {
+     </div>
+   );
+ }
++
++function ChartsDemo() {
++  const n = Number(new URLSearchParams(location.search).get("n") ?? 6);
++  const bhs: Borehole[] = Array.from({ length: n }, (_, i) => ({
++    id: `b${i}`, name: `BGLBK-${i + 1}`, team: i % 2 ? "Đội khoan B" : "Đội khoan A", contractVolume: 30, soilM: 12 + i, rockM: 4 + (i % 3),
++    dailyLog: Object.fromEntries(Array.from({ length: 12 }, (_, k) => [`2026-11-${String(10 + k).padStart(2, "0")}`, ((i * 7 + k * 3) % 5) === 0 ? 0 : 1 + ((i + k) % 3) * (i < 3 ? 1 : 0.4)])),
++  }));
++  const rows = buildRows(bhs, [], "2026-11-21", () => "", (u) => u);
++  return <ProjectCharts rows={rows} boreholes={bhs} />;
++}
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index e318c56..1d133bc 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -220,6 +220,20 @@ const en: Record<TranslationKey, string> = {
+   "act.noPhotos": "No photos for this day yet.",
+   "act.uploading": "Uploading photos…",
+   "act.photoFail": "Could not upload the photo (too large or unreadable).",
++  "chart.status": "Item status",
++  "chart.timeline": "Drilling volume by day",
++  "chart.byItem": "Progress by item",
++  "chart.byTeam": "Volume by drilling team",
++  "chart.noData": "No daily volume data yet",
++  "chart.daily": "Daily (m)",
++  "chart.cumulative": "Cumulative (m)",
++  "chart.contract": "Contract",
++  "chart.showAll": "Show all ({n})",
++  "chart.showLess": "Show less",
++  "chart.noTeam": "No team",
++  "chart.soilRock": "Soil / rock split",
++  "chart.soil": "Soil",
++  "chart.rock": "Rock",
+   "ord.title": "Order of report sections",
+   "ord.hint": "Use the arrows to reorder. Each table always stays on a single page (a table that does not fit moves to the next page).",
+   "ord.header": "Logo & project info",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index bc5fab8..2a363c3 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -229,6 +229,20 @@ const vi = {
+   "act.noPhotos": "Chưa có ảnh nào cho ngày này.",
+   "act.uploading": "Đang tải ảnh…",
+   "act.photoFail": "Không tải được ảnh (quá lớn hoặc không đọc được).",
++  "chart.status": "Trạng thái hạng mục",
++  "chart.timeline": "Khối lượng khoan theo ngày",
++  "chart.byItem": "Tiến độ từng hạng mục",
++  "chart.byTeam": "Khối lượng theo đội khoan",
++  "chart.noData": "Chưa có số liệu khối lượng theo ngày",
++  "chart.daily": "Trong ngày (m)",
++  "chart.cumulative": "Lũy kế (m)",
++  "chart.contract": "Hợp đồng",
++  "chart.showAll": "Xem tất cả ({n})",
++  "chart.showLess": "Thu gọn",
++  "chart.noTeam": "Chưa phân đội",
++  "chart.soilRock": "Cơ cấu đất / đá",
++  "chart.soil": "Đất",
++  "chart.rock": "Đá",
+   "ord.title": "Thứ tự các mục trong báo cáo",
+   "ord.hint": "Dùng mũi tên để đổi vị trí. Mỗi bảng luôn nằm trọn trong một trang (bảng nào không vừa chỗ trống sẽ chuyển sang trang mới).",
+   "ord.header": "Logo & thông tin dự án",
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index c867de5..59a2ee6 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -180,10 +180,11 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+         <span>{t("rp.sectionGeo")}</span>
+         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
+       </div>}
+-      <table className="rpt-tbl">
++      <table className="rpt-tbl rpt-fixed">
++        <colgroup>{[3.5, 9, 11, 11, 11, 11, 5.5, 4, 8, 10.5, 7, 8.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+         <thead>
+           <tr>
+-            <th rowSpan={3} style={{ width: "5%" }}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
++            <th rowSpan={3}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
+             <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
+             <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
+             <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
+@@ -198,7 +199,7 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+           return (
+             <tr key={k}>
+               <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
+-              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.actualN || ""}</td><td className="num">{r.actualE || ""}</td>
++              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td>
+               <td className="num">{r.elevation || ""}</td>
+               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+               <td className="num">{dash(r.extra)}</td>
+diff --git a/src/modules/drilling-log/DrillingLogPage.tsx b/src/modules/drilling-log/DrillingLogPage.tsx
+index 4a69fc5..d298b2c 100644
+--- a/src/modules/drilling-log/DrillingLogPage.tsx
++++ b/src/modules/drilling-log/DrillingLogPage.tsx
+@@ -12,7 +12,7 @@ import { errorMessage } from "@/core/errors";
+ import { dateKey } from "@/core/dates";
+ import { orderBy } from "firebase/firestore";
+ import { useCollection, useDocument } from "@/lib/useFirestore";
+-import type { CompanySettings } from "@/types";
++import type { CompanySettings, ReportConfig } from "@/types";
+ import { deleteMachine, saveDayLog } from "./data";
+ import { getMachineDayLog, slugify } from "./logic";
+ import { ChecklistPanel } from "./ChecklistPanel";
+@@ -43,6 +43,7 @@ export default function DrillingLogPage() {
+ 
+   const live = useCollection<DrillMachine>(selectedId ? `projects/${selectedId}/drillingMachines` : null, [orderBy("createdAt", "asc")]);
+   const company = useDocument<CompanySettings>("settings/company");
++  const repCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
+ 
+   const machines = live.data;
+   const shown = useMemo(() => (filterId ? machines.filter((m) => m.id === filterId) : machines), [machines, filterId]);
+@@ -62,7 +63,7 @@ export default function DrillingLogPage() {
+   }, [tab, writable, selectedId, shown, dKey, actor]);
+ 
+   const companyName = (lang === "en" ? company.data?.nameEn : company.data?.nameVi) || company.data?.nameEn || company.data?.nameVi || t("app.name");
+-  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "" } : null;
++  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
+ 
+   const confirmDiscard = useCallback(() => confirm({ message: t("drillLog.cl.discard"), danger: true, confirmLabel: t("drillLog.cl.discardBtn") }), [confirm, t]);
+   const guardDirty = async () => !dirtyRef.current || (await confirmDiscard());
+diff --git a/src/modules/drilling-log/PrintDocs.tsx b/src/modules/drilling-log/PrintDocs.tsx
+index 0ed982f..0a095a3 100644
+--- a/src/modules/drilling-log/PrintDocs.tsx
++++ b/src/modules/drilling-log/PrintDocs.tsx
+@@ -10,7 +10,7 @@ import { clStats } from "./logic";
+ 
+ type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+ 
+-export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string }
++export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
+ 
+ const FIELD_LABEL: Record<string, TranslationKey> = {
+   operator: "drillLog.f.operator", engineer: "drillLog.f.engineer", morningStart: "drillLog.f.morningStart", lunchBreak: "drillLog.f.lunchBreak",
+@@ -39,20 +39,20 @@ function Head({ c, title, dKey }: { c: PrintCtx; title: ReactNode; dKey?: string
+   );
+ }
+ 
+-function Sign({ c, three = true }: { c: PrintCtx; three?: boolean }) {
++/** Chữ ký một người (giống báo cáo ngày): ngày, chức danh, ảnh chữ ký, họ tên. */
++function Sign({ c, dKey }: { c: PrintCtx; dKey?: string }) {
+   const { t } = c;
+-  const items: [string, string][] = three
+-    ? [[t("drillLog.cl.preparedBy"), c.preparedBy], [t("drillLog.p.checkedBy"), ""], [t("drillLog.p.head"), ""]]
+-    : [[t("drillLog.cl.preparedBy"), c.preparedBy]];
+   return (
+-    <div style={{ display: "flex", justifyContent: three ? "space-between" : "flex-end", marginTop: "8mm", breakInside: "avoid" }}>
+-      {items.map(([role, name]) => (
+-        <div key={role} style={{ width: "55mm", textAlign: "center", fontSize: "9pt" }}>
+-          <div style={{ fontWeight: 700 }}>{role}</div>
+-          <div style={{ height: "18mm" }} />
+-          <div style={{ fontWeight: 600 }}>{name}</div>
++    <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "8mm", breakInside: "avoid" }}>
++      <div style={{ width: "62mm", textAlign: "center", fontSize: "9pt" }}>
++        <div style={{ fontStyle: "italic" }}>{displayDate(dKey || new Date().toISOString().slice(0, 10))}</div>
++        <div style={{ fontWeight: 700, marginTop: "1mm" }}>{c.signRole || t("rp.signRoleDefault")}</div>
++        <div style={{ fontStyle: "italic", fontSize: "8pt", color: "#555" }}>{t("rp.signAndName")}</div>
++        <div style={{ height: "20mm", display: "flex", alignItems: "center", justifyContent: "center" }}>
++          {c.signature && <img src={c.signature} alt="" style={{ maxHeight: "20mm", maxWidth: "60mm" }} />}
+         </div>
+-      ))}
++        <div style={{ fontWeight: 700 }}>{c.signName || c.preparedBy}</div>
++      </div>
+     </div>
+   );
+ }
+@@ -106,7 +106,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
+             </table>
+           </div>
+         ))}
+-        {pi === pages.length - 1 && <Sign c={c} />}
++        {pi === pages.length - 1 && <Sign c={c} dKey={dKey} />}
+       </>
+     )}</Pages>
+   );
+@@ -180,7 +180,7 @@ export function ChecklistDocument({ c, machine, dKey, operator, engineer, draft
+             </tr>
+           ))}</tbody>
+         </table>
+-        {pi === pages.length - 1 && <Sign c={c} three={false} />}
++        {pi === pages.length - 1 && <Sign c={c} dKey={dKey} />}
+       </>
+     )}</Pages>
+   );
+diff --git a/src/modules/projects/ProjectCharts.tsx b/src/modules/projects/ProjectCharts.tsx
+new file mode 100644
+index 0000000..9b9d6fb
+--- /dev/null
++++ b/src/modules/projects/ProjectCharts.tsx
+@@ -0,0 +1,185 @@
++import { useEffect, useMemo, useRef, useState } from "react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { displayDate } from "@/core/dates";
++import type { Borehole } from "@/types";
++import { averagePct, type ProgressRow } from "./progress";
++import { byTeam, dailySeries, niceMax, soilRock, statusCounts } from "./charts";
++
++const fmt = (n: number) => (Number.isInteger(n) ? String(n) : String(Math.round(n * 10) / 10));
++const pctColor = (p: number) => (p >= 100 ? "var(--c-success)" : p > 0 ? "var(--c-accent)" : "var(--c-border)");
++
++function Panel({ title, children, className = "" }: { title: string; children: React.ReactNode; className?: string }) {
++  return (
++    <section className={`card min-w-0 p-4 ${className}`}>
++      <h3 className="mb-3 text-sm font-semibold text-fg">{title}</h3>
++      {children}
++    </section>
++  );
++}
++
++/** Vòng tròn trạng thái hạng mục + % trung bình ở giữa. */
++function Donut({ rows }: { rows: ProgressRow[] }) {
++  const { t } = useT();
++  const c = statusCounts(rows);
++  const total = rows.length || 1;
++  const avg = averagePct(rows);
++  const R = 52, C = 2 * Math.PI * R;
++  const segs = [
++    { n: c.done, color: "var(--c-success)", label: t("dash.completed") },
++    { n: c.inProgress, color: "var(--c-accent)", label: t("dash.inProgress") },
++    { n: c.notStarted, color: "var(--c-border)", label: t("dash.notStarted") },
++  ];
++  let off = 0;
++  return (
++    <div className="flex flex-wrap items-center justify-center gap-5">
++      <svg viewBox="0 0 140 140" className="h-36 w-36 shrink-0" role="img" aria-label={`${avg.toFixed(1)}%`}>
++        <circle cx="70" cy="70" r={R} fill="none" stroke="var(--c-border)" strokeWidth="14" opacity=".45" />
++        {segs.map((s, i) => {
++          if (!s.n) return null;
++          const len = (s.n / total) * C;
++          const el = <circle key={i} cx="70" cy="70" r={R} fill="none" stroke={s.color} strokeWidth="14" strokeDasharray={`${Math.max(0, len - (segs.filter((x) => x.n).length > 1 ? 2 : 0))} ${C}`} strokeDashoffset={-off} transform="rotate(-90 70 70)"><title>{`${s.label}: ${s.n}`}</title></circle>;
++          off += len; return el;
++        })}
++        <text x="70" y="68" textAnchor="middle" fontSize="22" fontWeight="700" fill="var(--c-text)">{avg.toFixed(1)}%</text>
++        <text x="70" y="86" textAnchor="middle" fontSize="9" fill="var(--c-text-2)">{t("dash.avgProgress")}</text>
++      </svg>
++      <ul className="space-y-1.5 text-sm">
++        {segs.map((s) => (
++          <li key={s.label} className="flex items-center gap-2"><span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: s.color }} /><span className="text-fg-muted">{s.label}</span><b className="ml-auto pl-3 tabular-nums text-fg">{s.n}</b></li>
++        ))}
++      </ul>
++    </div>
++  );
++}
++
++/** Tiến độ từng hạng mục dạng thanh ngang (hợp đồng = 100%). */
++function ItemBars({ rows }: { rows: ProgressRow[] }) {
++  const { t } = useT();
++  const [all, setAll] = useState(false);
++  const shown = all ? rows : rows.slice(0, 8);
++  return (
++    <div>
++      <ul className="space-y-2.5">
++        {shown.map((r) => (
++          <li key={`${r.kind}:${r.id}`}>
++            <div className="mb-1 flex items-baseline justify-between gap-2 text-sm">
++              <span className="min-w-0 truncate font-medium text-fg">{r.label}</span>
++              <span className="shrink-0 tabular-nums text-fg-muted"><b className="text-fg">{fmt(r.total)}</b>/{fmt(r.contract)} {r.unit} · {r.pct.toFixed(0)}%</span>
++            </div>
++            <div className="h-2.5 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--c-border) 60%, transparent)" }}>
++              <div className="h-full rounded-full" style={{ width: `${Math.min(100, r.pct)}%`, background: pctColor(r.pct), minWidth: r.pct > 0 ? 4 : 0 }} />
++            </div>
++          </li>
++        ))}
++      </ul>
++      {rows.length > 8 && <button type="button" className="mt-3 text-sm font-medium text-accent hover:underline" onClick={() => setAll(!all)}>{all ? t("chart.showLess") : t("chart.showAll", { n: rows.length })}</button>}
++    </div>
++  );
++}
++
++/** Khối lượng theo ngày (cột) + lũy kế (đường) + đường hợp đồng (nét đứt). */
++function Timeline({ boreholes, contract }: { boreholes: Borehole[]; contract: number }) {
++  const { t } = useT();
++  const pts = useMemo(() => dailySeries(boreholes), [boreholes]);
++  // Đo bề rộng thật để chữ trục luôn đủ lớn trên điện thoại (không bị co theo viewBox)
++  const box = useRef<HTMLDivElement>(null);
++  const [W, setW] = useState(640);
++  useEffect(() => {
++    const el = box.current; if (!el) return;
++    const upd = () => setW(Math.max(260, Math.round(el.clientWidth)));
++    upd();
++    if (typeof ResizeObserver === "undefined") return;
++    const ro = new ResizeObserver(upd); ro.observe(el); return () => ro.disconnect();
++  }, [pts.length]);
++  if (!pts.length) return <p className="py-6 text-center text-sm text-fg-muted">{t("chart.noData")}</p>;
++  const H = W < 420 ? 210 : 230, L = 38, Rr = 10, T = 12, B = 26;
++  const pw = W - L - Rr, ph = H - T - B;
++  const maxCum = Math.max(pts[pts.length - 1].cum, contract);
++  const yMax = niceMax(maxCum);
++  const dMax = niceMax(Math.max(...pts.map((p) => p.v)) * 3.2); // cột thấp hơn đường lũy kế để không chồng nhau
++  const x = (i: number) => L + (pts.length === 1 ? pw / 2 : (i / (pts.length - 1)) * pw);
++  const bw = Math.max(2, Math.min(18, pw / pts.length - 2));
++  const yC = (v: number) => T + ph - (v / yMax) * ph;
++  const yB = (v: number) => T + ph - (v / dMax) * ph;
++  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${yC(p.cum).toFixed(1)}`).join(" ");
++  const area = `${line} L${x(pts.length - 1).toFixed(1)},${T + ph} L${x(0).toFixed(1)},${T + ph} Z`;
++  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * yMax);
++  const xl = [0, Math.floor((pts.length - 1) / 2), pts.length - 1].filter((v, i, a) => a.indexOf(v) === i);
++  const short = (d: string) => d.slice(8, 10) + "/" + d.slice(5, 7);
++  return (
++    <div ref={box}>
++      <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} className="block max-w-full" role="img" aria-label={t("chart.timeline")}>
++        <defs><linearGradient id="tl-area" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="var(--c-teal)" stopOpacity=".35" /><stop offset="1" stopColor="var(--c-teal)" stopOpacity="0" /></linearGradient></defs>
++        {ticks.map((v, i) => (
++          <g key={i}><line x1={L} x2={W - Rr} y1={yC(v)} y2={yC(v)} stroke="var(--c-border)" strokeDasharray={i ? "3 4" : undefined} /><text x={L - 6} y={yC(v) + 3} textAnchor="end" fontSize="11" fill="var(--c-text-2)">{fmt(v)}</text></g>
++        ))}
++        {contract > 0 && <g><line x1={L} x2={W - Rr} y1={yC(contract)} y2={yC(contract)} stroke="var(--c-warning)" strokeWidth="1.5" strokeDasharray="6 4" /><text x={W - Rr} y={yC(contract) - 4} textAnchor="end" fontSize="11" fill="var(--c-warning)">{t("chart.contract")} {fmt(contract)}</text></g>}
++        {pts.map((p, i) => p.v > 0 && <rect key={p.d} x={x(i) - bw / 2} y={yB(p.v)} width={bw} height={T + ph - yB(p.v)} rx="2" fill="var(--c-accent)" opacity=".85"><title>{`${displayDate(p.d)}: +${fmt(p.v)} m`}</title></rect>)}
++        <path d={area} fill="url(#tl-area)" />
++        <path d={line} fill="none" stroke="var(--c-teal)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
++        {pts.length <= 31 && pts.map((p, i) => <circle key={p.d} cx={x(i)} cy={yC(p.cum)} r="2.5" fill="var(--c-teal)"><title>{`${displayDate(p.d)}: ${fmt(p.cum)} m`}</title></circle>)}
++        {xl.map((i) => <text key={i} x={x(i)} y={H - 8} textAnchor={i === 0 ? "start" : i === pts.length - 1 ? "end" : "middle"} fontSize="11" fill="var(--c-text-2)">{short(pts[i].d)}</text>)}
++      </svg>
++      <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-fg-muted">
++        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: "var(--c-accent)" }} />{t("chart.daily")}</span>
++        <span className="inline-flex items-center gap-1.5"><i className="h-0.5 w-4" style={{ background: "var(--c-teal)" }} />{t("chart.cumulative")}</span>
++        {contract > 0 && <span className="inline-flex items-center gap-1.5"><i className="h-0 w-4 border-t-2 border-dashed" style={{ borderColor: "var(--c-warning)" }} />{t("chart.contract")}</span>}
++      </div>
++    </div>
++  );
++}
++
++function TeamBars({ rows }: { rows: ProgressRow[] }) {
++  const { t } = useT();
++  const teams = byTeam(rows);
++  const max = Math.max(1, ...teams.map((x) => Math.max(x.total, x.contract)));
++  return (
++    <ul className="space-y-2.5">
++      {teams.map((x) => (
++        <li key={x.team || "—"}>
++          <div className="mb-1 flex justify-between gap-2 text-sm"><span className="truncate font-medium text-fg">{x.team || t("chart.noTeam")}</span><span className="shrink-0 tabular-nums text-fg-muted"><b className="text-fg">{fmt(x.total)}</b> / {fmt(x.contract)} m</span></div>
++          <div className="relative h-2.5 overflow-hidden rounded-full" style={{ background: "color-mix(in srgb, var(--c-border) 60%, transparent)" }}>
++            <div className="absolute inset-y-0 left-0 rounded-full opacity-40" style={{ width: `${(x.contract / max) * 100}%`, background: "var(--c-teal)" }} />
++            <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${(x.total / max) * 100}%`, background: "var(--c-teal)" }} />
++          </div>
++        </li>
++      ))}
++    </ul>
++  );
++}
++
++function SoilRock({ boreholes }: { boreholes: Borehole[] }) {
++  const { t } = useT();
++  const { soil, rock } = soilRock(boreholes);
++  const sum = soil + rock;
++  if (!sum) return null;
++  return (
++    <div className="mt-5 border-t border-line pt-4">
++      <div className="mb-2 text-sm font-semibold text-fg">{t("chart.soilRock")}</div>
++      <div className="flex h-4 overflow-hidden rounded-full">
++        <div style={{ width: `${(soil / sum) * 100}%`, background: "var(--c-warning)" }} title={`${t("chart.soil")}: ${fmt(soil)} m`} />
++        <div style={{ width: `${(rock / sum) * 100}%`, background: "var(--c-primary, var(--c-accent))" }} title={`${t("chart.rock")}: ${fmt(rock)} m`} />
++      </div>
++      <div className="mt-1.5 flex justify-between text-xs text-fg-muted">
++        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: "var(--c-warning)" }} />{t("chart.soil")} <b className="text-fg">{fmt(soil)} m</b> ({((soil / sum) * 100).toFixed(0)}%)</span>
++        <span className="inline-flex items-center gap-1.5"><i className="h-2.5 w-2.5 rounded-sm" style={{ background: "var(--c-primary, var(--c-accent))" }} />{t("chart.rock")} <b className="text-fg">{fmt(rock)} m</b> ({((rock / sum) * 100).toFixed(0)}%)</span>
++      </div>
++    </div>
++  );
++}
++
++/** Biểu đồ chi tiết của dự án: màu lấy từ biến theme nên tự đổi theo theme (sáng/tối). */
++export function ProjectCharts({ rows, boreholes }: { rows: ProgressRow[]; boreholes: Borehole[] }) {
++  const { t } = useT();
++  if (!rows.length) return null;
++  const geo = rows.filter((r) => r.kind === "soil");
++  const contract = geo.reduce((a, r) => a + r.contract, 0);
++  return (
++    <div className="mb-4 grid gap-4 lg:grid-cols-2">
++      <Panel title={t("chart.status")}><Donut rows={rows} /></Panel>
++      <Panel title={t("chart.timeline")}><Timeline boreholes={boreholes} contract={contract} /></Panel>
++      <Panel title={t("chart.byItem")}><ItemBars rows={rows} /></Panel>
++      {geo.length > 0 && <Panel title={t("chart.byTeam")}><TeamBars rows={geo} /><SoilRock boreholes={boreholes} /></Panel>}
++    </div>
++  );
++}
+diff --git a/src/modules/projects/ProjectDetailPage.tsx b/src/modules/projects/ProjectDetailPage.tsx
+index c9c0474..ee33459 100644
+--- a/src/modules/projects/ProjectDetailPage.tsx
++++ b/src/modules/projects/ProjectDetailPage.tsx
+@@ -9,6 +9,7 @@ import { EmptyState, ErrorState, LoadingState, PageHeader, PctBadge, StatCard, T
+ import { DateInput } from "@/components/ui/Form";
+ import type { Borehole, SurveyItem } from "@/types";
+ import { buildRows, computeSummary } from "./progress";
++import { ProjectCharts } from "./ProjectCharts";
+ import { surveyLabel, unitLabel, useSummarySync } from "./shared";
+ 
+ type Tab = "bh" | "sv";
+@@ -75,6 +76,8 @@ export default function ProjectDetailPage() {
+         <StatCard value={svRows.length} label={t("project.survey")} tone="warning" />
+       </div>
+ 
++      {!loading && !error && <ProjectCharts rows={rows} boreholes={bhs.data} />}
++
+       <div className="card">
+         <Tabs<Tab> value={tab} onChange={setTab} tabs={[
+           { id: "bh", label: t("bh.title"), icon: <Mountain size={16} /> },
+diff --git a/src/modules/projects/charts.test.ts b/src/modules/projects/charts.test.ts
+new file mode 100644
+index 0000000..3b5a325
+--- /dev/null
++++ b/src/modules/projects/charts.test.ts
+@@ -0,0 +1,25 @@
++import { describe, expect, it } from "vitest";
++import { byTeam, dailySeries, niceMax, soilRock, statusCounts } from "./charts";
++import type { ProgressRow } from "./progress";
++
++describe("biểu đồ dự án", () => {
++  it("đếm trạng thái hạng mục", () => expect(statusCounts([{ pct: 100 }, { pct: 120 }, { pct: 30 }, { pct: 0 }])).toEqual({ done: 2, inProgress: 1, notStarted: 1 }));
++  it("chuỗi theo ngày: cộng các hố, điền ngày trống bằng 0, lũy kế đúng", () => {
++    const s = dailySeries([{ dailyLog: { "2026-12-01": 5, "2026-12-03": 2 } }, { dailyLog: { "2026-12-01": 3 } }]);
++    expect(s.map((p) => [p.d, p.v, p.cum])).toEqual([["2026-12-01", 8, 8], ["2026-12-02", 0, 8], ["2026-12-03", 2, 10]]);
++  });
++  it("giới hạn số ngày gần nhất nhưng giữ lũy kế thật; không có số liệu thì rỗng", () => {
++    const log: Record<string, number> = {}; for (let i = 1; i <= 28; i++) log[`2026-11-${String(i).padStart(2, "0")}`] = 1;
++    const s = dailySeries([{ dailyLog: log }], 10);
++    expect(s).toHaveLength(10); expect(s[9].cum).toBe(28); expect(s[0].cum).toBe(19);
++    expect(dailySeries([{ dailyLog: {} }, {}])).toEqual([]);
++  });
++  it("gom theo đội, bỏ hạng mục địa hình", () => {
++    const r = (kind: "soil" | "survey", assignee: string, total: number, contract: number) => ({ kind, assignee, total, contract }) as ProgressRow;
++    expect(byTeam([r("soil", "A", 10, 20), r("soil", "A", 5, 10), r("soil", "B", 30, 30), r("survey", "C", 9, 9)])).toEqual([{ team: "B", total: 30, contract: 30 }, { team: "A", total: 15, contract: 30 }]);
++  });
++  it("đất/đá và số đẹp", () => {
++    expect(soilRock([{ soilM: 3, rockM: 1 }, { soilM: 2 }])).toEqual({ soil: 5, rock: 1 });
++    expect([niceMax(0), niceMax(7), niceMax(23), niceMax(120), niceMax(1)]).toEqual([1, 10, 50, 200, 1]);
++  });
++});
+diff --git a/src/modules/projects/charts.ts b/src/modules/projects/charts.ts
+new file mode 100644
+index 0000000..05e1b98
+--- /dev/null
++++ b/src/modules/projects/charts.ts
+@@ -0,0 +1,57 @@
++import type { Borehole } from "@/types";
++import type { ProgressRow } from "./progress";
++
++export interface StatusCounts { done: number; inProgress: number; notStarted: number }
++export function statusCounts(rows: { pct: number }[]): StatusCounts {
++  const c = { done: 0, inProgress: 0, notStarted: 0 };
++  for (const r of rows) r.pct >= 100 ? c.done++ : r.pct > 0 ? c.inProgress++ : c.notStarted++;
++  return c;
++}
++
++export interface DayPoint { d: string; v: number; cum: number }
++const addDay = (d: string) => { const t = new Date(`${d}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + 1); return t.toISOString().slice(0, 10); };
++
++/** Khối lượng khoan (m) theo ngày + lũy kế, từ dailyLog của các hố khoan. Ngày không có số liệu được điền 0; chỉ giữ `maxDays` ngày gần nhất. */
++export function dailySeries(boreholes: Pick<Borehole, "dailyLog">[], maxDays = 45): DayPoint[] {
++  const byDay = new Map<string, number>();
++  for (const b of boreholes) for (const [d, q] of Object.entries(b.dailyLog ?? {})) {
++    const n = Number(q) || 0;
++    if (n) byDay.set(d, (byDay.get(d) ?? 0) + n);
++  }
++  const days = [...byDay.keys()].sort();
++  if (!days.length) return [];
++  const out: DayPoint[] = [];
++  let cum = 0;
++  for (let d = days[0]; d <= days[days.length - 1] && out.length < 2000; d = addDay(d)) {
++    const v = Math.round((byDay.get(d) ?? 0) * 1e6) / 1e6;
++    cum = Math.round((cum + v) * 1e6) / 1e6;
++    out.push({ d, v, cum });
++  }
++  return out.slice(-maxDays); // lũy kế giữ nguyên giá trị thật (không tính lại theo cửa sổ)
++}
++
++export interface TeamBar { team: string; total: number; contract: number }
++export function byTeam(rows: ProgressRow[]): TeamBar[] {
++  const m = new Map<string, TeamBar>();
++  for (const r of rows) {
++    if (r.kind !== "soil") continue;
++    const k = r.assignee && r.assignee !== "—" ? r.assignee : "";
++    const e = m.get(k) ?? { team: k, total: 0, contract: 0 };
++    e.total += r.total; e.contract += r.contract; m.set(k, e);
++  }
++  return [...m.values()].map((e) => ({ ...e, total: Math.round(e.total * 100) / 100 })).sort((a, b) => b.total - a.total);
++}
++
++export function soilRock(boreholes: Pick<Borehole, "soilM" | "rockM">[]) {
++  const soil = boreholes.reduce((a, b) => a + (Number(b.soilM) || 0), 0);
++  const rock = boreholes.reduce((a, b) => a + (Number(b.rockM) || 0), 0);
++  return { soil, rock };
++}
++
++/** Số "đẹp" cho trục: làm tròn lên 1/2/5 × 10^n. */
++export function niceMax(v: number): number {
++  if (v <= 0) return 1;
++  const p = Math.pow(10, Math.floor(Math.log10(v)));
++  const f = v / p;
++  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
++}

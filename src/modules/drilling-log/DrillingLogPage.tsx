@@ -12,7 +12,7 @@ import { errorMessage } from "@/core/errors";
 import { dateKey } from "@/core/dates";
 import { orderBy } from "firebase/firestore";
 import { useCollection, useDocument } from "@/lib/useFirestore";
-import type { CompanySettings } from "@/types";
+import type { CompanySettings, ReportConfig } from "@/types";
 import { deleteMachine, saveDayLog } from "./data";
 import { getMachineDayLog, slugify } from "./logic";
 import { ChecklistPanel } from "./ChecklistPanel";
@@ -43,6 +43,7 @@ export default function DrillingLogPage() {
 
   const live = useCollection<DrillMachine>(selectedId ? `projects/${selectedId}/drillingMachines` : null, [orderBy("createdAt", "asc")]);
   const company = useDocument<CompanySettings>("settings/company");
+  const repCfg = useDocument<ReportConfig>(selectedId ? `projects/${selectedId}/assets/reportConfig` : null);
 
   const machines = live.data;
   const shown = useMemo(() => (filterId ? machines.filter((m) => m.id === filterId) : machines), [machines, filterId]);
@@ -62,7 +63,7 @@ export default function DrillingLogPage() {
   }, [tab, writable, selectedId, shown, dKey, actor]);
 
   const companyName = (lang === "en" ? company.data?.nameEn : company.data?.nameVi) || company.data?.nameEn || company.data?.nameVi || t("app.name");
-  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "" } : null;
+  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
 
   const confirmDiscard = useCallback(() => confirm({ message: t("drillLog.cl.discard"), danger: true, confirmLabel: t("drillLog.cl.discardBtn") }), [confirm, t]);
   const guardDirty = async () => !dirtyRef.current || (await confirmDiscard());

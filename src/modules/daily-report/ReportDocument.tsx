@@ -180,10 +180,11 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
         <span>{t("rp.sectionGeo")}</span>
         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
       </div>}
-      <table className="rpt-tbl">
+      <table className="rpt-tbl rpt-fixed">
+        <colgroup>{[3.5, 9, 11, 11, 11, 11, 5.5, 4, 8, 10.5, 7, 8.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead>
           <tr>
-            <th rowSpan={3} style={{ width: "5%" }}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
+            <th rowSpan={3}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
             <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
             <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
             <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
@@ -198,7 +199,7 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
           return (
             <tr key={k}>
               <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
-              <td className="num">{r.coordN || ""}</td><td className="num">{r.coordE || ""}</td><td className="num">{r.actualN || ""}</td><td className="num">{r.actualE || ""}</td>
+              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td>
               <td className="num">{r.elevation || ""}</td>
               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
               <td className="num">{dash(r.extra)}</td>
