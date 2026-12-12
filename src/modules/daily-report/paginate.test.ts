@@ -63,3 +63,24 @@ describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
     expect(pages[1][0]).toMatchObject({ item: { t: "head", table: "bh" }, continued: true });
   });
 });
+
+describe("mỗi bảng nằm trọn một trang + tự lấp chỗ trống", () => {
+  const tbl = (table: "geo" | "work" | "next", n: number): FlowItem[] => [{ t: "head", table }, ...Array.from({ length: n }, (_, index) => ({ t: "row", table, index }) as FlowItem)];
+  const tables = (pg: ReturnType<typeof paginate>) => pg.map((p) => p.filter((x) => x.item.t === "head" && !x.continued).map((x) => (x.item as { table: string }).table));
+  it("bảng vừa một trang không bị cắt: không đủ chỗ thì chuyển nguyên sang trang sau", () => {
+    const pg = paginate([...tbl("geo", 20), ...tbl("work", 20)]);
+    expect(pg).toHaveLength(2);
+    expect(tables(pg)).toEqual([["geo"], ["work"]]);
+    expect(pg[1].some((x) => x.continued)).toBe(false);
+  });
+  it("autoFill kéo bảng nhỏ phía sau lên lấp chỗ trống", () => {
+    const flow = [...tbl("geo", 20), ...tbl("work", 20), ...tbl("next", 3)];
+    expect(tables(paginate(flow))).toEqual([["geo"], ["work", "next"]]);
+    expect(tables(paginate(flow, 11, true))).toEqual([["geo", "next"], ["work"]]);
+  });
+  it("khối chữ ký luôn ở cuối, không bị kéo lên", () => {
+    const pg = paginate([...tbl("geo", 20), ...tbl("work", 20), { t: "block", name: "signature", units: 5 }], 11, true);
+    const last = pg[pg.length - 1];
+    expect(last[last.length - 1].item).toMatchObject({ t: "block", name: "signature" });
+  });
+});

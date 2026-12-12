@@ -111,9 +111,14 @@ export interface ReportConfig {
   showPhotos?: boolean; // bảng ảnh hoạt động
   showTodayWork?: boolean; // bảng công việc hôm nay
   showNextWork?: boolean; // bảng công việc ngày mai
+  showPlan?: boolean; // bảng kế hoạch ngày tiếp theo & ghi chú (mặc định bật)
+  sectionOrder?: ReportSectionId[]; // thứ tự các mục trong báo cáo
+  autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
 }
+
+export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";
 
 /** Logo + tên công ty dùng chung mọi báo cáo: settings/company */
 export interface CompanySettings { nameVi?: string; nameEn?: string; logo?: string }

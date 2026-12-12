@@ -1,9 +1,9 @@
 import { Fragment, useMemo } from "react";
-import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta, WorkRow } from "@/types";
+import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta, ReportSectionId, WorkRow } from "@/types";
 import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
-import { PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
 import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
@@ -25,30 +25,29 @@ export interface FlowData { flow: FlowItem[]; geo: ProgressRow[]; topo: Progress
 export function buildFlow(d: ReportData): FlowData {
   const geo = d.rows.filter((r) => r.kind === "soil");
   const topo = d.rows.filter((r) => r.kind === "survey");
-  const flow: FlowItem[] = [];
-  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
-  if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
   const bh = d.config.showBoreholeSummary ? geo : [];
-  if (bh.length) { flow.push({ t: "head", table: "bh" }); bh.forEach((_, index) => flow.push({ t: "row", table: "bh", index })); flow.push({ t: "groupAvg", table: "bh" }); }
-  if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
   const work = d.config.showTodayWork ? cleanRows(d.meta.workToday) : [];
   const next = d.config.showNextWork ? cleanRows(d.meta.workNext) : [];
-  for (const [table, rows] of [["work", work], ["next", next]] as const) {
-    if (!rows.length) continue;
-    flow.push({ t: "head", table });
-    rows.forEach((r, index) => flow.push({ t: "row", table, index, units: workRowUnits(r) }));
-    flow.push({ t: "groupAvg", table });
-  }
-  flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
   const photos = d.config.showPhotos ? (d.photos ?? []) : [];
-  if (photos.length) {
-    flow.push({ t: "head", table: "photo" });
-    for (let index = 0; index * 2 < photos.length; index++) flow.push({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS });
-  }
-  if (d.config.layoutImage) {
-    const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
-    flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
-  } else flow.push({ t: "block", name: "signature", units: 10 });
+  const table = (name: "geo" | "bh" | "topo" | "work" | "next", n: number, units?: (i: number) => number): FlowItem[] => {
+    if (!n) return [];
+    const f: FlowItem[] = [{ t: "head", table: name }];
+    for (let index = 0; index < n; index++) f.push({ t: "row", table: name, index, ...(units ? { units: units(index) } : {}) });
+    f.push({ t: "groupAvg", table: name });
+    return f;
+  };
+  const sections: Record<ReportSectionId, FlowItem[]> = {
+    progress: [...table("geo", geo.length), ...table("bh", bh.length), ...table("topo", topo.length)],
+    plan: d.config.showPlan === false ? [] : [{ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) }],
+    layout: d.config.layoutImage ? [{ t: "block", name: "layout", units: (LAYOUT_OVERHEAD_MM + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (LAYOUT_OVERHEAD_MM + LAYOUT_MIN_MM) / MM_PER_UNIT }] : [],
+    work: table("work", work.length, (i) => workRowUnits(work[i])),
+    next: table("next", next.length, (i) => workRowUnits(next[i])),
+    photos: photos.length ? [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(photos.length / 2) }, (_, index): FlowItem => ({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS }))] : [],
+  };
+  const flow: FlowItem[] = [];
+  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
+  for (const k of normalizeOrder(d.config.sectionOrder)) flow.push(...sections[k]);
+  flow.push({ t: "block", name: "signature", units: SIGNATURE_MM / MM_PER_UNIT + 1 });
   return { flow, geo, topo, bh, work, next, photos };
 }
 
@@ -293,7 +292,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
   if (name === "signature") return <Signature d={d} />;
   if (name === "layout") {
     const want = d.config.layoutHeightMm ?? 150;
-    const h = fitUnits ? Math.max(LAYOUT_MIN_MM, Math.min(want, Math.floor(fitUnits * MM_PER_UNIT - LAYOUT_OVERHEAD_MM - SIGNATURE_MM))) : want;
+    const h = fitUnits ? Math.max(LAYOUT_MIN_MM, Math.min(want, Math.floor(fitUnits * MM_PER_UNIT - LAYOUT_OVERHEAD_MM))) : want;
     return (
       <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
         <div className="rpt-sec">{t("rp.sectionLayout")}</div>
@@ -301,8 +300,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
           <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
         </div>
         <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
-        <Signature d={d} />
-      </div>
+        </div>
     );
   }
   if (name === "plan") return (
@@ -317,7 +315,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
 /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
 export function ReportDocument({ data: d }: { data: ReportData }) {
   const { flow, geo, topo, bh, work, next, photos } = useMemo(() => buildFlow(d), [d]);
-  const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
+  const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0), !!d.config.autoFill), [flow, d.lang, d.config.autoFill]);
   const total = pages.length;
 
   const renderPage = (items: PageItem[]) => {

@@ -47,3 +47,13 @@ export const MAX_PHOTOS = 24;
 
 export const PHOTO_PRESETS = ["Toolbox meeting", "Install casing", "UD Sample", "D Sample", "SPT Sample", "SPT Test", "VST Test", "Borehole Termination", "Borehole coordinate"] as const;
 export const newId = () => Math.random().toString(36).slice(2, 10);
+
+import type { ReportSectionId } from "@/types";
+export const DEFAULT_ORDER: ReportSectionId[] = ["progress", "plan", "layout", "work", "next", "photos"];
+/** Thứ tự mục hợp lệ: giữ thứ tự đã lưu, bỏ mục lạ/trùng, thêm mục còn thiếu vào cuối. */
+export function normalizeOrder(o?: ReportSectionId[]): ReportSectionId[] {
+  const out: ReportSectionId[] = [];
+  for (const k of o ?? []) if (DEFAULT_ORDER.includes(k) && !out.includes(k)) out.push(k);
+  for (const k of DEFAULT_ORDER) if (!out.includes(k)) out.push(k);
+  return out;
+}

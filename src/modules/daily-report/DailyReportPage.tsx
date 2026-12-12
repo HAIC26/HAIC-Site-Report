@@ -21,6 +21,7 @@ import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/share
 import { saveNextDayPlan } from "@/modules/projects/data";
 import type { TranslationKey } from "@/i18n";
 import { makeReportT, resolveReportLang } from "./reportLang";
+import { SectionOrder } from "./SectionOrder";
 import { ActivityPanel } from "./ActivityPanel";
 import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
 import { SignaturePad } from "./SignaturePad";
@@ -247,6 +248,7 @@ export default function DailyReportPage() {
               <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
               <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
             </label>
+            <SectionOrder cfg={c} setCfg={setCfg} ro={ro} />
             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
             <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
@@ -255,6 +257,7 @@ export default function DailyReportPage() {
           <div className="rounded-lg border border-line p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold text-fg">{t("rp.nextPlan")} — {displayDate(dKey)}</span>
+              <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[var(--c-accent)]" checked={c.showPlan !== false} disabled={ro} onChange={(e) => setCfg({ showPlan: e.target.checked })} />{t("act.showInReport")}</label>
               <select className="ctl !h-8 !w-auto max-w-[220px] text-sm" value="" disabled={ro} aria-label={t("rp.nextPlanTemplates")}
                 onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${phraseFor(k)}` : phraseFor(k); setPlan(next); void savePlan(next); }}>
                 <option value="">{t("rp.nextPlanTemplates")}</option>

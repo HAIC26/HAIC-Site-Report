@@ -25,45 +25,86 @@ export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UN
 /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
 export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
 
-export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS): PageItem[][] {
+interface Seg { items: FlowItem[]; fixed: boolean }
+
+/** Tách luồng thành các đoạn nguyên khối: mỗi bảng (tiêu đề + dòng + tổng) hoặc mỗi khối. */
+function toSegments(flow: FlowItem[]): Seg[] {
+  const segs: Seg[] = [];
+  for (const it of flow) {
+    if (it.t === "block") segs.push({ items: [it], fixed: it.name === "overall" || it.name === "signature" });
+    else if (it.t === "head" || !segs.length || segs[segs.length - 1].items[0].t === "block") segs.push({ items: [it], fixed: false });
+    else segs[segs.length - 1].items.push(it);
+  }
+  return segs;
+}
+
+const unitsOfItem = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : it.t === "row" ? it.units ?? ROW_UNITS : ROW_UNITS;
+const segUnits = (s: Seg) => s.items.reduce((a, it) => a + unitsOfItem(it), 0);
+/** Chỗ tối thiểu một đoạn cần để đặt nguyên khối (khối layout có thể thu nhỏ). */
+const segMin = (s: Seg) => { const f = s.items[0]; return f.t === "block" && f.minUnits ? f.minUnits : segUnits(s); };
+
+/**
+ * Chia trang. Quy tắc: mỗi bảng/khối nằm trọn trong MỘT trang (nếu vừa một trang); bảng dài hơn một trang mới được cắt,
+ * khi đó lặp lại tiêu đề cột. autoFill: khi đoạn kế tiếp không vừa chỗ trống, kéo đoạn nhỏ phía sau lên lấp chỗ trống.
+ */
+export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS, autoFill = false): PageItem[][] {
   const pages: PageItem[][] = [[]];
   let used = headerUnits;
-  let openTable: TableKind | null = null; // bảng đang mở ở trang hiện tại
-
-  const newPage = () => { pages.push([]); used = 0; openTable = null; };
+  const newPage = () => { pages.push([]); used = 0; };
   const cur = () => pages[pages.length - 1];
-  const unitsOf = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : it.t === "row" ? it.units ?? ROW_UNITS : ROW_UNITS;
+  const queue = toSegments(flow);
 
-  for (let i = 0; i < flow.length; i++) {
-    const it = flow[i];
-    if (it.t === "head") {
-      // Giữ tiêu đề cùng ít nhất 1 dòng dữ liệu
-      const nx = flow[i + 1];
-      const firstRow = nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS;
-      if (used + headUnits(it.table) + firstRow > PAGE_CAPACITY) newPage();
-      cur().push({ item: it }); used += headUnits(it.table); openTable = it.table;
-    } else if (it.t === "row" || it.t === "groupAvg") {
-      const need = unitsOf(it) + (it.t === "groupAvg" ? 0 : 0);
-      if (used + need > PAGE_CAPACITY) {
-        newPage();
-        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table); openTable = it.table;
-      }
-      cur().push({ item: it }); used += need;
-    } else {
-      if (used + it.units <= PAGE_CAPACITY) {
-        cur().push({ item: it }); used += it.units;
-      } else if (it.minUnits && used + it.minUnits <= PAGE_CAPACITY) {
-        // Còn chỗ cho bản thu nhỏ -> dồn lên trang hiện tại thay vì bỏ trống
-        const fit = PAGE_CAPACITY - used;
-        cur().push({ item: it, fitUnits: fit }); used += fit;
-      } else {
-        newPage();
-        cur().push({ item: it }); used += Math.min(it.units, PAGE_CAPACITY);
-      }
-      openTable = null;
+  const placeWhole = (seg: Seg) => {
+    const f = seg.items[0];
+    if (f.t === "block") {
+      if (used + f.units <= PAGE_CAPACITY) { cur().push({ item: f }); used += f.units; }
+      else if (f.minUnits && used + f.minUnits <= PAGE_CAPACITY) { const fit = PAGE_CAPACITY - used; cur().push({ item: f, fitUnits: fit }); used += fit; }
+      else { cur().push({ item: f }); used += Math.min(f.units, PAGE_CAPACITY); }
+      return;
     }
+    for (const it of seg.items) { cur().push({ item: it }); used += unitsOfItem(it); }
+  };
+
+  /** Bảng cao hơn một trang: cắt theo dòng, lặp tiêu đề cột, không để tiêu đề mồ côi. */
+  const placeSplit = (seg: Seg) => {
+    seg.items.forEach((it, i) => {
+      if (it.t === "head") {
+        const nx = seg.items[i + 1];
+        const firstRow = nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS;
+        if (used + headUnits(it.table) + firstRow > PAGE_CAPACITY) newPage();
+        cur().push({ item: it }); used += headUnits(it.table);
+      } else if (it.t === "row" || it.t === "groupAvg") {
+        const need = unitsOfItem(it);
+        if (used + need > PAGE_CAPACITY) {
+          newPage();
+          cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table);
+        }
+        cur().push({ item: it }); used += need;
+      }
+    });
+  };
+
+  while (queue.length) {
+    const seg = queue.shift()!;
+    const f = seg.items[0];
+    const tooTall = f.t !== "block" && segUnits(seg) > PAGE_CAPACITY;
+    if (tooTall) {
+      // Bảng dài: nếu trang hiện tại còn quá ít chỗ thì mở trang mới cho gọn
+      const nx = seg.items[1];
+      const need = headUnits((f as { table: TableKind }).table) + (nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS);
+      if (used + need > PAGE_CAPACITY) newPage();
+      placeSplit(seg);
+      continue;
+    }
+    // Chưa đủ chỗ trên trang hiện tại -> (tuỳ chọn) kéo đoạn nhỏ phía sau lên lấp, sau cùng mới sang trang mới
+    while (used + segMin(seg) > PAGE_CAPACITY && used > 0) {
+      const room = PAGE_CAPACITY - used;
+      const k = autoFill ? queue.findIndex((q) => !q.fixed && segUnits(q) <= room && !(q.items[0].t !== "block" && segUnits(q) > PAGE_CAPACITY)) : -1;
+      if (k < 0) { newPage(); break; }
+      placeWhole(queue.splice(k, 1)[0]);
+    }
+    placeWhole(seg);
   }
-  void openTable;
   return pages;
 }
 

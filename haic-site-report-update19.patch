@@ -1,0 +1,422 @@
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 7db36dc..9a5315e 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -41,7 +41,7 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+       workNext: [{ id: "n1", loc: "HK2", from: "08:00", to: "12:00", content: "Khoan HK2", note: "" }, { id: "n2", loc: "HK2", from: "13:00", to: "17:00", content: "Khoan HK2", note: "" }] },
+     photos: Array.from({ length: Number(new URLSearchParams(location.search).get("photos") ?? 5) }, (_, i) => ({ id: `p${i}`, dKey: "2026-12-05", order: i, caption: ["Toolbox meeting", "Install casing", "SPT Sample", "UD Sample", "Borehole Termination", "Borehole coordinate"][i % 6],
+       image: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="hsl(${i * 50},45%,60%)"/><text x="200" y="160" font-size="40" text-anchor="middle" fill="#fff">Ảnh ${i + 1}</text></svg>`)}` })),
+-    config: { showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
++    config: { sectionOrder: (new URLSearchParams(location.search).get("order") ?? "").split(",").filter(Boolean) as never, autoFill: new URLSearchParams(location.search).get("fill") === "1", showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+   };
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index fddadfb..e318c56 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -220,6 +220,19 @@ const en: Record<TranslationKey, string> = {
+   "act.noPhotos": "No photos for this day yet.",
+   "act.uploading": "Uploading photos…",
+   "act.photoFail": "Could not upload the photo (too large or unreadable).",
++  "ord.title": "Order of report sections",
++  "ord.hint": "Use the arrows to reorder. Each table always stays on a single page (a table that does not fit moves to the next page).",
++  "ord.header": "Logo & project info",
++  "ord.bar": "Progress bar",
++  "ord.progress": "Progress table",
++  "ord.plan": "Next-day plan & notes",
++  "ord.layout": "Survey area layout",
++  "ord.work": "Today's work log",
++  "ord.next": "Tomorrow's planned work",
++  "ord.photos": "Activity photos",
++  "ord.off": "(off)",
++  "ord.autoFill": "Auto-fill gaps",
++  "ord.autoFillHint": "If a table does not fit the space left on a page, pull a smaller later table up to fill it (may change the order).",
+   "act.photoDenied": "Could not save photo: permission denied. Publish the latest Firestore Rules (firebase/firestore.rules) in Firebase Console.",
+   "act.todayWork": "Today's work",
+   "act.nextWork": "Planned work for tomorrow",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 6782bc1..bc5fab8 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -229,6 +229,19 @@ const vi = {
+   "act.noPhotos": "Chưa có ảnh nào cho ngày này.",
+   "act.uploading": "Đang tải ảnh…",
+   "act.photoFail": "Không tải được ảnh (quá lớn hoặc không đọc được).",
++  "ord.title": "Thứ tự các mục trong báo cáo",
++  "ord.hint": "Dùng mũi tên để đổi vị trí. Mỗi bảng luôn nằm trọn trong một trang (bảng nào không vừa chỗ trống sẽ chuyển sang trang mới).",
++  "ord.header": "Logo & thông tin dự án",
++  "ord.bar": "Thanh tiến độ",
++  "ord.progress": "Bảng tiến độ",
++  "ord.plan": "Kế hoạch ngày tiếp theo & ghi chú",
++  "ord.layout": "Mặt bằng khu vực khảo sát",
++  "ord.work": "Nhật trình công việc hôm nay",
++  "ord.next": "Kế hoạch công việc dự kiến ngày mai",
++  "ord.photos": "Hình ảnh hoạt động trong ngày",
++  "ord.off": "(đang tắt)",
++  "ord.autoFill": "Tự lấp chỗ trống",
++  "ord.autoFillHint": "Nếu một bảng không vừa phần trống cuối trang, kéo bảng nhỏ phía sau lên lấp chỗ trống (có thể làm đổi thứ tự).",
+   "act.photoDenied": "Không lưu được ảnh: thiếu quyền. Hãy publish lại Firestore Rules (firebase/firestore.rules) trong Firebase Console.",
+   "act.todayWork": "Công việc hôm nay",
+   "act.nextWork": "Công việc dự kiến ngày mai",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index ac30344..a658f09 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -21,6 +21,7 @@ import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/share
+ import { saveNextDayPlan } from "@/modules/projects/data";
+ import type { TranslationKey } from "@/i18n";
+ import { makeReportT, resolveReportLang } from "./reportLang";
++import { SectionOrder } from "./SectionOrder";
+ import { ActivityPanel } from "./ActivityPanel";
+ import { ReportDocument, buildSummaryText, type ReportData } from "./ReportDocument";
+ import { SignaturePad } from "./SignaturePad";
+@@ -247,6 +248,7 @@ export default function DailyReportPage() {
+               <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
+               <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
+             </label>
++            <SectionOrder cfg={c} setCfg={setCfg} ro={ro} />
+             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
+             <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
+             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
+@@ -255,6 +257,7 @@ export default function DailyReportPage() {
+           <div className="rounded-lg border border-line p-3">
+             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+               <span className="font-semibold text-fg">{t("rp.nextPlan")} — {displayDate(dKey)}</span>
++              <label className="flex cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[var(--c-accent)]" checked={c.showPlan !== false} disabled={ro} onChange={(e) => setCfg({ showPlan: e.target.checked })} />{t("act.showInReport")}</label>
+               <select className="ctl !h-8 !w-auto max-w-[220px] text-sm" value="" disabled={ro} aria-label={t("rp.nextPlanTemplates")}
+                 onChange={(e) => { const k = e.target.value as TranslationKey; if (!k) return; const next = plan ? `${plan}\n${phraseFor(k)}` : phraseFor(k); setPlan(next); void savePlan(next); }}>
+                 <option value="">{t("rp.nextPlanTemplates")}</option>
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index a88de05..c867de5 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -1,9 +1,9 @@
+ import { Fragment, useMemo } from "react";
+-import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta, WorkRow } from "@/types";
++import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta, ReportSectionId, WorkRow } from "@/types";
+ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
+-import { PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
++import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+ import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+ import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+ 
+@@ -25,30 +25,29 @@ export interface FlowData { flow: FlowItem[]; geo: ProgressRow[]; topo: Progress
+ export function buildFlow(d: ReportData): FlowData {
+   const geo = d.rows.filter((r) => r.kind === "soil");
+   const topo = d.rows.filter((r) => r.kind === "survey");
+-  const flow: FlowItem[] = [];
+-  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
+-  if (geo.length) { flow.push({ t: "head", table: "geo" }); geo.forEach((_, index) => flow.push({ t: "row", table: "geo", index })); flow.push({ t: "groupAvg", table: "geo" }); }
+   const bh = d.config.showBoreholeSummary ? geo : [];
+-  if (bh.length) { flow.push({ t: "head", table: "bh" }); bh.forEach((_, index) => flow.push({ t: "row", table: "bh", index })); flow.push({ t: "groupAvg", table: "bh" }); }
+-  if (topo.length) { flow.push({ t: "head", table: "topo" }); topo.forEach((_, index) => flow.push({ t: "row", table: "topo", index })); flow.push({ t: "groupAvg", table: "topo" }); }
+   const work = d.config.showTodayWork ? cleanRows(d.meta.workToday) : [];
+   const next = d.config.showNextWork ? cleanRows(d.meta.workNext) : [];
+-  for (const [table, rows] of [["work", work], ["next", next]] as const) {
+-    if (!rows.length) continue;
+-    flow.push({ t: "head", table });
+-    rows.forEach((r, index) => flow.push({ t: "row", table, index, units: workRowUnits(r) }));
+-    flow.push({ t: "groupAvg", table });
+-  }
+-  flow.push({ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) });
+   const photos = d.config.showPhotos ? (d.photos ?? []) : [];
+-  if (photos.length) {
+-    flow.push({ t: "head", table: "photo" });
+-    for (let index = 0; index * 2 < photos.length; index++) flow.push({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS });
+-  }
+-  if (d.config.layoutImage) {
+-    const fixed = LAYOUT_OVERHEAD_MM + SIGNATURE_MM;
+-    flow.push({ t: "block", name: "layout", units: (fixed + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (fixed + LAYOUT_MIN_MM) / MM_PER_UNIT });
+-  } else flow.push({ t: "block", name: "signature", units: 10 });
++  const table = (name: "geo" | "bh" | "topo" | "work" | "next", n: number, units?: (i: number) => number): FlowItem[] => {
++    if (!n) return [];
++    const f: FlowItem[] = [{ t: "head", table: name }];
++    for (let index = 0; index < n; index++) f.push({ t: "row", table: name, index, ...(units ? { units: units(index) } : {}) });
++    f.push({ t: "groupAvg", table: name });
++    return f;
++  };
++  const sections: Record<ReportSectionId, FlowItem[]> = {
++    progress: [...table("geo", geo.length), ...table("bh", bh.length), ...table("topo", topo.length)],
++    plan: d.config.showPlan === false ? [] : [{ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) }],
++    layout: d.config.layoutImage ? [{ t: "block", name: "layout", units: (LAYOUT_OVERHEAD_MM + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (LAYOUT_OVERHEAD_MM + LAYOUT_MIN_MM) / MM_PER_UNIT }] : [],
++    work: table("work", work.length, (i) => workRowUnits(work[i])),
++    next: table("next", next.length, (i) => workRowUnits(next[i])),
++    photos: photos.length ? [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(photos.length / 2) }, (_, index): FlowItem => ({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS }))] : [],
++  };
++  const flow: FlowItem[] = [];
++  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
++  for (const k of normalizeOrder(d.config.sectionOrder)) flow.push(...sections[k]);
++  flow.push({ t: "block", name: "signature", units: SIGNATURE_MM / MM_PER_UNIT + 1 });
+   return { flow, geo, topo, bh, work, next, photos };
+ }
+ 
+@@ -293,7 +292,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan"
+   if (name === "signature") return <Signature d={d} />;
+   if (name === "layout") {
+     const want = d.config.layoutHeightMm ?? 150;
+-    const h = fitUnits ? Math.max(LAYOUT_MIN_MM, Math.min(want, Math.floor(fitUnits * MM_PER_UNIT - LAYOUT_OVERHEAD_MM - SIGNATURE_MM))) : want;
++    const h = fitUnits ? Math.max(LAYOUT_MIN_MM, Math.min(want, Math.floor(fitUnits * MM_PER_UNIT - LAYOUT_OVERHEAD_MM))) : want;
+     return (
+       <div style={{ marginTop: "3mm", breakInside: "avoid" }}>
+         <div className="rpt-sec">{t("rp.sectionLayout")}</div>
+@@ -301,8 +300,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan"
+           <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
+         </div>
+         <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
+-        <Signature d={d} />
+-      </div>
++        </div>
+     );
+   }
+   if (name === "plan") return (
+@@ -317,7 +315,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan"
+ /** Toàn bộ báo cáo: các trang A4 nền trắng (không phụ thuộc theme). */
+ export function ReportDocument({ data: d }: { data: ReportData }) {
+   const { flow, geo, topo, bh, work, next, photos } = useMemo(() => buildFlow(d), [d]);
+-  const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0)), [flow, d.lang]);
++  const pages = useMemo(() => paginate(flow, HEADER_UNITS + (d.lang === "both" ? 1 : 0), !!d.config.autoFill), [flow, d.lang, d.config.autoFill]);
+   const total = pages.length;
+ 
+   const renderPage = (items: PageItem[]) => {
+diff --git a/src/modules/daily-report/SectionOrder.tsx b/src/modules/daily-report/SectionOrder.tsx
+new file mode 100644
+index 0000000..9be28e9
+--- /dev/null
++++ b/src/modules/daily-report/SectionOrder.tsx
+@@ -0,0 +1,44 @@
++import { ArrowDown, ArrowUp } from "lucide-react";
++import type { ReportConfig, ReportSectionId } from "@/types";
++import { useT } from "@/app/providers/LanguageProvider";
++import type { TranslationKey } from "@/i18n";
++import { normalizeOrder } from "./activity";
++
++const LABEL: Record<ReportSectionId, TranslationKey> = {
++  progress: "ord.progress", plan: "ord.plan", layout: "ord.layout", work: "ord.work", next: "ord.next", photos: "ord.photos",
++};
++
++/** Thứ tự các mục trong báo cáo (mũi tên lên/xuống) + tuỳ chọn tự lấp chỗ trống. Logo/thông tin dự án và thanh tiến độ luôn ở đầu. */
++export function SectionOrder({ cfg, setCfg, ro }: { cfg: ReportConfig; setCfg: (p: Partial<ReportConfig>) => void; ro?: boolean }) {
++  const { t } = useT();
++  const order = normalizeOrder(cfg.sectionOrder);
++  const on = (k: ReportSectionId) => k === "progress" ? true : k === "plan" ? cfg.showPlan !== false : k === "layout" ? !!cfg.layoutImage
++    : k === "work" ? !!cfg.showTodayWork : k === "next" ? !!cfg.showNextWork : !!cfg.showPhotos;
++  const move = (i: number, dir: -1 | 1) => {
++    const o = [...order]; const j = i + dir; if (j < 0 || j >= o.length) return;
++    [o[i], o[j]] = [o[j], o[i]]; setCfg({ sectionOrder: o });
++  };
++  return (
++    <div className="rounded-lg border border-line p-3 sm:col-span-2">
++      <div className="font-semibold text-fg">{t("ord.title")}</div>
++      <p className="mb-2 text-xs text-fg-muted">{t("ord.hint")}</p>
++      <ol className="space-y-1">
++        <li className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1.5 text-sm text-fg-muted"><span className="w-5 text-center">1</span>{t("ord.header")}</li>
++        <li className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1.5 text-sm text-fg-muted"><span className="w-5 text-center">2</span>{t("ord.bar")}</li>
++        {order.map((k, i) => (
++          <li key={k} className="flex items-center gap-2 rounded-md border border-line px-2 py-1.5 text-sm">
++            <span className="w-5 text-center text-fg-muted">{i + 3}</span>
++            <span className={`min-w-0 flex-1 ${on(k) ? "font-medium text-fg" : "text-fg-muted line-through"}`}>{t(LABEL[k])}</span>
++            {!on(k) && <span className="text-xs text-fg-muted">{t("ord.off")}</span>}
++            <button type="button" className="icon-btn" disabled={ro || i === 0} aria-label={t("act.moveUp")} onClick={() => move(i, -1)}><ArrowUp size={16} /></button>
++            <button type="button" className="icon-btn" disabled={ro || i === order.length - 1} aria-label={t("act.moveDown")} onClick={() => move(i, 1)}><ArrowDown size={16} /></button>
++          </li>
++        ))}
++      </ol>
++      <label className="mt-3 flex cursor-pointer items-start gap-2">
++        <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!cfg.autoFill} disabled={ro} onChange={(e) => setCfg({ autoFill: e.target.checked })} />
++        <span><span className="font-semibold text-fg">{t("ord.autoFill")}</span><span className="block text-xs text-fg-muted">{t("ord.autoFillHint")}</span></span>
++      </label>
++    </div>
++  );
++}
+diff --git a/src/modules/daily-report/activity.ts b/src/modules/daily-report/activity.ts
+index c4d5663..a9c65c7 100644
+--- a/src/modules/daily-report/activity.ts
++++ b/src/modules/daily-report/activity.ts
+@@ -47,3 +47,13 @@ export const MAX_PHOTOS = 24;
+ 
+ export const PHOTO_PRESETS = ["Toolbox meeting", "Install casing", "UD Sample", "D Sample", "SPT Sample", "SPT Test", "VST Test", "Borehole Termination", "Borehole coordinate"] as const;
+ export const newId = () => Math.random().toString(36).slice(2, 10);
++
++import type { ReportSectionId } from "@/types";
++export const DEFAULT_ORDER: ReportSectionId[] = ["progress", "plan", "layout", "work", "next", "photos"];
++/** Thứ tự mục hợp lệ: giữ thứ tự đã lưu, bỏ mục lạ/trùng, thêm mục còn thiếu vào cuối. */
++export function normalizeOrder(o?: ReportSectionId[]): ReportSectionId[] {
++  const out: ReportSectionId[] = [];
++  for (const k of o ?? []) if (DEFAULT_ORDER.includes(k) && !out.includes(k)) out.push(k);
++  for (const k of DEFAULT_ORDER) if (!out.includes(k)) out.push(k);
++  return out;
++}
+diff --git a/src/modules/daily-report/paginate.test.ts b/src/modules/daily-report/paginate.test.ts
+index 3cc9d92..7c50ce8 100644
+--- a/src/modules/daily-report/paginate.test.ts
++++ b/src/modules/daily-report/paginate.test.ts
+@@ -63,3 +63,24 @@ describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
+     expect(pages[1][0]).toMatchObject({ item: { t: "head", table: "bh" }, continued: true });
+   });
+ });
++
++describe("mỗi bảng nằm trọn một trang + tự lấp chỗ trống", () => {
++  const tbl = (table: "geo" | "work" | "next", n: number): FlowItem[] => [{ t: "head", table }, ...Array.from({ length: n }, (_, index) => ({ t: "row", table, index }) as FlowItem)];
++  const tables = (pg: ReturnType<typeof paginate>) => pg.map((p) => p.filter((x) => x.item.t === "head" && !x.continued).map((x) => (x.item as { table: string }).table));
++  it("bảng vừa một trang không bị cắt: không đủ chỗ thì chuyển nguyên sang trang sau", () => {
++    const pg = paginate([...tbl("geo", 20), ...tbl("work", 20)]);
++    expect(pg).toHaveLength(2);
++    expect(tables(pg)).toEqual([["geo"], ["work"]]);
++    expect(pg[1].some((x) => x.continued)).toBe(false);
++  });
++  it("autoFill kéo bảng nhỏ phía sau lên lấp chỗ trống", () => {
++    const flow = [...tbl("geo", 20), ...tbl("work", 20), ...tbl("next", 3)];
++    expect(tables(paginate(flow))).toEqual([["geo"], ["work", "next"]]);
++    expect(tables(paginate(flow, 11, true))).toEqual([["geo", "next"], ["work"]]);
++  });
++  it("khối chữ ký luôn ở cuối, không bị kéo lên", () => {
++    const pg = paginate([...tbl("geo", 20), ...tbl("work", 20), { t: "block", name: "signature", units: 5 }], 11, true);
++    const last = pg[pg.length - 1];
++    expect(last[last.length - 1].item).toMatchObject({ t: "block", name: "signature" });
++  });
++});
+diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+index d2782ec..22fe3af 100644
+--- a/src/modules/daily-report/paginate.ts
++++ b/src/modules/daily-report/paginate.ts
+@@ -25,45 +25,86 @@ export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UN
+ /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
+ export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
+ 
+-export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS): PageItem[][] {
++interface Seg { items: FlowItem[]; fixed: boolean }
++
++/** Tách luồng thành các đoạn nguyên khối: mỗi bảng (tiêu đề + dòng + tổng) hoặc mỗi khối. */
++function toSegments(flow: FlowItem[]): Seg[] {
++  const segs: Seg[] = [];
++  for (const it of flow) {
++    if (it.t === "block") segs.push({ items: [it], fixed: it.name === "overall" || it.name === "signature" });
++    else if (it.t === "head" || !segs.length || segs[segs.length - 1].items[0].t === "block") segs.push({ items: [it], fixed: false });
++    else segs[segs.length - 1].items.push(it);
++  }
++  return segs;
++}
++
++const unitsOfItem = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : it.t === "row" ? it.units ?? ROW_UNITS : ROW_UNITS;
++const segUnits = (s: Seg) => s.items.reduce((a, it) => a + unitsOfItem(it), 0);
++/** Chỗ tối thiểu một đoạn cần để đặt nguyên khối (khối layout có thể thu nhỏ). */
++const segMin = (s: Seg) => { const f = s.items[0]; return f.t === "block" && f.minUnits ? f.minUnits : segUnits(s); };
++
++/**
++ * Chia trang. Quy tắc: mỗi bảng/khối nằm trọn trong MỘT trang (nếu vừa một trang); bảng dài hơn một trang mới được cắt,
++ * khi đó lặp lại tiêu đề cột. autoFill: khi đoạn kế tiếp không vừa chỗ trống, kéo đoạn nhỏ phía sau lên lấp chỗ trống.
++ */
++export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS, autoFill = false): PageItem[][] {
+   const pages: PageItem[][] = [[]];
+   let used = headerUnits;
+-  let openTable: TableKind | null = null; // bảng đang mở ở trang hiện tại
+-
+-  const newPage = () => { pages.push([]); used = 0; openTable = null; };
++  const newPage = () => { pages.push([]); used = 0; };
+   const cur = () => pages[pages.length - 1];
+-  const unitsOf = (it: FlowItem) => it.t === "head" ? headUnits(it.table) : it.t === "block" ? it.units : it.t === "row" ? it.units ?? ROW_UNITS : ROW_UNITS;
++  const queue = toSegments(flow);
+ 
+-  for (let i = 0; i < flow.length; i++) {
+-    const it = flow[i];
+-    if (it.t === "head") {
+-      // Giữ tiêu đề cùng ít nhất 1 dòng dữ liệu
+-      const nx = flow[i + 1];
+-      const firstRow = nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS;
+-      if (used + headUnits(it.table) + firstRow > PAGE_CAPACITY) newPage();
+-      cur().push({ item: it }); used += headUnits(it.table); openTable = it.table;
+-    } else if (it.t === "row" || it.t === "groupAvg") {
+-      const need = unitsOf(it) + (it.t === "groupAvg" ? 0 : 0);
+-      if (used + need > PAGE_CAPACITY) {
+-        newPage();
+-        cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table); openTable = it.table;
+-      }
+-      cur().push({ item: it }); used += need;
+-    } else {
+-      if (used + it.units <= PAGE_CAPACITY) {
+-        cur().push({ item: it }); used += it.units;
+-      } else if (it.minUnits && used + it.minUnits <= PAGE_CAPACITY) {
+-        // Còn chỗ cho bản thu nhỏ -> dồn lên trang hiện tại thay vì bỏ trống
+-        const fit = PAGE_CAPACITY - used;
+-        cur().push({ item: it, fitUnits: fit }); used += fit;
+-      } else {
+-        newPage();
+-        cur().push({ item: it }); used += Math.min(it.units, PAGE_CAPACITY);
++  const placeWhole = (seg: Seg) => {
++    const f = seg.items[0];
++    if (f.t === "block") {
++      if (used + f.units <= PAGE_CAPACITY) { cur().push({ item: f }); used += f.units; }
++      else if (f.minUnits && used + f.minUnits <= PAGE_CAPACITY) { const fit = PAGE_CAPACITY - used; cur().push({ item: f, fitUnits: fit }); used += fit; }
++      else { cur().push({ item: f }); used += Math.min(f.units, PAGE_CAPACITY); }
++      return;
++    }
++    for (const it of seg.items) { cur().push({ item: it }); used += unitsOfItem(it); }
++  };
++
++  /** Bảng cao hơn một trang: cắt theo dòng, lặp tiêu đề cột, không để tiêu đề mồ côi. */
++  const placeSplit = (seg: Seg) => {
++    seg.items.forEach((it, i) => {
++      if (it.t === "head") {
++        const nx = seg.items[i + 1];
++        const firstRow = nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS;
++        if (used + headUnits(it.table) + firstRow > PAGE_CAPACITY) newPage();
++        cur().push({ item: it }); used += headUnits(it.table);
++      } else if (it.t === "row" || it.t === "groupAvg") {
++        const need = unitsOfItem(it);
++        if (used + need > PAGE_CAPACITY) {
++          newPage();
++          cur().push({ item: { t: "head", table: it.table }, continued: true }); used += contUnits(it.table);
++        }
++        cur().push({ item: it }); used += need;
+       }
+-      openTable = null;
++    });
++  };
++
++  while (queue.length) {
++    const seg = queue.shift()!;
++    const f = seg.items[0];
++    const tooTall = f.t !== "block" && segUnits(seg) > PAGE_CAPACITY;
++    if (tooTall) {
++      // Bảng dài: nếu trang hiện tại còn quá ít chỗ thì mở trang mới cho gọn
++      const nx = seg.items[1];
++      const need = headUnits((f as { table: TableKind }).table) + (nx && nx.t === "row" ? nx.units ?? ROW_UNITS : ROW_UNITS);
++      if (used + need > PAGE_CAPACITY) newPage();
++      placeSplit(seg);
++      continue;
++    }
++    // Chưa đủ chỗ trên trang hiện tại -> (tuỳ chọn) kéo đoạn nhỏ phía sau lên lấp, sau cùng mới sang trang mới
++    while (used + segMin(seg) > PAGE_CAPACITY && used > 0) {
++      const room = PAGE_CAPACITY - used;
++      const k = autoFill ? queue.findIndex((q) => !q.fixed && segUnits(q) <= room && !(q.items[0].t !== "block" && segUnits(q) > PAGE_CAPACITY)) : -1;
++      if (k < 0) { newPage(); break; }
++      placeWhole(queue.splice(k, 1)[0]);
+     }
++    placeWhole(seg);
+   }
+-  void openTable;
+   return pages;
+ }
+ 
+diff --git a/src/types/index.ts b/src/types/index.ts
+index d4a6fac..6166c83 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -111,9 +111,14 @@ export interface ReportConfig {
+   showPhotos?: boolean; // bảng ảnh hoạt động
+   showTodayWork?: boolean; // bảng công việc hôm nay
+   showNextWork?: boolean; // bảng công việc ngày mai
++  showPlan?: boolean; // bảng kế hoạch ngày tiếp theo & ghi chú (mặc định bật)
++  sectionOrder?: ReportSectionId[]; // thứ tự các mục trong báo cáo
++  autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
+   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
+   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
+ }
+ 
++export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";
++
+ /** Logo + tên công ty dùng chung mọi báo cáo: settings/company */
+ export interface CompanySettings { nameVi?: string; nameEn?: string; logo?: string }
