@@ -1,3 +1,4 @@
+import { Collapsible } from "@/components/ui/Collapsible";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { ReportConfig, ReportSectionId } from "@/types";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -19,8 +20,7 @@ export function SectionOrder({ cfg, setCfg, ro }: { cfg: ReportConfig; setCfg: (
     [o[i], o[j]] = [o[j], o[i]]; setCfg({ sectionOrder: o });
   };
   return (
-    <div className="rounded-lg border border-line p-3 sm:col-span-2">
-      <div className="font-semibold text-fg">{t("ord.title")}</div>
+    <Collapsible id="report-order" className="sm:col-span-2" title={t("ord.title")} summary={t("ord.summary", { n: order.length })}>
       <p className="mb-2 text-xs text-fg-muted">{t("ord.hint")}</p>
       <ol className="space-y-1">
         <li className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1.5 text-sm text-fg-muted"><span className="w-5 text-center">1</span>{t("ord.header")}</li>
@@ -39,6 +39,6 @@ export function SectionOrder({ cfg, setCfg, ro }: { cfg: ReportConfig; setCfg: (
         <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!cfg.autoFill} disabled={ro} onChange={(e) => setCfg({ autoFill: e.target.checked })} />
         <span><span className="font-semibold text-fg">{t("ord.autoFill")}</span><span className="block text-xs text-fg-muted">{t("ord.autoFillHint")}</span></span>
       </label>
-    </div>
+    </Collapsible>
   );
 }

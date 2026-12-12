@@ -1,0 +1,226 @@
+diff --git a/src/components/ui/Collapsible.tsx b/src/components/ui/Collapsible.tsx
+new file mode 100644
+index 0000000..358a48f
+--- /dev/null
++++ b/src/components/ui/Collapsible.tsx
+@@ -0,0 +1,28 @@
++import { useState, type ReactNode } from "react";
++import { ChevronDown } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++
++const KEY = (id: string) => `haic.collapsed.${id}`;
++const read = (id: string) => { try { return localStorage.getItem(KEY(id)) === "1"; } catch { return false; } };
++const write = (id: string, v: boolean) => { try { v ? localStorage.setItem(KEY(id), "1") : localStorage.removeItem(KEY(id)); } catch { /* bỏ qua */ } };
++
++/** Khung có thể thu gọn. Tiêu đề (và `extra`, ví dụ nút bật/tắt) luôn hiện; nội dung ẩn khi thu gọn. Trạng thái nhớ theo trình duyệt. */
++export function Collapsible({ id, title, summary, extra, children, className = "" }: { id: string; title: ReactNode; summary?: ReactNode; extra?: ReactNode; children: ReactNode; className?: string }) {
++  const { t } = useT();
++  const [closed, setClosed] = useState(() => read(id));
++  const toggle = () => setClosed((c) => { write(id, !c); return !c; });
++  return (
++    <section className={`rounded-lg border border-line p-3 ${className}`}>
++      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
++        <button type="button" onClick={toggle} aria-expanded={!closed} title={closed ? t("ui.expand") : t("ui.collapse")}
++          className="flex min-w-[12rem] flex-1 items-center gap-1.5 rounded text-left font-semibold text-fg">
++          <ChevronDown size={18} className={`shrink-0 text-muted transition-transform ${closed ? "-rotate-90" : ""}`} />
++          <span className="min-w-0">{title}</span>
++          {closed && summary != null && <span className="ml-1 truncate text-xs font-normal text-muted">· {summary}</span>}
++        </button>
++        {extra}
++      </div>
++      {!closed && <div className="mt-2">{children}</div>}
++    </section>
++  );
++}
+diff --git a/src/components/ui/Display.tsx b/src/components/ui/Display.tsx
+index 23f711b..12ce0b0 100644
+--- a/src/components/ui/Display.tsx
++++ b/src/components/ui/Display.tsx
+@@ -65,7 +65,17 @@ export function PageHeader({ title, actions, subtitle }: { title: string; action
+   );
+ }
+ 
+-export function Tabs<T extends string>({ tabs, value, onChange, compact }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; compact?: boolean }) {
++export function Tabs<T extends string>({ tabs, value, onChange, compact, fit }: { tabs: { id: T; label: string; icon?: ReactNode }[]; value: T; onChange: (v: T) => void; compact?: boolean; fit?: boolean }) {
++  if (fit) return (
++    <div role="tablist" className="flex border-b border-line">
++      {tabs.map((tb) => (
++        <button key={tb.id} role="tab" aria-selected={value === tb.id} onClick={() => onChange(tb.id)}
++          className={`flex min-w-0 flex-1 flex-col items-center justify-start gap-1 border-b-2 px-0.5 py-2 text-center text-[11.5px] font-semibold leading-tight transition-colors sm:text-xs ${value === tb.id ? "border-accent text-accent" : "border-transparent text-muted hover:text-fg"}`}>
++          {tb.icon}<span className="w-full break-words">{tb.label}</span>
++        </button>
++      ))}
++    </div>
++  );
+   return (
+     <div role="tablist" className="flex overflow-x-auto border-b border-line">
+       {tabs.map((tb) => (
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 9b662c2..a47347b 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -1,4 +1,8 @@
+ // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
++import { ActivityPanel } from "@/modules/daily-report/ActivityPanel";
++import { SectionOrder } from "@/modules/daily-report/SectionOrder";
++import { Tabs } from "@/components/ui/Display";
++import type { ReportConfig as RC, ReportMeta as RM } from "@/types";
+ import { ProjectCharts } from "@/modules/projects/ProjectCharts";
+ import { SearchPicker } from "@/components/ui/SearchPicker";
+ import { useEffect, useState } from "react";
+@@ -57,6 +61,7 @@ function PickerDemo() {
+ }
+ 
+ export function Harness({ mode }: { mode: string }) {
++  if (mode === "editor") return <FeedbackProvider><div className="mx-auto max-w-md p-2"><EditorDemo /></div></FeedbackProvider>;
+   if (mode === "charts") return <div className="mx-auto max-w-6xl p-3"><ChartsDemo /></div>;
+   if (mode === "picker") return <PickerDemo />;
+   const { t } = useT();
+@@ -113,3 +118,19 @@ function ChartsDemo() {
+   const rows = buildRows(bhs, [], "2026-11-21", () => "", (u) => u);
+   return <ProjectCharts rows={rows} boreholes={bhs} />;
+ }
++
++function EditorDemo() {
++  const { t } = useT();
++  const [tab, setTab] = useState("activity");
++  const [cfg, setCfg] = useState<RC>({ showPhotos: true, showTodayWork: true });
++  const [meta, setMeta] = useState<RM>({ workToday: [{ id: "a", loc: "HK1", from: "08:00", to: "12:00", content: "Khoan HK1", note: "" }] } as RM);
++  return (
++    <div className="card flex flex-col">
++      <Tabs value={tab} onChange={setTab} fit tabs={[{ id: "info", label: t("rp.tabInfo") }, { id: "data", label: t("rp.tabData") }, { id: "activity", label: t("rp.tabActivity") }, { id: "layout", label: t("rp.tabLayout") }, { id: "sign", label: t("rp.tabSignature") }]} />
++      <div className="grid gap-4 p-3">
++        <SectionOrder cfg={cfg} setCfg={(p) => setCfg({ ...cfg, ...p })} />
++        <ActivityPanel projectId="x" dKey="2026-12-12" ro={false} meta={meta} setMeta={(p) => setMeta({ ...meta, ...p })} cfg={cfg} setCfg={(p) => setCfg({ ...cfg, ...p })} photos={[]} photosLoading={false} boreholes={["HK1"]} />
++      </div>
++    </div>
++  );
++}
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index d7db85f..8615c22 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -220,6 +220,11 @@ const en: Record<TranslationKey, string> = {
+   "act.noPhotos": "No photos for this day yet.",
+   "act.uploading": "Uploading photos…",
+   "act.photoFail": "Could not upload the photo (too large or unreadable).",
++  "ui.collapse": "Collapse",
++  "ui.expand": "Expand",
++  "act.summaryPhotos": "{n} photos",
++  "act.summaryRows": "{n} rows · {m} min",
++  "ord.summary": "{n} sections",
+   "chart.status": "Item status",
+   "chart.timeline": "Drilling volume by day",
+   "chart.byItem": "Progress by item",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 2616fb2..29ed450 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -229,6 +229,11 @@ const vi = {
+   "act.noPhotos": "Chưa có ảnh nào cho ngày này.",
+   "act.uploading": "Đang tải ảnh…",
+   "act.photoFail": "Không tải được ảnh (quá lớn hoặc không đọc được).",
++  "ui.collapse": "Thu gọn",
++  "ui.expand": "Mở rộng",
++  "act.summaryPhotos": "{n} ảnh",
++  "act.summaryRows": "{n} dòng · {m} phút",
++  "ord.summary": "{n} mục",
+   "chart.status": "Trạng thái hạng mục",
+   "chart.timeline": "Khối lượng khoan theo ngày",
+   "chart.byItem": "Tiến độ từng hạng mục",
+diff --git a/src/modules/daily-report/ActivityPanel.tsx b/src/modules/daily-report/ActivityPanel.tsx
+index 6b5d8d3..872d4b8 100644
+--- a/src/modules/daily-report/ActivityPanel.tsx
++++ b/src/modules/daily-report/ActivityPanel.tsx
+@@ -1,4 +1,5 @@
+ import { useRef, useState } from "react";
++import { Collapsible } from "@/components/ui/Collapsible";
+ import { ArrowDown, ArrowUp, Coffee, Copy, ImagePlus, Plus, Trash2 } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+@@ -53,11 +54,8 @@ function PhotosSection({ projectId, dKey, ro, cfg, setCfg, photos, loading }: Pi
+   const move = (i: number, dir: -1 | 1) => { const a = sorted[i], b = sorted[i + dir]; if (a && b) void photoApi.swapOrder(projectId, a, b).catch((e) => { console.warn(e); toast("error", t("common.error")); }); };
+ 
+   return (
+-    <section className="rounded-lg border border-line p-3">
+-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+-        <h3 className="font-semibold text-fg">{t("act.photos")}</h3>
+-        <Toggle checked={!!cfg.showPhotos} disabled={ro} onChange={(v) => setCfg({ showPhotos: v })} label={t("act.showInReport")} />
+-      </div>
++    <Collapsible id="act-photos" title={t("act.photos")} summary={t("act.summaryPhotos", { n: sorted.length })}
++      extra={<Toggle checked={!!cfg.showPhotos} disabled={ro} onChange={(v) => setCfg({ showPhotos: v })} label={t("act.showInReport")} />}>
+       <p className="mb-2 text-xs text-muted">{t("act.photosHint")} {t("act.photoLimit", { n: MAX_PHOTOS })}</p>
+       {!ro && (
+         <div className="mb-3">
+@@ -88,7 +86,7 @@ function PhotosSection({ projectId, dKey, ro, cfg, setCfg, photos, loading }: Pi
+           </li>
+         ))}</ul>
+       )}
+-    </section>
++    </Collapsible>
+   );
+ }
+ 
+@@ -109,11 +107,8 @@ function WorkSection({ title, rows, onChange, show, onShow, ro, boreholes, listI
+   };
+   const total = totalMinutes(rows);
+   return (
+-    <section className="rounded-lg border border-line p-3">
+-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+-        <h3 className="font-semibold text-fg">{title}</h3>
+-        <Toggle checked={show} disabled={ro} onChange={onShow} label={t("act.showInReport")} />
+-      </div>
++    <Collapsible id={listId} title={title} summary={t("act.summaryRows", { n: rows.length, m: total })}
++      extra={<Toggle checked={show} disabled={ro} onChange={onShow} label={t("act.showInReport")} />}>
+       <p className="mb-2 text-xs text-muted">{t("act.workHint")}</p>
+       <datalist id={listId}>{boreholes.map((b) => <option key={b} value={b} />)}</datalist>
+       <ul className="grid gap-2">{rows.map((r) => {
+@@ -143,7 +138,7 @@ function WorkSection({ title, rows, onChange, show, onShow, ro, boreholes, listI
+         </div>
+       )}
+       {ro && <p className="mt-2 text-right text-sm font-semibold tabular-nums text-fg">{t("act.total", { n: total })}</p>}
+-    </section>
++    </Collapsible>
+   );
+ }
+ 
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index a658f09..079c46a 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -231,7 +231,7 @@ export default function DailyReportPage() {
+         { id: "activity", label: t("rp.tabActivity"), icon: <Camera size={16} /> },
+         { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
+         { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
+-      ]} compact />
++      ]} fit />
+       <div className="flex flex-col gap-4 p-3">
+         {editTab === "data" && <DataEntryPanel project={project} dKey={dKey} writable={writable} actor={actor} bhs={bhs} svs={svs} rows={rows} />}
+ 
+diff --git a/src/modules/daily-report/SectionOrder.tsx b/src/modules/daily-report/SectionOrder.tsx
+index 9be28e9..ad30614 100644
+--- a/src/modules/daily-report/SectionOrder.tsx
++++ b/src/modules/daily-report/SectionOrder.tsx
+@@ -1,3 +1,4 @@
++import { Collapsible } from "@/components/ui/Collapsible";
+ import { ArrowDown, ArrowUp } from "lucide-react";
+ import type { ReportConfig, ReportSectionId } from "@/types";
+ import { useT } from "@/app/providers/LanguageProvider";
+@@ -19,8 +20,7 @@ export function SectionOrder({ cfg, setCfg, ro }: { cfg: ReportConfig; setCfg: (
+     [o[i], o[j]] = [o[j], o[i]]; setCfg({ sectionOrder: o });
+   };
+   return (
+-    <div className="rounded-lg border border-line p-3 sm:col-span-2">
+-      <div className="font-semibold text-fg">{t("ord.title")}</div>
++    <Collapsible id="report-order" className="sm:col-span-2" title={t("ord.title")} summary={t("ord.summary", { n: order.length })}>
+       <p className="mb-2 text-xs text-fg-muted">{t("ord.hint")}</p>
+       <ol className="space-y-1">
+         <li className="flex items-center gap-2 rounded-md bg-surface-2 px-2 py-1.5 text-sm text-fg-muted"><span className="w-5 text-center">1</span>{t("ord.header")}</li>
+@@ -39,6 +39,6 @@ export function SectionOrder({ cfg, setCfg, ro }: { cfg: ReportConfig; setCfg: (
+         <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!cfg.autoFill} disabled={ro} onChange={(e) => setCfg({ autoFill: e.target.checked })} />
+         <span><span className="font-semibold text-fg">{t("ord.autoFill")}</span><span className="block text-xs text-fg-muted">{t("ord.autoFillHint")}</span></span>
+       </label>
+-    </div>
++    </Collapsible>
+   );
+ }

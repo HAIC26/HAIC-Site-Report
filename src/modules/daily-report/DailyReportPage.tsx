@@ -231,7 +231,7 @@ export default function DailyReportPage() {
         { id: "activity", label: t("rp.tabActivity"), icon: <Camera size={16} /> },
         { id: "layout", label: t("rp.tabLayout"), icon: <MapIcon size={16} /> },
         { id: "sign", label: t("rp.tabSignature"), icon: <PenLine size={16} /> },
-      ]} compact />
+      ]} fit />
       <div className="flex flex-col gap-4 p-3">
         {editTab === "data" && <DataEntryPanel project={project} dKey={dKey} writable={writable} actor={actor} bhs={bhs} svs={svs} rows={rows} />}
 

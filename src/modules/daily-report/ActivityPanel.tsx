@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Collapsible } from "@/components/ui/Collapsible";
 import { ArrowDown, ArrowUp, Coffee, Copy, ImagePlus, Plus, Trash2 } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
@@ -53,11 +54,8 @@ function PhotosSection({ projectId, dKey, ro, cfg, setCfg, photos, loading }: Pi
   const move = (i: number, dir: -1 | 1) => { const a = sorted[i], b = sorted[i + dir]; if (a && b) void photoApi.swapOrder(projectId, a, b).catch((e) => { console.warn(e); toast("error", t("common.error")); }); };
 
   return (
-    <section className="rounded-lg border border-line p-3">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-fg">{t("act.photos")}</h3>
-        <Toggle checked={!!cfg.showPhotos} disabled={ro} onChange={(v) => setCfg({ showPhotos: v })} label={t("act.showInReport")} />
-      </div>
+    <Collapsible id="act-photos" title={t("act.photos")} summary={t("act.summaryPhotos", { n: sorted.length })}
+      extra={<Toggle checked={!!cfg.showPhotos} disabled={ro} onChange={(v) => setCfg({ showPhotos: v })} label={t("act.showInReport")} />}>
       <p className="mb-2 text-xs text-muted">{t("act.photosHint")} {t("act.photoLimit", { n: MAX_PHOTOS })}</p>
       {!ro && (
         <div className="mb-3">
@@ -88,7 +86,7 @@ function PhotosSection({ projectId, dKey, ro, cfg, setCfg, photos, loading }: Pi
           </li>
         ))}</ul>
       )}
-    </section>
+    </Collapsible>
   );
 }
 
@@ -109,11 +107,8 @@ function WorkSection({ title, rows, onChange, show, onShow, ro, boreholes, listI
   };
   const total = totalMinutes(rows);
   return (
-    <section className="rounded-lg border border-line p-3">
-      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-semibold text-fg">{title}</h3>
-        <Toggle checked={show} disabled={ro} onChange={onShow} label={t("act.showInReport")} />
-      </div>
+    <Collapsible id={listId} title={title} summary={t("act.summaryRows", { n: rows.length, m: total })}
+      extra={<Toggle checked={show} disabled={ro} onChange={onShow} label={t("act.showInReport")} />}>
       <p className="mb-2 text-xs text-muted">{t("act.workHint")}</p>
       <datalist id={listId}>{boreholes.map((b) => <option key={b} value={b} />)}</datalist>
       <ul className="grid gap-2">{rows.map((r) => {
@@ -143,7 +138,7 @@ function WorkSection({ title, rows, onChange, show, onShow, ro, boreholes, listI
         </div>
       )}
       {ro && <p className="mt-2 text-right text-sm font-semibold tabular-nums text-fg">{t("act.total", { n: total })}</p>}
-    </section>
+    </Collapsible>
   );
 }
 

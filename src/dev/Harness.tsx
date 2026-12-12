@@ -1,4 +1,8 @@
 // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
+import { ActivityPanel } from "@/modules/daily-report/ActivityPanel";
+import { SectionOrder } from "@/modules/daily-report/SectionOrder";
+import { Tabs } from "@/components/ui/Display";
+import type { ReportConfig as RC, ReportMeta as RM } from "@/types";
 import { ProjectCharts } from "@/modules/projects/ProjectCharts";
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import { useEffect, useState } from "react";
@@ -57,6 +61,7 @@ function PickerDemo() {
 }
 
 export function Harness({ mode }: { mode: string }) {
+  if (mode === "editor") return <FeedbackProvider><div className="mx-auto max-w-md p-2"><EditorDemo /></div></FeedbackProvider>;
   if (mode === "charts") return <div className="mx-auto max-w-6xl p-3"><ChartsDemo /></div>;
   if (mode === "picker") return <PickerDemo />;
   const { t } = useT();
@@ -112,4 +117,20 @@ function ChartsDemo() {
   }));
   const rows = buildRows(bhs, [], "2026-11-21", () => "", (u) => u);
   return <ProjectCharts rows={rows} boreholes={bhs} />;
+}
+
+function EditorDemo() {
+  const { t } = useT();
+  const [tab, setTab] = useState("activity");
+  const [cfg, setCfg] = useState<RC>({ showPhotos: true, showTodayWork: true });
+  const [meta, setMeta] = useState<RM>({ workToday: [{ id: "a", loc: "HK1", from: "08:00", to: "12:00", content: "Khoan HK1", note: "" }] } as RM);
+  return (
+    <div className="card flex flex-col">
+      <Tabs value={tab} onChange={setTab} fit tabs={[{ id: "info", label: t("rp.tabInfo") }, { id: "data", label: t("rp.tabData") }, { id: "activity", label: t("rp.tabActivity") }, { id: "layout", label: t("rp.tabLayout") }, { id: "sign", label: t("rp.tabSignature") }]} />
+      <div className="grid gap-4 p-3">
+        <SectionOrder cfg={cfg} setCfg={(p) => setCfg({ ...cfg, ...p })} />
+        <ActivityPanel projectId="x" dKey="2026-12-12" ro={false} meta={meta} setMeta={(p) => setMeta({ ...meta, ...p })} cfg={cfg} setCfg={(p) => setCfg({ ...cfg, ...p })} photos={[]} photosLoading={false} boreholes={["HK1"]} />
+      </div>
+    </div>
+  );
 }
