@@ -1,0 +1,97 @@
+diff --git a/firebase/firestore.rules b/firebase/firestore.rules
+index fc22799..df76753 100644
+--- a/firebase/firestore.rules
++++ b/firebase/firestore.rules
+@@ -58,7 +58,7 @@ service cloud.firestore {
+         allow create, update: if signedIn() && request.auth.uid == uid
+           && prefId == 'theme'
+           && request.resource.data.keys().hasOnly(['themeId', 'mode', 'accentColor', 'neonGlow', 'animations', 'gradients', 'updatedAt'])
+-          && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light', 'tva-archive', 'tva-terminal', 'ocean-deep', 'arctic-ice', 'crimson-night', 'rose-quartz', 'royal-gold', 'royal-gold-light', 'aurora', 'aurora-light', 'sunset-blaze', 'sunrise-light', 'prism-noir', 'prism-light', 'jade-emperor', 'jade-light', 'orchid-noir', 'orchid-light']
++          && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light', 'tva-archive', 'tva-terminal', 'ocean-deep', 'arctic-ice', 'crimson-night', 'rose-quartz', 'royal-gold', 'royal-gold-light', 'aurora', 'aurora-light', 'sunset-blaze', 'sunrise-light', 'prism-noir', 'prism-light', 'jade-emperor', 'jade-light', 'orchid-noir', 'orchid-light', 'steampunk-brass', 'steampunk-parchment', 'retro-synthwave', 'retro-pop-light', 'art-deco-noir', 'art-deco-ivory', 'retro-diner-night', 'retro-diner-light']
+           && request.resource.data.mode in ['light', 'dark']
+           && request.resource.data.accentColor in ['theme', 'blue', 'cyan', 'emerald', 'violet', 'pink', 'amber']
+           && request.resource.data.neonGlow is bool
+diff --git a/src/theme/themes.test.ts b/src/theme/themes.test.ts
+index f57eb77..cb63984 100644
+--- a/src/theme/themes.test.ts
++++ b/src/theme/themes.test.ts
+@@ -8,9 +8,9 @@ const lum = (hex: string) => {
+ const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+ 
+ describe("themes", () => {
+-  it("có 26 theme: 13 tối + 13 sáng, mỗi theme có cặp đối ứng ngược chế độ", () => {
+-    expect(THEMES).toHaveLength(26);
+-    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(13);
++  it("có 34 theme: 17 tối + 17 sáng, mỗi theme có cặp đối ứng ngược chế độ", () => {
++    expect(THEMES).toHaveLength(34);
++    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(17);
+     for (const t of THEMES) expect(themeById(t.pair)!.mode).not.toBe(t.mode);
+   });
+   it("mọi theme định nghĩa cùng một bộ CSS variables", () => {
+diff --git a/src/theme/themes.ts b/src/theme/themes.ts
+index 1edb7cb..3331ea4 100644
+--- a/src/theme/themes.ts
++++ b/src/theme/themes.ts
+@@ -9,7 +9,9 @@ export type ThemeId =
+   | "prism-noir" | "prism-light" | "jade-emperor" | "jade-light" | "orchid-noir" | "orchid-light"
+   | "tva-archive" | "tva-terminal" | "ocean-deep" | "arctic-ice" | "crimson-night" | "rose-quartz"
+   | "neon-cyberpunk" | "midnight-blue" | "matrix-green" | "royal-purple"
+-  | "clean-white" | "neon-cyber-light" | "emerald-light" | "lavender-light";
++  | "clean-white" | "neon-cyber-light" | "emerald-light" | "lavender-light"
++  | "steampunk-brass" | "steampunk-parchment" | "retro-synthwave" | "retro-pop-light"
++  | "art-deco-noir" | "art-deco-ivory" | "retro-diner-night" | "retro-diner-light";
+ /** "default" = giao diện gốc của app (themes.css), chỉ đổi sáng/tối. */
+ export type SkinId = ThemeId | "default";
+ export type AccentId = "theme" | "blue" | "cyan" | "emerald" | "violet" | "pink" | "amber";
+@@ -101,6 +103,11 @@ typeFor(["midnight-blue", "clean-white"], { head: sans("Inter"), body: sans("Int
+ typeFor(["matrix-green", "emerald-light"], { head: mono("JetBrains Mono"), body: sans("IBM Plex Sans"), stroke: 1.75, square: true }, ["JetBrains Mono:wght@500;700", "IBM Plex Sans:wght@400;500;600;700"]);
+ typeFor(["royal-purple", "lavender-light"], { head: serif("Merriweather"), body: sans("Source Sans 3"), stroke: 1.75 }, ["Merriweather:wght@400;700", "Source Sans 3:wght@400;600;700"]);
+ 
++typeFor(["steampunk-brass", "steampunk-parchment"], { head: serif("Playfair Display"), body: sans("Source Sans 3"), stroke: 2, square: true }, ["Playfair Display:wght@500;700", "Source Sans 3:wght@400;600;700"]);
++typeFor(["retro-synthwave", "retro-pop-light"], { head: sans("Lexend"), body: sans("Be Vietnam Pro"), stroke: 2.25 }, ["Lexend:wght@500;700", "Be Vietnam Pro:wght@400;500;600;700"]);
++typeFor(["art-deco-noir", "art-deco-ivory"], { head: sans("Montserrat"), body: sans("Inter"), stroke: 1.5, square: true }, ["Montserrat:wght@500;700", "Inter:wght@400;500;600;700"]);
++typeFor(["retro-diner-night", "retro-diner-light"], { head: sans("Nunito"), body: sans("Nunito"), stroke: 2, }, ["Nunito:wght@400;600;800"]);
++
+ const withType = (t: ThemeDef): ThemeDef => {
+   const y = THEME_TYPE[t.id];
+   if (!y) return t;
+@@ -219,6 +226,39 @@ const RAW_THEMES: ThemeDef[] = [
+     { bg: "#f7f4fc", bg2: "#ede8f7", card: "#ffffff", modal: "#ffffff", text: "#241a3d", text2: "#6b5f87", border: "#e0d8f0", accent: "#6d28d9", secondary: "#a78bfa", accent2: "#9333ea", header: "#4c1d95", sidebar: "#ffffff", input: "#ffffff", hover: "#f1ecfa", onAccent: "#ffffff", glow: "rgba(109,40,217,0.25)", ...OK_L },
+     ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"],
+     { sec: "#7c3aed", secText: "#ffffff", th: "#ede9fe", thText: "#4c1d95", line: "#c4b5fd", lineStrong: "#6d28d9", tint: "#f5f3ff", title: "#6d28d9", accent: "#9333ea", grad: ["#a78bfa", "#7c3aed", "#9333ea", "#ec4899"], track: "#ebe5f5" }),
++  // ---- Retro / steampunk / art deco ----
++  def("steampunk-brass", "dark", { vi: "Steampunk Brass", en: "Steampunk Brass" }, true, "steampunk-parchment",
++    { bg: "#14100c", bg2: "#1d1711", card: "#241c14", modal: "#2d2318", text: "#f1e2c6", text2: "#b39a74", border: "#4a3a26", accent: "#d9822b", secondary: "#4aa393", accent2: "#e6c15a", header: "#1a120a", sidebar: "#17110b", input: "#120d09", hover: "#302418", onAccent: "#1a0e03", glow: "rgba(217,130,43,0.4)", ...OK },
++    ["#8a4b12", "#d9822b", "#e6c15a", "#4aa393"],
++    { sec: "#3a2410", secText: "#f6e3bf", th: "#e9d3a6", thText: "#3a2410", line: "#a58455", lineStrong: "#5a3a18", tint: "#f8efdb", title: "#8f4d0e", accent: "#c46d1a", grad: ["#8a4b12", "#d9822b", "#e6c15a", "#4aa393"], track: "#eadfc6" }),
++  def("steampunk-parchment", "light", { vi: "Steampunk Parchment", en: "Steampunk Parchment" }, false, "steampunk-brass",
++    { bg: "#f1e6cf", bg2: "#e6d6b5", card: "#faf2df", modal: "#fdf8ea", text: "#2e2013", text2: "#6f5638", border: "#d0b98e", accent: "#9a4f10", secondary: "#2e7d6e", accent2: "#c98f1a", header: "#4a2f14", sidebar: "#f6ecd5", input: "#fdf8ea", hover: "#ebdcba", onAccent: "#ffffff", glow: "rgba(154,79,16,0.28)", ...OK_L },
++    ["#2e7d6e", "#c98f1a", "#9a4f10"],
++    { sec: "#7a3f0c", secText: "#ffffff", th: "#ead8ad", thText: "#3a2410", line: "#b79a68", lineStrong: "#7a3f0c", tint: "#f8efd9", title: "#8f4d0e", accent: "#b8620f", grad: ["#2e7d6e", "#c98f1a", "#9a4f10"], track: "#e8dcc0" }),
++  vivid(def("retro-synthwave", "dark", { vi: "Retro Synthwave", en: "Retro Synthwave" }, true, "retro-pop-light",
++    { bg: "#0d0720", bg2: "#150b30", card: "#1a0f3a", modal: "#221447", text: "#f4eaff", text2: "#a999d6", border: "#3b2a73", accent: "#ff3ea5", secondary: "#22d3ee", accent2: "#ffb347", header: "#12082b", sidebar: "#0f0826", input: "#0c061d", hover: "#251650", onAccent: "#1a0220", glow: "rgba(255,62,165,0.45)", ...OK },
++    ["#7c3aed", "#ff3ea5", "#ffb347", "#22d3ee"],
++    { sec: "#2a1060", secText: "#ffe3f5", th: "#f3d9ff", thText: "#2a1060", line: "#9b7bd8", lineStrong: "#4c1d95", tint: "#f8f0ff", title: "#b0197a", accent: "#d6268a", grad: ["#7c3aed", "#ff3ea5", "#ffb347", "#22d3ee"], track: "#ece4f7" })),
++  def("retro-pop-light", "light", { vi: "Retro Pop Light", en: "Retro Pop Light" }, false, "retro-synthwave",
++    { bg: "#fff4e6", bg2: "#ffe6cc", card: "#fffaf3", modal: "#ffffff", text: "#2b1445", text2: "#6b4f8f", border: "#f0cfae", accent: "#c0176f", secondary: "#0e8aa6", accent2: "#e8860c", header: "#4a1a7a", sidebar: "#fff1de", input: "#ffffff", hover: "#ffe9d0", onAccent: "#ffffff", glow: "rgba(192,23,111,0.28)", ...OK_L },
++    ["#7c3aed", "#c0176f", "#e8860c"],
++    { sec: "#5b21b6", secText: "#ffffff", th: "#ffe0f0", thText: "#4a1060", line: "#d08ab8", lineStrong: "#7a1a66", tint: "#fff0f7", title: "#a3125f", accent: "#c0176f", grad: ["#7c3aed", "#c0176f", "#e8860c"], track: "#f3e6ee" }),
++  def("art-deco-noir", "dark", { vi: "Art Deco Noir", en: "Art Deco Noir" }, true, "art-deco-ivory",
++    { bg: "#0b0b0d", bg2: "#121214", card: "#17171a", modal: "#1e1e22", text: "#f3ead3", text2: "#b2a687", border: "#3a3426", accent: "#c9a24a", secondary: "#1f9d8a", accent2: "#e3c878", header: "#09090a", sidebar: "#0e0e10", input: "#0d0d0f", hover: "#222226", onAccent: "#161004", glow: "rgba(201,162,74,0.38)", ...OK },
++    ["#8a6a1f", "#c9a24a", "#f0dc9a", "#1f9d8a"],
++    { sec: "#14110a", secText: "#f0dc9a", th: "#efe2bd", thText: "#2b2208", line: "#a8904e", lineStrong: "#4a3a10", tint: "#f8f3e3", title: "#7a5b0c", accent: "#b58a22", grad: ["#8a6a1f", "#c9a24a", "#f0dc9a", "#1f9d8a"], track: "#ece5d0" }),
++  def("art-deco-ivory", "light", { vi: "Art Deco Ivory", en: "Art Deco Ivory" }, false, "art-deco-noir",
++    { bg: "#f6f2e8", bg2: "#ebe4d2", card: "#fffdf7", modal: "#ffffff", text: "#1b1a16", text2: "#6a634f", border: "#d9cfb3", accent: "#8a6512", secondary: "#0f766e", accent2: "#b8912e", header: "#1b1a16", sidebar: "#fbf8ef", input: "#ffffff", hover: "#efe8d6", onAccent: "#ffffff", glow: "rgba(138,101,18,0.25)", ...OK_L },
++    ["#0f766e", "#b8912e", "#8a6512"],
++    { sec: "#1b1a16", secText: "#e8d28a", th: "#eadfb8", thText: "#2b2208", line: "#b3a06a", lineStrong: "#1b1a16", tint: "#faf6e8", title: "#7a5b0c", accent: "#a67c1a", grad: ["#0f766e", "#b8912e", "#8a6512"], track: "#e9e2cd" }),
++  def("retro-diner-night", "dark", { vi: "Retro Diner Night", en: "Retro Diner Night" }, true, "retro-diner-light",
++    { bg: "#101a1b", bg2: "#162324", card: "#1b2c2d", modal: "#223536", text: "#fbefd9", text2: "#a9bdb5", border: "#34504f", accent: "#ff6b4a", secondary: "#3cc5b8", accent2: "#ffc24b", header: "#0c1415", sidebar: "#0e1819", input: "#0c1516", hover: "#243b3c", onAccent: "#1d0a05", glow: "rgba(255,107,74,0.4)", ...OK },
++    ["#3cc5b8", "#ffc24b", "#ff6b4a"],
++    { sec: "#164846", secText: "#fdebc8", th: "#cdeae4", thText: "#103533", line: "#6fb3aa", lineStrong: "#164846", tint: "#eefaf7", title: "#a82a19", accent: "#d4452a", grad: ["#3cc5b8", "#ffc24b", "#ff6b4a"], track: "#dfeeea" }),
++  def("retro-diner-light", "light", { vi: "Retro Diner", en: "Retro Diner" }, false, "retro-diner-night",
++    { bg: "#f7ecd9", bg2: "#efdcbc", card: "#fffaf0", modal: "#ffffff", text: "#2a1a14", text2: "#7a5648", border: "#e1c9a3", accent: "#c2321f", secondary: "#14867c", accent2: "#e8a317", header: "#1c6b65", sidebar: "#fbf1de", input: "#ffffff", hover: "#f1e1c3", onAccent: "#ffffff", glow: "rgba(194,50,31,0.28)", ...OK_L },
++    ["#14867c", "#e8a317", "#c2321f"],
++    { sec: "#c2321f", secText: "#ffffff", th: "#f6d9a8", thText: "#3a1a10", line: "#c49a6c", lineStrong: "#8a2315", tint: "#fbefd9", title: "#a82a19", accent: "#c2321f", grad: ["#14867c", "#e8a317", "#c2321f"], track: "#eddcc0" }),
+ ];
+ export const THEMES: ThemeDef[] = RAW_THEMES.map(withType);
+ 

@@ -8,9 +8,9 @@ const lum = (hex: string) => {
 const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
 describe("themes", () => {
-  it("có 26 theme: 13 tối + 13 sáng, mỗi theme có cặp đối ứng ngược chế độ", () => {
-    expect(THEMES).toHaveLength(26);
-    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(13);
+  it("có 34 theme: 17 tối + 17 sáng, mỗi theme có cặp đối ứng ngược chế độ", () => {
+    expect(THEMES).toHaveLength(34);
+    expect(THEMES.filter((t) => t.mode === "dark")).toHaveLength(17);
     for (const t of THEMES) expect(themeById(t.pair)!.mode).not.toBe(t.mode);
   });
   it("mọi theme định nghĩa cùng một bộ CSS variables", () => {

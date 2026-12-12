@@ -58,7 +58,7 @@ service cloud.firestore {
         allow create, update: if signedIn() && request.auth.uid == uid
           && prefId == 'theme'
           && request.resource.data.keys().hasOnly(['themeId', 'mode', 'accentColor', 'neonGlow', 'animations', 'gradients', 'updatedAt'])
-          && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light', 'tva-archive', 'tva-terminal', 'ocean-deep', 'arctic-ice', 'crimson-night', 'rose-quartz', 'royal-gold', 'royal-gold-light', 'aurora', 'aurora-light', 'sunset-blaze', 'sunrise-light', 'prism-noir', 'prism-light', 'jade-emperor', 'jade-light', 'orchid-noir', 'orchid-light']
+          && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light', 'tva-archive', 'tva-terminal', 'ocean-deep', 'arctic-ice', 'crimson-night', 'rose-quartz', 'royal-gold', 'royal-gold-light', 'aurora', 'aurora-light', 'sunset-blaze', 'sunrise-light', 'prism-noir', 'prism-light', 'jade-emperor', 'jade-light', 'orchid-noir', 'orchid-light', 'steampunk-brass', 'steampunk-parchment', 'retro-synthwave', 'retro-pop-light', 'art-deco-noir', 'art-deco-ivory', 'retro-diner-night', 'retro-diner-light']
           && request.resource.data.mode in ['light', 'dark']
           && request.resource.data.accentColor in ['theme', 'blue', 'cyan', 'emerald', 'violet', 'pink', 'amber']
           && request.resource.data.neonGlow is bool
