@@ -25,6 +25,33 @@
   svg.lucide { stroke-width: var(--icon-stroke); stroke-linecap: var(--icon-cap); stroke-linejoin: var(--icon-join); }
 }
 
+/* ============================================================
+   NỀN HỌA TIẾT THEO THEME — chỉ giao diện app. Hai lớp riêng (pseudo-element) phía sau nội dung;
+   độ đậm nhạt chỉ áp lên lớp nền, không bao giờ áp lên chữ/thẻ/bảng. Không có trong PDF / in ấn.
+   ============================================================ */
+:root {
+  --bg-op: 0.2;
+  --bg-auto-img: radial-gradient(color-mix(in srgb, var(--c-accent) 90%, transparent) 1.2px, transparent 1.7px);
+  --bg-auto-size: 24px 24px;
+  --bg-auto-glow: radial-gradient(60% 55% at 12% -5%, color-mix(in srgb, var(--c-accent) 26%, transparent), transparent 70%);
+  --bg-deco-img: var(--bg-auto-img); --bg-deco-size: var(--bg-auto-size); --bg-deco-glow: var(--bg-auto-glow);
+  --bg-min-img: var(--bg-auto-img); --bg-min-size: var(--bg-auto-size); --bg-min-glow: none;
+  --bg-pat: var(--bg-auto-img); --bg-psize: var(--bg-auto-size); --bg-gl: var(--bg-auto-glow);
+}
+[data-bgstyle="minimal"] { --bg-pat: var(--bg-min-img); --bg-psize: var(--bg-min-size); --bg-gl: var(--bg-min-glow); }
+[data-bgstyle="decorative"] { --bg-pat: var(--bg-deco-img); --bg-psize: var(--bg-deco-size); --bg-gl: var(--bg-deco-glow); }
+#root { position: relative; z-index: 1; }
+body::before, body::after, .bg-demo::before, .bg-demo::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+body::before, .bg-demo::before { background-image: var(--bg-pat); background-size: var(--bg-psize); opacity: var(--bg-op); }
+body::after, .bg-demo::after { inset: -6%; background-image: var(--bg-gl); background-repeat: no-repeat; opacity: calc(var(--bg-op) * 2.2); }
+.bg-demo { position: relative; overflow: hidden; isolation: isolate; background: var(--c-bg); }
+.bg-demo::before, .bg-demo::after { position: absolute; z-index: -1; }
+html[data-bg="0"] body::before, html[data-bg="0"] body::after, html[data-bg="0"] .bg-demo::before, html[data-bg="0"] .bg-demo::after { display: none; }
+html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { animation: bg-drift 45s ease-in-out infinite alternate; will-change: transform; }
+@keyframes bg-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-2.5%, 2%, 0) scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { animation: none; } }
+@media print { body::before, body::after { display: none !important; } }
+
 /* PDF / A4: luôn dùng font + nét biểu tượng gốc, bất kể theme cá nhân */
 .a4-page, .offscreen, .a4-page *, .offscreen * { font-family: var(--font-pdf) !important; }
 /* Mọi chữ/số trong ô bảng của MỌI PDF đều căn giữa (cả ngang lẫn dọc), kể cả ô có style căn phải/trái riêng */

@@ -27,6 +27,11 @@
             el.setAttribute("data-anim", p.animations === false ? "0" : "1");
             el.setAttribute("data-grad", p.gradients ? "1" : "0");
             el.setAttribute("data-vivid", o.vivid ? "1" : "0");
+            var bp = p.backgroundPreferences || {};
+            el.setAttribute("data-bg", bp.enabled === false ? "0" : "1");
+            el.setAttribute("data-bgstyle", bp.style === "minimal" || bp.style === "decorative" ? bp.style : "automatic");
+            el.setAttribute("data-bganim", bp.animation === true ? "1" : "0");
+            el.style.setProperty("--bg-op", String((typeof bp.opacity === "number" ? Math.min(40, Math.max(5, bp.opacity)) : 20) / 100));
             done = true;
           }
           if (!done) {

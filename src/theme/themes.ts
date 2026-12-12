@@ -3,6 +3,8 @@
  * - Giao diện web: buildVars() sinh CSS variables, áp lên <html> (đổi theme tức thì, không render lại React).
  * - PDF: mỗi theme có palette riêng (pdf) — nền giấy luôn trắng, chỉ tiêu đề/bảng/viền/nhấn đổi màu.
  */
+import { backgroundVars, normalizeBg, type BgPrefs } from "./background";
+
 export type Mode = "light" | "dark";
 export type ThemeId =
   | "royal-gold" | "royal-gold-light" | "aurora" | "aurora-light" | "sunset-blaze" | "sunrise-light"
@@ -24,6 +26,8 @@ export interface ThemePrefs {
   neonGlow: boolean;
   animations: boolean;
   gradients: boolean;
+  /** Nền họa tiết (lưu chung doc users/{uid}/preferences/theme, trường backgroundPreferences). */
+  backgroundPreferences: BgPrefs;
 }
 
 export interface PdfPalette {
@@ -109,9 +113,10 @@ typeFor(["art-deco-noir", "art-deco-ivory"], { head: sans("Montserrat"), body: s
 typeFor(["retro-diner-night", "retro-diner-light"], { head: sans("Nunito"), body: sans("Nunito"), stroke: 2, }, ["Nunito:wght@400;600;800"]);
 
 const withType = (t: ThemeDef): ThemeDef => {
+  const bgv = backgroundVars(t.id, { a: t.swatch.primary, b: t.swatch.secondary, c: t.swatch.accent, dark: t.mode === "dark" });
   const y = THEME_TYPE[t.id];
-  if (!y) return t;
-  return { ...t, vars: { ...t.vars,
+  if (!y) return { ...t, vars: { ...t.vars, ...bgv } };
+  return { ...t, vars: { ...t.vars, ...bgv,
     "--font-sans": y.body, "--font-head": y.head,
     "--icon-stroke": String(y.stroke), "--icon-cap": y.square ? "square" : "round", "--icon-join": y.square ? "miter" : "round",
     "--font-load": y.load.join("|") } };
@@ -288,7 +293,7 @@ export const ACCENTS: { id: AccentId; label: { vi: string; en: string }; light: 
   { id: "amber", label: { vi: "Cam vàng", en: "Amber" }, light: "#b45309", dark: "#fbbf24" },
 ];
 
-export const DEFAULT_PREFS: ThemePrefs = { themeId: "default", mode: "light", accentColor: "theme", neonGlow: false, animations: true, gradients: false };
+export const DEFAULT_PREFS: ThemePrefs = { themeId: "default", mode: "light", accentColor: "theme", neonGlow: false, animations: true, gradients: false, backgroundPreferences: normalizeBg(undefined) };
 
 const isBool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
 /** Chuẩn hóa dữ liệu bất kỳ (từ cache/Firestore) về ThemePrefs hợp lệ. */
@@ -298,7 +303,7 @@ export function normalizePrefs(raw: unknown, fallbackMode: Mode = "light"): Them
   const t = skin === "default" ? undefined : themeById(skin);
   const mode: Mode = t ? t.mode : r.mode === "dark" ? "dark" : r.mode === "light" ? "light" : fallbackMode;
   const accent = ACCENTS.some((a) => a.id === r.accentColor) ? (r.accentColor as AccentId) : "theme";
-  return { themeId: skin, mode, accentColor: accent, neonGlow: isBool(r.neonGlow, false), animations: isBool(r.animations, true), gradients: isBool(r.gradients, false) };
+  return { themeId: skin, mode, accentColor: accent, neonGlow: isBool(r.neonGlow, false), animations: isBool(r.animations, true), gradients: isBool(r.gradients, false), backgroundPreferences: normalizeBg(r.backgroundPreferences) };
 }
 
 export function resolveVars(p: ThemePrefs): Record<string, string> {

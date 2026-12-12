@@ -4,9 +4,12 @@ import { useT } from "@/app/providers/LanguageProvider";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { GradientProgressBar } from "@/components/ui/GradientProgressBar";
+import { BG_MAX, BG_MIN, type BgStyle } from "@/theme/background";
 import { ACCENTS, THEMES, themeById, type Mode, type ThemeDef, type ThemePrefs } from "@/theme/themes";
 
-const same = (a: ThemePrefs, b: ThemePrefs) => JSON.stringify(a) === JSON.stringify(b);
+/** So sánh bỏ qua phần nền họa tiết (phần đó áp dụng ngay, không qua nút "Áp dụng theme"). */
+const core = (p: ThemePrefs) => JSON.stringify({ ...p, backgroundPreferences: undefined });
+const same = (a: ThemePrefs, b: ThemePrefs) => core(a) === core(b);
 
 /** Thẻ xem trước thu nhỏ — dùng màu của chính theme (không phụ thuộc theme đang bật). */
 function PreviewCard({ th, selected, lang, onPick, label, modeLabel }: { th: ThemeDef; selected: boolean; lang: "vi" | "en"; onPick: () => void; label: string; modeLabel: string }) {
@@ -60,16 +63,19 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: 
 
 export function PersonalizationSection() {
   const { t, lang } = useT();
-  const { prefs, preview, save, reset } = useTheme();
+  const { prefs, effective, preview, save, reset, setBg, resetBg } = useTheme();
+  const bg = effective.backgroundPreferences;
   const { toast } = useFeedback();
   const [draft, setDraft] = useState<ThemePrefs>(prefs);
   const dirty = !same(draft, prefs);
   const [view, setView] = useState<Mode>(prefs.mode);
 
-  useEffect(() => { setDraft(prefs); setView(prefs.mode); }, [prefs]);
+  const prefsCore = core(prefs);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { setDraft(prefs); setView(prefs.mode); }, [prefsCore]);
   useEffect(() => () => preview(null), [preview]); // rời trang: bỏ xem thử chưa lưu
 
-  const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch }; setDraft(n); preview(same(n, prefs) ? null : n); };
+  const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch, backgroundPreferences: prefs.backgroundPreferences }; setDraft(n); preview(same(n, prefs) ? null : n); };
   const pick = (th: ThemeDef) => edit({ themeId: th.id, mode: th.mode });
   // Đổi tab Sáng/Tối: nếu đang chọn một theme thì chuyển sang theme đối ứng cùng họ màu.
   const switchView = (m: Mode) => {
@@ -77,7 +83,7 @@ export function PersonalizationSection() {
     const cur = draft.themeId === "default" ? undefined : themeById(draft.themeId);
     if (cur && cur.mode !== m) pick(themeById(cur.pair)!);
   };
-  const apply = () => { save(draft); toast("success", t("pz.saved")); };
+  const apply = () => { save({ ...draft, backgroundPreferences: prefs.backgroundPreferences }); toast("success", t("pz.saved")); };
   const cancel = () => { preview(null); setDraft(prefs); };
   const doReset = () => { reset(); toast("success", t("pz.resetDone")); };
 
@@ -131,6 +137,65 @@ export function PersonalizationSection() {
             <Switch checked={draft.gradients} onChange={(v) => edit({ gradients: v })} label={t("pz.grad")} />
           </div>
           <p className="mt-1.5 text-xs text-muted">{t("pz.gradNote")}</p>
+        </div>
+      </div>
+
+      <div className="mt-5 rounded-lg border border-line p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-semibold text-fg">{t("pz.bg.title")}</h3>
+          <button className="btn btn-ghost btn-sm" onClick={resetBg} title={t("pz.bg.resetHint")}><RotateCcw size={14} />{t("pz.bg.reset")}</button>
+        </div>
+        <p className="mb-3 mt-1 text-xs text-muted">{t("pz.bg.hint")}</p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="grid content-start gap-2">
+            <Switch checked={bg.enabled} onChange={(v) => setBg({ enabled: v })} label={t("pz.bg.title")} />
+            <div className={bg.enabled ? "" : "pointer-events-none opacity-50"}>
+              <div className="mb-1 flex items-center justify-between text-sm text-fg">
+                <label htmlFor="bg-op">{t("pz.bg.opacity")}</label><b className="tabular-nums">{bg.opacity}%</b>
+              </div>
+              <input id="bg-op" type="range" min={BG_MIN} max={BG_MAX} step={1} value={bg.opacity} disabled={!bg.enabled} className="w-full accent-[var(--c-accent)]"
+                onChange={(e) => setBg({ opacity: Number(e.target.value) })} />
+              <div className="mt-1 flex gap-1.5">
+                {[10, 20, 30, 40].map((v) => (
+                  <button key={v} type="button" onClick={() => setBg({ opacity: v })} aria-pressed={bg.opacity === v}
+                    className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-fg" style={{ borderColor: bg.opacity === v ? "var(--c-accent)" : "var(--c-border)" }}>{v}%</button>
+                ))}
+              </div>
+            </div>
+            <div className={bg.enabled ? "" : "pointer-events-none opacity-50"}>
+              <div className="mb-1 text-sm text-fg">{t("pz.bg.style")}</div>
+              <div role="radiogroup" className="inline-flex overflow-hidden rounded-md border border-line">
+                {(["automatic", "minimal", "decorative"] as BgStyle[]).map((s) => (
+                  <button key={s} role="radio" aria-checked={bg.style === s} onClick={() => setBg({ style: s })}
+                    className={`h-8 px-3 text-xs font-bold ${bg.style === s ? "bg-accent" : "text-muted hover:bg-hover"}`} style={bg.style === s ? { color: "var(--c-on-accent)" } : undefined}>
+                    {t(s === "automatic" ? "pz.bg.auto" : s === "minimal" ? "pz.bg.minimal" : "pz.bg.decorative")}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Switch checked={bg.animation} onChange={(v) => setBg({ animation: v })} label={t("pz.bg.anim")} />
+            <p className="-mt-1 text-xs text-muted">{t("pz.bg.animHint")}</p>
+          </div>
+          <div>
+            <div className="mb-1 text-sm text-fg">{t("pz.bg.preview")}</div>
+            <div className="bg-demo rounded-lg border border-line" data-bgstyle={bg.style} style={{ height: 150 }} aria-hidden>
+              <div className="relative flex h-full items-center justify-center p-3">
+                <div className="w-3/5 rounded-md border border-line p-2" style={{ background: "var(--c-card)" }}>
+                  <div className="mb-1.5 h-2 w-2/3 rounded" style={{ background: "var(--c-text)", opacity: 0.75 }} />
+                  <GradientProgressBar value={68} height={7} animate={false} />
+                </div>
+              </div>
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {(["automatic", "minimal", "decorative"] as BgStyle[]).map((s) => (
+                <button key={s} type="button" onClick={() => setBg({ style: s })} aria-pressed={bg.style === s}
+                  className="bg-demo rounded-md border text-xs font-semibold text-fg" data-bgstyle={s}
+                  style={{ height: 54, borderColor: bg.style === s ? "var(--c-accent)" : "var(--c-border)", boxShadow: bg.style === s ? "0 0 0 1px var(--c-accent)" : "none" }}>
+                  <span className="relative rounded px-1.5 py-0.5" style={{ background: "var(--c-card)" }}>{t(s === "automatic" ? "pz.bg.auto" : s === "minimal" ? "pz.bg.minimal" : "pz.bg.decorative")}</span>
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
       </div>
 

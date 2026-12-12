@@ -1,0 +1,517 @@
+diff --git a/firebase/firestore.rules b/firebase/firestore.rules
+index df76753..0e77b63 100644
+--- a/firebase/firestore.rules
++++ b/firebase/firestore.rules
+@@ -57,13 +57,21 @@ service cloud.firestore {
+         allow read, delete: if signedIn() && request.auth.uid == uid;
+         allow create, update: if signedIn() && request.auth.uid == uid
+           && prefId == 'theme'
+-          && request.resource.data.keys().hasOnly(['themeId', 'mode', 'accentColor', 'neonGlow', 'animations', 'gradients', 'updatedAt'])
++          && request.resource.data.keys().hasOnly(['themeId', 'mode', 'accentColor', 'neonGlow', 'animations', 'gradients', 'backgroundPreferences', 'updatedAt'])
+           && request.resource.data.themeId in ['default', 'neon-cyberpunk', 'midnight-blue', 'matrix-green', 'royal-purple', 'clean-white', 'neon-cyber-light', 'emerald-light', 'lavender-light', 'tva-archive', 'tva-terminal', 'ocean-deep', 'arctic-ice', 'crimson-night', 'rose-quartz', 'royal-gold', 'royal-gold-light', 'aurora', 'aurora-light', 'sunset-blaze', 'sunrise-light', 'prism-noir', 'prism-light', 'jade-emperor', 'jade-light', 'orchid-noir', 'orchid-light', 'steampunk-brass', 'steampunk-parchment', 'retro-synthwave', 'retro-pop-light', 'art-deco-noir', 'art-deco-ivory', 'retro-diner-night', 'retro-diner-light']
+           && request.resource.data.mode in ['light', 'dark']
+           && request.resource.data.accentColor in ['theme', 'blue', 'cyan', 'emerald', 'violet', 'pink', 'amber']
+           && request.resource.data.neonGlow is bool
+           && request.resource.data.animations is bool
+           && request.resource.data.gradients is bool
++          && (!('backgroundPreferences' in request.resource.data) || (
++                request.resource.data.backgroundPreferences is map
++                && request.resource.data.backgroundPreferences.keys().hasOnly(['enabled', 'opacity', 'style', 'animation'])
++                && request.resource.data.backgroundPreferences.enabled is bool
++                && request.resource.data.backgroundPreferences.opacity is number
++                && request.resource.data.backgroundPreferences.opacity >= 5 && request.resource.data.backgroundPreferences.opacity <= 40
++                && request.resource.data.backgroundPreferences.style in ['automatic', 'minimal', 'decorative']
++                && request.resource.data.backgroundPreferences.animation is bool))
+           && request.resource.data.updatedAt == request.time;
+       }
+     }
+diff --git a/index.html b/index.html
+index 617ae2e..c0022b5 100644
+--- a/index.html
++++ b/index.html
+@@ -27,6 +27,11 @@
+             el.setAttribute("data-anim", p.animations === false ? "0" : "1");
+             el.setAttribute("data-grad", p.gradients ? "1" : "0");
+             el.setAttribute("data-vivid", o.vivid ? "1" : "0");
++            var bp = p.backgroundPreferences || {};
++            el.setAttribute("data-bg", bp.enabled === false ? "0" : "1");
++            el.setAttribute("data-bgstyle", bp.style === "minimal" || bp.style === "decorative" ? bp.style : "automatic");
++            el.setAttribute("data-bganim", bp.animation === true ? "1" : "0");
++            el.style.setProperty("--bg-op", String((typeof bp.opacity === "number" ? Math.min(40, Math.max(5, bp.opacity)) : 20) / 100));
+             done = true;
+           }
+           if (!done) {
+diff --git a/src/app/providers/ThemeProvider.tsx b/src/app/providers/ThemeProvider.tsx
+index ea3686c..c2d9d26 100644
+--- a/src/app/providers/ThemeProvider.tsx
++++ b/src/app/providers/ThemeProvider.tsx
+@@ -1,5 +1,6 @@
+ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+ import { applyPdfPalette, applyPrefs, initialPrefs, systemMode } from "@/theme/apply";
++import { DEFAULT_BG, normalizeBg, type BgPrefs } from "@/theme/background";
+ import { THEMES, normalizePrefs, themeById, type Mode, type PdfThemeId, type SkinId, type ThemePrefs } from "@/theme/themes";
+ 
+ export type Theme = Mode;
+@@ -22,6 +23,10 @@ interface Ctx {
+   hydrate: (p: ThemePrefs) => void;
+   /** Đăng ký hàm lưu lên server (do ThemePrefsSync cung cấp). */
+   setPersist: (fn: ((p: ThemePrefs | null) => void) | null) => void;
++  /** Đổi tùy chọn nền họa tiết: áp NGAY, lưu lên tài khoản sau 0,8 giây (gộp các lần kéo thanh trượt). */
++  setBg: (patch: Partial<BgPrefs>) => void;
++  /** Khôi phục riêng tùy chọn nền (không đụng theme/ngôn ngữ/font). */
++  resetBg: () => void;
+   /** Về giao diện mặc định và xóa tùy chọn đã lưu. */
+   reset: () => void;
+   pdfTheme: PdfThemeId;
+@@ -42,6 +47,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
+   const [prev, setPrev] = useState<ThemePrefs | null>(null);
+   const [pdfTheme, setPdfTheme] = useState<PdfThemeId>("follow");
+   const persistRef = useRef<((p: ThemePrefs | null) => void) | null>(null);
++  const prefsRef = useRef(prefs);
++  prefsRef.current = prefs;
++  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+   const effective = prev ?? prefs;
+ 
+   // Áp lên <html>: chỉ chạy khi giá trị thực sự đổi (không phụ thuộc render của trang).
+@@ -49,9 +57,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
+   useEffect(() => { applyPdfPalette(pdfTheme, effective); }, [pdfTheme, effective]);
+ 
+   const hydrate = useCallback((p: ThemePrefs) => setPrefs(p), []);
+-  const save = useCallback((p: ThemePrefs) => { setPrev(null); setPrefs(p); persistRef.current?.(p); }, []);
++  const save = useCallback((p: ThemePrefs) => {
++    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
++    setPrev(null); setPrefs(p); persistRef.current?.(p);
++  }, []);
++  const setBg = useCallback((patch: Partial<BgPrefs>) => {
++    const bg = normalizeBg({ ...prefsRef.current.backgroundPreferences, ...patch });
++    const n = { ...prefsRef.current, backgroundPreferences: bg };
++    prefsRef.current = n;
++    setPrefs(n);
++    setPrev((p) => (p ? { ...p, backgroundPreferences: bg } : p));
++    if (timer.current) clearTimeout(timer.current);
++    timer.current = setTimeout(() => { timer.current = null; persistRef.current?.(prefsRef.current); }, 800);
++  }, []);
++  const resetBg = useCallback(() => setBg({ ...DEFAULT_BG }), [setBg]);
+   const reset = useCallback(() => {
+     const d = normalizePrefs({ mode: systemMode() });
++    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+     setPrev(null); setPrefs(d); persistRef.current?.(null);
+   }, []);
+   const setPersist = useCallback((fn: ((p: ThemePrefs | null) => void) | null) => { persistRef.current = fn; }, []);
+@@ -72,8 +94,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
+   }, []);
+ 
+   const value = useMemo<Ctx>(
+-    () => ({ theme: effective.mode, setTheme, toggle, prefs, effective, preview: setPrev, save, hydrate, setPersist, reset, pdfTheme, setPdfTheme }),
+-    [effective, setTheme, toggle, prefs, save, hydrate, setPersist, reset, pdfTheme],
++    () => ({ theme: effective.mode, setTheme, toggle, prefs, effective, preview: setPrev, save, hydrate, setPersist, reset, setBg, resetBg, pdfTheme, setPdfTheme }),
++    [effective, setTheme, toggle, prefs, save, hydrate, setPersist, reset, setBg, resetBg, pdfTheme],
+   );
+   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+ }
+diff --git a/src/design-system/index.css b/src/design-system/index.css
+index 923f178..fd3241e 100644
+--- a/src/design-system/index.css
++++ b/src/design-system/index.css
+@@ -25,6 +25,33 @@
+   svg.lucide { stroke-width: var(--icon-stroke); stroke-linecap: var(--icon-cap); stroke-linejoin: var(--icon-join); }
+ }
+ 
++/* ============================================================
++   NỀN HỌA TIẾT THEO THEME — chỉ giao diện app. Hai lớp riêng (pseudo-element) phía sau nội dung;
++   độ đậm nhạt chỉ áp lên lớp nền, không bao giờ áp lên chữ/thẻ/bảng. Không có trong PDF / in ấn.
++   ============================================================ */
++:root {
++  --bg-op: 0.2;
++  --bg-auto-img: radial-gradient(color-mix(in srgb, var(--c-accent) 90%, transparent) 1.2px, transparent 1.7px);
++  --bg-auto-size: 24px 24px;
++  --bg-auto-glow: radial-gradient(60% 55% at 12% -5%, color-mix(in srgb, var(--c-accent) 26%, transparent), transparent 70%);
++  --bg-deco-img: var(--bg-auto-img); --bg-deco-size: var(--bg-auto-size); --bg-deco-glow: var(--bg-auto-glow);
++  --bg-min-img: var(--bg-auto-img); --bg-min-size: var(--bg-auto-size); --bg-min-glow: none;
++  --bg-pat: var(--bg-auto-img); --bg-psize: var(--bg-auto-size); --bg-gl: var(--bg-auto-glow);
++}
++[data-bgstyle="minimal"] { --bg-pat: var(--bg-min-img); --bg-psize: var(--bg-min-size); --bg-gl: var(--bg-min-glow); }
++[data-bgstyle="decorative"] { --bg-pat: var(--bg-deco-img); --bg-psize: var(--bg-deco-size); --bg-gl: var(--bg-deco-glow); }
++#root { position: relative; z-index: 1; }
++body::before, body::after, .bg-demo::before, .bg-demo::after { content: ""; position: fixed; inset: 0; z-index: 0; pointer-events: none; }
++body::before, .bg-demo::before { background-image: var(--bg-pat); background-size: var(--bg-psize); opacity: var(--bg-op); }
++body::after, .bg-demo::after { inset: -6%; background-image: var(--bg-gl); background-repeat: no-repeat; opacity: calc(var(--bg-op) * 2.2); }
++.bg-demo { position: relative; overflow: hidden; isolation: isolate; background: var(--c-bg); }
++.bg-demo::before, .bg-demo::after { position: absolute; z-index: -1; }
++html[data-bg="0"] body::before, html[data-bg="0"] body::after, html[data-bg="0"] .bg-demo::before, html[data-bg="0"] .bg-demo::after { display: none; }
++html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { animation: bg-drift 45s ease-in-out infinite alternate; will-change: transform; }
++@keyframes bg-drift { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(-2.5%, 2%, 0) scale(1.07); } }
++@media (prefers-reduced-motion: reduce) { html[data-bganim="1"] body::after, html[data-bganim="1"] .bg-demo::after { animation: none; } }
++@media print { body::before, body::after { display: none !important; } }
++
+ /* PDF / A4: luôn dùng font + nét biểu tượng gốc, bất kể theme cá nhân */
+ .a4-page, .offscreen, .a4-page *, .offscreen * { font-family: var(--font-pdf) !important; }
+ /* Mọi chữ/số trong ô bảng của MỌI PDF đều căn giữa (cả ngang lẫn dọc), kể cả ô có style căn phải/trái riêng */
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 44a9316..ae249a1 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -394,6 +394,18 @@ const en: Record<TranslationKey, string> = {
+   "pz.gradNote": "Progress bars always use the theme gradient.",
+   "pz.saved": "Your appearance was saved.",
+   "pz.resetDone": "Default appearance restored.",
++  "pz.bg.title": "Background Effects",
++  "pz.bg.hint": "Theme-matched background patterns, drawn behind the content only. Changes apply instantly and only to your account.",
++  "pz.bg.opacity": "Pattern Opacity",
++  "pz.bg.style": "Background Style",
++  "pz.bg.auto": "Automatic",
++  "pz.bg.minimal": "Minimal",
++  "pz.bg.decorative": "Decorative",
++  "pz.bg.anim": "Background Animation",
++  "pz.bg.animHint": "Off by default for performance; automatically off when the device prefers reduced motion.",
++  "pz.bg.preview": "Preview",
++  "pz.bg.reset": "Reset to Defaults",
++  "pz.bg.resetHint": "Resets background options only; your theme, language, font and icons are kept.",
+   "pz.pdfTheme": "PDF color",
+   "pz.pdfFollow": "Follow my app theme",
+   "pz.pdfPro": "Professional Blue",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index a9649bf..47f64cd 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -405,6 +405,18 @@ const vi = {
+   "pz.gradNote": "Thanh tiến độ luôn dùng gradient theo theme.",
+   "pz.saved": "Đã lưu giao diện của bạn.",
+   "pz.resetDone": "Đã đặt lại giao diện mặc định.",
++  "pz.bg.title": "Hiệu ứng hoa văn nền",
++  "pz.bg.hint": "Họa tiết nền theo theme, chỉ nằm phía sau nội dung. Thay đổi áp dụng ngay và chỉ cho tài khoản của bạn.",
++  "pz.bg.opacity": "Độ đậm nhạt của họa tiết",
++  "pz.bg.style": "Phong cách họa tiết",
++  "pz.bg.auto": "Tự động",
++  "pz.bg.minimal": "Tối giản",
++  "pz.bg.decorative": "Trang trí",
++  "pz.bg.anim": "Chuyển động nền",
++  "pz.bg.animHint": "Mặc định tắt để máy chạy nhẹ; tự tắt khi thiết bị bật giảm chuyển động.",
++  "pz.bg.preview": "Xem trước",
++  "pz.bg.reset": "Khôi phục mặc định",
++  "pz.bg.resetHint": "Chỉ khôi phục các tùy chọn nền, giữ nguyên theme, ngôn ngữ, font và biểu tượng.",
+   "pz.pdfTheme": "Màu PDF",
+   "pz.pdfFollow": "Theo theme của tôi",
+   "pz.pdfPro": "Professional Blue",
+diff --git a/src/modules/settings/PersonalizationSection.tsx b/src/modules/settings/PersonalizationSection.tsx
+index 80d8784..8f325ce 100644
+--- a/src/modules/settings/PersonalizationSection.tsx
++++ b/src/modules/settings/PersonalizationSection.tsx
+@@ -4,9 +4,12 @@ import { useT } from "@/app/providers/LanguageProvider";
+ import { useTheme } from "@/app/providers/ThemeProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+ import { GradientProgressBar } from "@/components/ui/GradientProgressBar";
++import { BG_MAX, BG_MIN, type BgStyle } from "@/theme/background";
+ import { ACCENTS, THEMES, themeById, type Mode, type ThemeDef, type ThemePrefs } from "@/theme/themes";
+ 
+-const same = (a: ThemePrefs, b: ThemePrefs) => JSON.stringify(a) === JSON.stringify(b);
++/** So sánh bỏ qua phần nền họa tiết (phần đó áp dụng ngay, không qua nút "Áp dụng theme"). */
++const core = (p: ThemePrefs) => JSON.stringify({ ...p, backgroundPreferences: undefined });
++const same = (a: ThemePrefs, b: ThemePrefs) => core(a) === core(b);
+ 
+ /** Thẻ xem trước thu nhỏ — dùng màu của chính theme (không phụ thuộc theme đang bật). */
+ function PreviewCard({ th, selected, lang, onPick, label, modeLabel }: { th: ThemeDef; selected: boolean; lang: "vi" | "en"; onPick: () => void; label: string; modeLabel: string }) {
+@@ -60,16 +63,19 @@ function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v:
+ 
+ export function PersonalizationSection() {
+   const { t, lang } = useT();
+-  const { prefs, preview, save, reset } = useTheme();
++  const { prefs, effective, preview, save, reset, setBg, resetBg } = useTheme();
++  const bg = effective.backgroundPreferences;
+   const { toast } = useFeedback();
+   const [draft, setDraft] = useState<ThemePrefs>(prefs);
+   const dirty = !same(draft, prefs);
+   const [view, setView] = useState<Mode>(prefs.mode);
+ 
+-  useEffect(() => { setDraft(prefs); setView(prefs.mode); }, [prefs]);
++  const prefsCore = core(prefs);
++  // eslint-disable-next-line react-hooks/exhaustive-deps
++  useEffect(() => { setDraft(prefs); setView(prefs.mode); }, [prefsCore]);
+   useEffect(() => () => preview(null), [preview]); // rời trang: bỏ xem thử chưa lưu
+ 
+-  const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch }; setDraft(n); preview(same(n, prefs) ? null : n); };
++  const edit = (patch: Partial<ThemePrefs>) => { const n = { ...draft, ...patch, backgroundPreferences: prefs.backgroundPreferences }; setDraft(n); preview(same(n, prefs) ? null : n); };
+   const pick = (th: ThemeDef) => edit({ themeId: th.id, mode: th.mode });
+   // Đổi tab Sáng/Tối: nếu đang chọn một theme thì chuyển sang theme đối ứng cùng họ màu.
+   const switchView = (m: Mode) => {
+@@ -77,7 +83,7 @@ export function PersonalizationSection() {
+     const cur = draft.themeId === "default" ? undefined : themeById(draft.themeId);
+     if (cur && cur.mode !== m) pick(themeById(cur.pair)!);
+   };
+-  const apply = () => { save(draft); toast("success", t("pz.saved")); };
++  const apply = () => { save({ ...draft, backgroundPreferences: prefs.backgroundPreferences }); toast("success", t("pz.saved")); };
+   const cancel = () => { preview(null); setDraft(prefs); };
+   const doReset = () => { reset(); toast("success", t("pz.resetDone")); };
+ 
+@@ -134,6 +140,65 @@ export function PersonalizationSection() {
+         </div>
+       </div>
+ 
++      <div className="mt-5 rounded-lg border border-line p-3">
++        <div className="flex flex-wrap items-center justify-between gap-2">
++          <h3 className="text-sm font-semibold text-fg">{t("pz.bg.title")}</h3>
++          <button className="btn btn-ghost btn-sm" onClick={resetBg} title={t("pz.bg.resetHint")}><RotateCcw size={14} />{t("pz.bg.reset")}</button>
++        </div>
++        <p className="mb-3 mt-1 text-xs text-muted">{t("pz.bg.hint")}</p>
++        <div className="grid gap-4 lg:grid-cols-2">
++          <div className="grid content-start gap-2">
++            <Switch checked={bg.enabled} onChange={(v) => setBg({ enabled: v })} label={t("pz.bg.title")} />
++            <div className={bg.enabled ? "" : "pointer-events-none opacity-50"}>
++              <div className="mb-1 flex items-center justify-between text-sm text-fg">
++                <label htmlFor="bg-op">{t("pz.bg.opacity")}</label><b className="tabular-nums">{bg.opacity}%</b>
++              </div>
++              <input id="bg-op" type="range" min={BG_MIN} max={BG_MAX} step={1} value={bg.opacity} disabled={!bg.enabled} className="w-full accent-[var(--c-accent)]"
++                onChange={(e) => setBg({ opacity: Number(e.target.value) })} />
++              <div className="mt-1 flex gap-1.5">
++                {[10, 20, 30, 40].map((v) => (
++                  <button key={v} type="button" onClick={() => setBg({ opacity: v })} aria-pressed={bg.opacity === v}
++                    className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-fg" style={{ borderColor: bg.opacity === v ? "var(--c-accent)" : "var(--c-border)" }}>{v}%</button>
++                ))}
++              </div>
++            </div>
++            <div className={bg.enabled ? "" : "pointer-events-none opacity-50"}>
++              <div className="mb-1 text-sm text-fg">{t("pz.bg.style")}</div>
++              <div role="radiogroup" className="inline-flex overflow-hidden rounded-md border border-line">
++                {(["automatic", "minimal", "decorative"] as BgStyle[]).map((s) => (
++                  <button key={s} role="radio" aria-checked={bg.style === s} onClick={() => setBg({ style: s })}
++                    className={`h-8 px-3 text-xs font-bold ${bg.style === s ? "bg-accent" : "text-muted hover:bg-hover"}`} style={bg.style === s ? { color: "var(--c-on-accent)" } : undefined}>
++                    {t(s === "automatic" ? "pz.bg.auto" : s === "minimal" ? "pz.bg.minimal" : "pz.bg.decorative")}
++                  </button>
++                ))}
++              </div>
++            </div>
++            <Switch checked={bg.animation} onChange={(v) => setBg({ animation: v })} label={t("pz.bg.anim")} />
++            <p className="-mt-1 text-xs text-muted">{t("pz.bg.animHint")}</p>
++          </div>
++          <div>
++            <div className="mb-1 text-sm text-fg">{t("pz.bg.preview")}</div>
++            <div className="bg-demo rounded-lg border border-line" data-bgstyle={bg.style} style={{ height: 150 }} aria-hidden>
++              <div className="relative flex h-full items-center justify-center p-3">
++                <div className="w-3/5 rounded-md border border-line p-2" style={{ background: "var(--c-card)" }}>
++                  <div className="mb-1.5 h-2 w-2/3 rounded" style={{ background: "var(--c-text)", opacity: 0.75 }} />
++                  <GradientProgressBar value={68} height={7} animate={false} />
++                </div>
++              </div>
++            </div>
++            <div className="mt-2 grid grid-cols-3 gap-2">
++              {(["automatic", "minimal", "decorative"] as BgStyle[]).map((s) => (
++                <button key={s} type="button" onClick={() => setBg({ style: s })} aria-pressed={bg.style === s}
++                  className="bg-demo rounded-md border text-xs font-semibold text-fg" data-bgstyle={s}
++                  style={{ height: 54, borderColor: bg.style === s ? "var(--c-accent)" : "var(--c-border)", boxShadow: bg.style === s ? "0 0 0 1px var(--c-accent)" : "none" }}>
++                  <span className="relative rounded px-1.5 py-0.5" style={{ background: "var(--c-card)" }}>{t(s === "automatic" ? "pz.bg.auto" : s === "minimal" ? "pz.bg.minimal" : "pz.bg.decorative")}</span>
++                </button>
++              ))}
++            </div>
++          </div>
++        </div>
++      </div>
++
+       <div className="mt-4 flex flex-wrap items-center gap-2">
+         <button className="btn btn-primary" onClick={apply} disabled={!dirty}><Check size={16} />{t("pz.apply")}</button>
+         {dirty && <button className="btn btn-secondary" onClick={cancel}>{t("pz.cancelPreview")}</button>}
+diff --git a/src/theme/apply.ts b/src/theme/apply.ts
+index 40b02b1..eab2bf8 100644
+--- a/src/theme/apply.ts
++++ b/src/theme/apply.ts
+@@ -47,6 +47,11 @@ export function applyPrefs(p: ThemePrefs, writeLast = true): void {
+   el.setAttribute("data-grad", p.gradients ? "1" : "0");
+   const vivid = p.themeId !== "default" && !!themeById(p.themeId)?.vivid;
+   el.setAttribute("data-vivid", vivid ? "1" : "0");
++  const bg = p.backgroundPreferences;
++  el.setAttribute("data-bg", bg.enabled ? "1" : "0");
++  el.setAttribute("data-bgstyle", bg.style);
++  el.setAttribute("data-bganim", bg.animation ? "1" : "0");
++  el.style.setProperty("--bg-op", String(bg.opacity / 100));
+   if (writeLast) {
+     try {
+       localStorage.setItem(LS_LAST, JSON.stringify({ prefs: p, vars, vivid }));
+diff --git a/src/theme/background.ts b/src/theme/background.ts
+new file mode 100644
+index 0000000..21f4953
+--- /dev/null
++++ b/src/theme/background.ts
+@@ -0,0 +1,107 @@
++/**
++ * Hệ thống nền họa tiết theo theme — chỉ dùng cho giao diện app (KHÔNG áp cho PDF).
++ * Toàn bộ là CSS gradient / SVG nhỏ nhúng sẵn (data URI), không có ảnh nền lớn, không JS chạy liên tục.
++ * Mỗi theme sinh ra 3 bộ biến CSS: auto (theo theme), min (tối giản), deco (trang trí) — chọn bằng thuộc tính data-bgstyle.
++ */
++export interface BgColors { a: string; b: string; c: string; dark: boolean }
++interface Layer { img: string; size: string }
++interface Pat { layers: Layer[] }
++
++export type BgStyle = "automatic" | "minimal" | "decorative";
++export interface BgPrefs { enabled: boolean; opacity: number; style: BgStyle; animation: boolean }
++export const DEFAULT_BG: BgPrefs = { enabled: true, opacity: 20, style: "automatic", animation: false };
++export const BG_MIN = 5;
++export const BG_MAX = 40;
++export function normalizeBg(raw: unknown): BgPrefs {
++  const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
++  const op = typeof r.opacity === "number" && isFinite(r.opacity) ? Math.round(Math.min(BG_MAX, Math.max(BG_MIN, r.opacity))) : DEFAULT_BG.opacity;
++  const style: BgStyle = r.style === "minimal" || r.style === "decorative" ? r.style : "automatic";
++  return { enabled: typeof r.enabled === "boolean" ? r.enabled : DEFAULT_BG.enabled, opacity: op, style, animation: typeof r.animation === "boolean" ? r.animation : DEFAULT_BG.animation };
++}
++
++const svg = (w: number, h: number, body: string, stroke: string, extra = "") =>
++  `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}' fill='none' stroke='${stroke}' stroke-width='1' ${extra}>${body}</svg>`)}")`;
++const L = (img: string, size: string): Pat => ({ layers: [{ img, size }] });
++const mix = (c: string, p: number) => `color-mix(in srgb, ${c} ${p}%, transparent)`;
++
++const grid = (c: string, s = 40): Pat => ({ layers: [
++  { img: `linear-gradient(${mix(c, 55)} 1px, transparent 1px)`, size: `${s}px ${s}px` },
++  { img: `linear-gradient(90deg, ${mix(c, 55)} 1px, transparent 1px)`, size: `${s}px ${s}px` }] });
++const dots = (c: string, s = 22): Pat => L(`radial-gradient(${c} 1.2px, transparent 1.7px)`, `${s}px ${s}px`);
++const scan = (c: string): Pat => L(`repeating-linear-gradient(0deg, ${mix(c, 80)} 0 1px, transparent 1px 4px)`, "auto");
++const ruled = (c: string, m: string): Pat => ({ layers: [
++  { img: `repeating-linear-gradient(180deg, transparent 0 27px, ${mix(c, 75)} 27px 28px)`, size: "auto" },
++  { img: `linear-gradient(90deg, transparent 71px, ${m} 71px 72px, transparent 72px)`, size: "auto" }] });
++const checker = (c: string): Pat => L(`conic-gradient(${mix(c, 70)} 25%, transparent 0 50%, ${mix(c, 70)} 0 75%, transparent 0)`, "44px 44px");
++const stripes = (c: string): Pat => L(`repeating-linear-gradient(45deg, ${mix(c, 70)} 0 2px, transparent 2px 14px)`, "auto");
++const sunburst = (c: string): Pat => L(`repeating-conic-gradient(from 0deg at 50% 108%, ${mix(c, 80)} 0 1.5deg, transparent 1.5deg 9deg)`, "100% 100%");
++const synthGrid = (c: string): Pat => ({ layers: [
++  { img: `linear-gradient(${mix(c, 70)} 1px, transparent 1px)`, size: "100% 38px" },
++  { img: `linear-gradient(90deg, ${mix(c, 70)} 1px, transparent 1px)`, size: "46px 100%" }] });
++
++const circuit = (c: string, n: string): Pat => L(svg(96, 96,
++  `<path d='M0 48H28L40 36H68M48 0V22L60 34M96 70H74L62 82V96M20 96V80L8 68H0M80 0V14L92 26H96'/><circle cx='68' cy='36' r='2.5' fill='${n}'/><circle cx='60' cy='34' r='2' fill='${n}'/><circle cx='8' cy='68' r='2.5' fill='${n}'/><circle cx='92' cy='26' r='2' fill='${n}'/>`, c), "96px 96px");
++const fan = (c: string): Pat => L(svg(60, 30, `<path d='M20 30a10 10 0 0 1 20 0M10 30a20 20 0 0 1 40 0M0 30a30 30 0 0 1 60 0'/>`, c), "60px 30px");
++const diamonds = (c: string): Pat => L(svg(44, 44, `<path d='M22 2L42 22L22 42L2 22Z'/><path d='M22 12L32 22L22 32L12 22Z'/>`, c), "44px 44px");
++const chevron = (c: string): Pat => L(svg(40, 22, `<path d='M0 22L20 2L40 22'/>`, c), "40px 22px");
++const botanical = (c: string): Pat => L(svg(90, 90,
++  `<path d='M45 88C45 60 28 46 10 42C22 58 34 68 45 88Z'/><path d='M45 88C45 64 60 50 80 46C68 60 58 70 45 88Z'/><path d='M45 88V30M45 52L34 44M45 52L56 44'/><circle cx='45' cy='22' r='4'/>`, c), "90px 90px");
++const waves = (c: string): Pat => ({ layers: [
++  { img: svg(120, 44, `<path d='M0 22C20 2 40 2 60 22S100 42 120 22'/>`, c), size: "120px 44px" },
++  { img: svg(180, 66, `<path d='M0 33C30 3 60 3 90 33S150 63 180 33' stroke-opacity='.6'/>`, c), size: "180px 66px" }] });
++const gears = (c: string): Pat => L(svg(110, 110,
++  `<circle cx='32' cy='32' r='15'/><circle cx='32' cy='32' r='20' stroke-width='5' stroke-dasharray='3.7 3.7'/><circle cx='32' cy='32' r='5'/>` +
++  `<circle cx='82' cy='78' r='11'/><circle cx='82' cy='78' r='15' stroke-width='4' stroke-dasharray='3 3'/><circle cx='82' cy='78' r='3.5'/>`, c), "110px 110px");
++const hex = (c: string): Pat => L(svg(56, 100, `<path d='M28 66L0 50L0 16L28 0L56 16L56 50L28 66L28 100'/><path d='M28 100L0 84V50M28 100L56 84V50'/>`, c), "56px 100px");
++const tri = (c: string): Pat => L(svg(48, 42, `<path d='M0 42L24 0L48 42Z'/>`, c), "48px 42px");
++const sparkle = (c: string): Pat => L(svg(52, 52, `<path d='M26 18V34M18 26H34'/><circle cx='6' cy='6' r='1.6' fill='${c}'/><circle cx='46' cy='46' r='1.6' fill='${c}'/>`, c), "52px 52px");
++
++const glow = (a: string, b: string, pa: number, pb: number): string =>
++  `radial-gradient(60% 55% at 12% -5%, ${mix(a, pa)}, transparent 70%), radial-gradient(55% 55% at 100% 105%, ${mix(b, pb)}, transparent 70%)`;
++const glow3 = (a: string, b: string, c: string): string =>
++  `radial-gradient(55% 50% at 8% 0%, ${mix(a, 42)}, transparent 70%), radial-gradient(50% 50% at 95% 20%, ${mix(b, 36)}, transparent 70%), radial-gradient(60% 50% at 60% 110%, ${mix(c, 38)}, transparent 70%)`;
++
++type Fam = (c: BgColors) => { auto: Pat; deco: Pat[] };
++const FAM: Record<string, Fam> = {
++  tva: (c) => ({ auto: c.dark ? scan(c.a) : ruled(c.a, c.b), deco: [c.dark ? scan(c.a) : ruled(c.a, c.b), grid(c.b, 56)] }),
++  royal: (c) => ({ auto: diamonds(c.a), deco: [fan(c.a), diamonds(c.c)] }),
++  aurora: (c) => ({ auto: waves(c.a), deco: [waves(c.b), dots(c.c, 28)] }),
++  sunset: (c) => ({ auto: sunburst(c.a), deco: [sunburst(c.a), waves(c.c)] }),
++  prism: (c) => ({ auto: tri(c.a), deco: [tri(c.a), hex(c.b)] }),
++  jade: (c) => ({ auto: hex(c.a), deco: [hex(c.a), dots(c.c, 30)] }),
++  orchid: (c) => ({ auto: sparkle(c.a), deco: [sparkle(c.a), waves(c.b)] }),
++  ocean: (c) => ({ auto: waves(c.a), deco: [waves(c.a), grid(c.b, 64)] }),
++  crimson: (c) => ({ auto: botanical(c.a), deco: [botanical(c.a), dots(c.c, 26)] }),
++  neon: (c) => ({ auto: circuit(c.a, c.b), deco: [circuit(c.a, c.b), grid(c.c, 48)] }),
++  clean: (c) => ({ auto: c.dark ? grid(c.a, 44) : dots(c.a, 20), deco: [dots(c.a, 20), grid(c.b, 60)] }),
++  matrix: (c) => ({ auto: c.dark ? scan(c.a) : botanical(c.a), deco: c.dark ? [scan(c.a), grid(c.b, 48)] : [botanical(c.a), waves(c.b)] }),
++  purple: (c) => ({ auto: c.dark ? sparkle(c.a) : waves(c.a), deco: [c.dark ? sparkle(c.a) : waves(c.a), c.dark ? waves(c.b) : sparkle(c.b)] }),
++  steam: (c) => ({ auto: gears(c.a), deco: [gears(c.a), dots(c.c, 26)] }),
++  retro: (c) => ({ auto: c.dark ? synthGrid(c.a) : stripes(c.a), deco: [c.dark ? synthGrid(c.a) : stripes(c.a), sunburst(c.c)] }),
++  deco: (c) => ({ auto: fan(c.a), deco: [fan(c.a), chevron(c.b)] }),
++  diner: (c) => ({ auto: checker(c.a), deco: [checker(c.a), dots(c.c, 24)] }),
++};
++
++const FAMILY_OF: Record<string, string> = {
++  "tva-archive": "tva", "tva-terminal": "tva", "royal-gold": "royal", "royal-gold-light": "royal", aurora: "aurora", "aurora-light": "aurora",
++  "sunset-blaze": "sunset", "sunrise-light": "sunset", "prism-noir": "prism", "prism-light": "prism", "jade-emperor": "jade", "jade-light": "jade",
++  "orchid-noir": "orchid", "orchid-light": "orchid", "ocean-deep": "ocean", "arctic-ice": "ocean", "crimson-night": "crimson", "rose-quartz": "crimson",
++  "neon-cyberpunk": "neon", "neon-cyber-light": "neon", "midnight-blue": "clean", "clean-white": "clean", "matrix-green": "matrix", "emerald-light": "matrix",
++  "royal-purple": "purple", "lavender-light": "purple", "steampunk-brass": "steam", "steampunk-parchment": "steam", "retro-synthwave": "retro", "retro-pop-light": "retro",
++  "art-deco-noir": "deco", "art-deco-ivory": "deco", "retro-diner-night": "diner", "retro-diner-light": "diner",
++};
++
++const join = (ps: Pat[]) => { const ls = ps.flatMap((p) => p.layers); return { img: ls.map((l) => l.img).join(", "), size: ls.map((l) => l.size).join(", ") }; };
++
++/** CSS variables nền của một theme. */
++export function backgroundVars(id: string, c: BgColors): Record<string, string> {
++  const fam = FAM[FAMILY_OF[id] ?? "clean"](c);
++  const auto = join([fam.auto]);
++  const deco = join(fam.deco);
++  const min = join([dots(c.a, 24), grid(c.a, 96)]);
++  return {
++    "--bg-auto-img": auto.img, "--bg-auto-size": auto.size, "--bg-auto-glow": glow(c.a, c.b, 30, 24),
++    "--bg-deco-img": deco.img, "--bg-deco-size": deco.size, "--bg-deco-glow": glow3(c.a, c.b, c.c),
++    "--bg-min-img": min.img, "--bg-min-size": min.size, "--bg-min-glow": glow(c.a, c.b, 14, 10),
++  };
++}
+diff --git a/src/theme/themes.test.ts b/src/theme/themes.test.ts
+index cb63984..f9df58f 100644
+--- a/src/theme/themes.test.ts
++++ b/src/theme/themes.test.ts
+@@ -64,3 +64,19 @@ describe("font + biểu tượng theo theme", () => {
+     for (const t of THEMES) expect(Object.keys(t.pdf).sort()).toEqual(["accent", "grad", "line", "lineStrong", "sec", "secText", "th", "thText", "tint", "title", "track"]);
+   });
+ });
++
++describe("nền họa tiết theo theme", () => {
++  it("mọi theme có đủ biến nền cho 3 phong cách", () => {
++    for (const t of THEMES) for (const k of ["auto", "min", "deco"]) for (const p of ["img", "size", "glow"]) expect(t.vars[`--bg-${k}-${p}`], `${t.id} ${k} ${p}`).toBeTruthy();
++  });
++  it("normalizePrefs: nền mặc định BẬT, 20%, tự động, không chuyển động; kẹp 5–40%", () => {
++    const d = normalizePrefs({}).backgroundPreferences;
++    expect(d).toEqual({ enabled: true, opacity: 20, style: "automatic", animation: false });
++    expect(normalizePrefs({ backgroundPreferences: { opacity: 99, style: "x", enabled: false } }).backgroundPreferences).toEqual({ enabled: false, opacity: 40, style: "automatic", animation: false });
++    expect(normalizePrefs({ backgroundPreferences: { opacity: 1 } }).backgroundPreferences.opacity).toBe(5);
++  });
++  it("PDF không đọc biến nền: bảng màu PDF không đổi khi đổi tùy chọn nền", () => {
++    const a = pdfPalette("follow", "neon-cyberpunk");
++    expect(a).toEqual(pdfPalette("follow", "neon-cyberpunk"));
++  });
++});
+diff --git a/src/theme/themes.ts b/src/theme/themes.ts
+index 3331ea4..899f744 100644
+--- a/src/theme/themes.ts
++++ b/src/theme/themes.ts
+@@ -3,6 +3,8 @@
+  * - Giao diện web: buildVars() sinh CSS variables, áp lên <html> (đổi theme tức thì, không render lại React).
+  * - PDF: mỗi theme có palette riêng (pdf) — nền giấy luôn trắng, chỉ tiêu đề/bảng/viền/nhấn đổi màu.
+  */
++import { backgroundVars, normalizeBg, type BgPrefs } from "./background";
++
+ export type Mode = "light" | "dark";
+ export type ThemeId =
+   | "royal-gold" | "royal-gold-light" | "aurora" | "aurora-light" | "sunset-blaze" | "sunrise-light"
+@@ -24,6 +26,8 @@ export interface ThemePrefs {
+   neonGlow: boolean;
+   animations: boolean;
+   gradients: boolean;
++  /** Nền họa tiết (lưu chung doc users/{uid}/preferences/theme, trường backgroundPreferences). */
++  backgroundPreferences: BgPrefs;
+ }
+ 
+ export interface PdfPalette {
+@@ -109,9 +113,10 @@ typeFor(["art-deco-noir", "art-deco-ivory"], { head: sans("Montserrat"), body: s
+ typeFor(["retro-diner-night", "retro-diner-light"], { head: sans("Nunito"), body: sans("Nunito"), stroke: 2, }, ["Nunito:wght@400;600;800"]);
+ 
+ const withType = (t: ThemeDef): ThemeDef => {
++  const bgv = backgroundVars(t.id, { a: t.swatch.primary, b: t.swatch.secondary, c: t.swatch.accent, dark: t.mode === "dark" });
+   const y = THEME_TYPE[t.id];
+-  if (!y) return t;
+-  return { ...t, vars: { ...t.vars,
++  if (!y) return { ...t, vars: { ...t.vars, ...bgv } };
++  return { ...t, vars: { ...t.vars, ...bgv,
+     "--font-sans": y.body, "--font-head": y.head,
+     "--icon-stroke": String(y.stroke), "--icon-cap": y.square ? "square" : "round", "--icon-join": y.square ? "miter" : "round",
+     "--font-load": y.load.join("|") } };
+@@ -288,7 +293,7 @@ export const ACCENTS: { id: AccentId; label: { vi: string; en: string }; light:
+   { id: "amber", label: { vi: "Cam vàng", en: "Amber" }, light: "#b45309", dark: "#fbbf24" },
+ ];
+ 
+-export const DEFAULT_PREFS: ThemePrefs = { themeId: "default", mode: "light", accentColor: "theme", neonGlow: false, animations: true, gradients: false };
++export const DEFAULT_PREFS: ThemePrefs = { themeId: "default", mode: "light", accentColor: "theme", neonGlow: false, animations: true, gradients: false, backgroundPreferences: normalizeBg(undefined) };
+ 
+ const isBool = (v: unknown, d: boolean) => (typeof v === "boolean" ? v : d);
+ /** Chuẩn hóa dữ liệu bất kỳ (từ cache/Firestore) về ThemePrefs hợp lệ. */
+@@ -298,7 +303,7 @@ export function normalizePrefs(raw: unknown, fallbackMode: Mode = "light"): Them
+   const t = skin === "default" ? undefined : themeById(skin);
+   const mode: Mode = t ? t.mode : r.mode === "dark" ? "dark" : r.mode === "light" ? "light" : fallbackMode;
+   const accent = ACCENTS.some((a) => a.id === r.accentColor) ? (r.accentColor as AccentId) : "theme";
+-  return { themeId: skin, mode, accentColor: accent, neonGlow: isBool(r.neonGlow, false), animations: isBool(r.animations, true), gradients: isBool(r.gradients, false) };
++  return { themeId: skin, mode, accentColor: accent, neonGlow: isBool(r.neonGlow, false), animations: isBool(r.animations, true), gradients: isBool(r.gradients, false), backgroundPreferences: normalizeBg(r.backgroundPreferences) };
+ }
+ 
+ export function resolveVars(p: ThemePrefs): Record<string, string> {

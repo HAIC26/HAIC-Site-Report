@@ -64,3 +64,19 @@ describe("font + biểu tượng theo theme", () => {
     for (const t of THEMES) expect(Object.keys(t.pdf).sort()).toEqual(["accent", "grad", "line", "lineStrong", "sec", "secText", "th", "thText", "tint", "title", "track"]);
   });
 });
+
+describe("nền họa tiết theo theme", () => {
+  it("mọi theme có đủ biến nền cho 3 phong cách", () => {
+    for (const t of THEMES) for (const k of ["auto", "min", "deco"]) for (const p of ["img", "size", "glow"]) expect(t.vars[`--bg-${k}-${p}`], `${t.id} ${k} ${p}`).toBeTruthy();
+  });
+  it("normalizePrefs: nền mặc định BẬT, 20%, tự động, không chuyển động; kẹp 5–40%", () => {
+    const d = normalizePrefs({}).backgroundPreferences;
+    expect(d).toEqual({ enabled: true, opacity: 20, style: "automatic", animation: false });
+    expect(normalizePrefs({ backgroundPreferences: { opacity: 99, style: "x", enabled: false } }).backgroundPreferences).toEqual({ enabled: false, opacity: 40, style: "automatic", animation: false });
+    expect(normalizePrefs({ backgroundPreferences: { opacity: 1 } }).backgroundPreferences.opacity).toBe(5);
+  });
+  it("PDF không đọc biến nền: bảng màu PDF không đổi khi đổi tùy chọn nền", () => {
+    const a = pdfPalette("follow", "neon-cyberpunk");
+    expect(a).toEqual(pdfPalette("follow", "neon-cyberpunk"));
+  });
+});

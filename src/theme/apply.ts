@@ -47,6 +47,11 @@ export function applyPrefs(p: ThemePrefs, writeLast = true): void {
   el.setAttribute("data-grad", p.gradients ? "1" : "0");
   const vivid = p.themeId !== "default" && !!themeById(p.themeId)?.vivid;
   el.setAttribute("data-vivid", vivid ? "1" : "0");
+  const bg = p.backgroundPreferences;
+  el.setAttribute("data-bg", bg.enabled ? "1" : "0");
+  el.setAttribute("data-bgstyle", bg.style);
+  el.setAttribute("data-bganim", bg.animation ? "1" : "0");
+  el.style.setProperty("--bg-op", String(bg.opacity / 100));
   if (writeLast) {
     try {
       localStorage.setItem(LS_LAST, JSON.stringify({ prefs: p, vars, vivid }));

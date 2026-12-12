@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { applyPdfPalette, applyPrefs, initialPrefs, systemMode } from "@/theme/apply";
+import { DEFAULT_BG, normalizeBg, type BgPrefs } from "@/theme/background";
 import { THEMES, normalizePrefs, themeById, type Mode, type PdfThemeId, type SkinId, type ThemePrefs } from "@/theme/themes";
 
 export type Theme = Mode;
@@ -22,6 +23,10 @@ interface Ctx {
   hydrate: (p: ThemePrefs) => void;
   /** Đăng ký hàm lưu lên server (do ThemePrefsSync cung cấp). */
   setPersist: (fn: ((p: ThemePrefs | null) => void) | null) => void;
+  /** Đổi tùy chọn nền họa tiết: áp NGAY, lưu lên tài khoản sau 0,8 giây (gộp các lần kéo thanh trượt). */
+  setBg: (patch: Partial<BgPrefs>) => void;
+  /** Khôi phục riêng tùy chọn nền (không đụng theme/ngôn ngữ/font). */
+  resetBg: () => void;
   /** Về giao diện mặc định và xóa tùy chọn đã lưu. */
   reset: () => void;
   pdfTheme: PdfThemeId;
@@ -42,6 +47,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [prev, setPrev] = useState<ThemePrefs | null>(null);
   const [pdfTheme, setPdfTheme] = useState<PdfThemeId>("follow");
   const persistRef = useRef<((p: ThemePrefs | null) => void) | null>(null);
+  const prefsRef = useRef(prefs);
+  prefsRef.current = prefs;
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const effective = prev ?? prefs;
 
   // Áp lên <html>: chỉ chạy khi giá trị thực sự đổi (không phụ thuộc render của trang).
@@ -49,9 +57,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => { applyPdfPalette(pdfTheme, effective); }, [pdfTheme, effective]);
 
   const hydrate = useCallback((p: ThemePrefs) => setPrefs(p), []);
-  const save = useCallback((p: ThemePrefs) => { setPrev(null); setPrefs(p); persistRef.current?.(p); }, []);
+  const save = useCallback((p: ThemePrefs) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    setPrev(null); setPrefs(p); persistRef.current?.(p);
+  }, []);
+  const setBg = useCallback((patch: Partial<BgPrefs>) => {
+    const bg = normalizeBg({ ...prefsRef.current.backgroundPreferences, ...patch });
+    const n = { ...prefsRef.current, backgroundPreferences: bg };
+    prefsRef.current = n;
+    setPrefs(n);
+    setPrev((p) => (p ? { ...p, backgroundPreferences: bg } : p));
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => { timer.current = null; persistRef.current?.(prefsRef.current); }, 800);
+  }, []);
+  const resetBg = useCallback(() => setBg({ ...DEFAULT_BG }), [setBg]);
   const reset = useCallback(() => {
     const d = normalizePrefs({ mode: systemMode() });
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
     setPrev(null); setPrefs(d); persistRef.current?.(null);
   }, []);
   const setPersist = useCallback((fn: ((p: ThemePrefs | null) => void) | null) => { persistRef.current = fn; }, []);
@@ -72,8 +94,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<Ctx>(
-    () => ({ theme: effective.mode, setTheme, toggle, prefs, effective, preview: setPrev, save, hydrate, setPersist, reset, pdfTheme, setPdfTheme }),
-    [effective, setTheme, toggle, prefs, save, hydrate, setPersist, reset, pdfTheme],
+    () => ({ theme: effective.mode, setTheme, toggle, prefs, effective, preview: setPrev, save, hydrate, setPersist, reset, setBg, resetBg, pdfTheme, setPdfTheme }),
+    [effective, setTheme, toggle, prefs, save, hydrate, setPersist, reset, setBg, resetBg, pdfTheme],
   );
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
