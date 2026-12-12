@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Save, X } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { Select, TextInput } from "@/components/ui/Form";
+import { SearchPicker } from "@/components/ui/SearchPicker";
 import { EmptyState } from "@/components/ui/Display";
 import { EQUIPMENT_CATEGORIES } from "./catalog";
 import { createCheckout, getMaterialsOnce, updateCheckout } from "./data";
@@ -33,8 +34,8 @@ export function CheckoutForm({ projectId, editingLogId, initial, actor, onDone, 
   }, []);
 
   const options = useMemo(() => filterMaterialsForPicker(materials ?? [], cat, search), [materials, cat, search]);
-  // Nếu mục đang chọn bị lọc mất thì quay về "Tự nhập".
-  useEffect(() => { if (matId && !options.some((m) => m.id === matId)) setMatId(""); }, [options, matId]);
+  const catLabel = (id?: string | null) => EQUIPMENT_CATEGORIES.find((c) => c.id === id)?.[lang];
+  const pickerOptions = useMemo(() => options.map((m) => ({ id: m.id, label: m.name || "", sub: [m.spec, catLabel(m.category)].filter(Boolean).join(" · ") || undefined })), [options, lang]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const add = () => {
     const n = Number(qty.replace(",", ".")) || 0;
@@ -69,18 +70,20 @@ export function CheckoutForm({ projectId, editingLogId, initial, actor, onDone, 
       <div><button className="btn btn-ghost btn-sm" onClick={onCancel}><ArrowLeft size={15} /> {t("common.back")}</button></div>
       <div className="card space-y-3 p-4">
         <h2 className="text-lg font-semibold text-fg">{t(editingLogId ? "equipment.editTitle" : "equipment.newTitle")}</h2>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
           <Select label={t("equipment.category")} value={cat} onChange={(e) => setCat(e.target.value)}>
             <option value="">{t("equipment.allCategories")}</option>
             {EQUIPMENT_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c[lang]}</option>)}
           </Select>
-          <TextInput label={t("equipment.searchEquipment")} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("equipment.searchEquipment")} />
+          <SearchPicker label={t("equipment.searchEquipment")} placeholder={t("equipment.searchPlaceholder")}
+            query={search} onQuery={(q) => { setSearch(q); setMatId(""); }} options={pickerOptions} selectedId={matId}
+            onPick={(id) => { const m = materials?.find((x) => x.id === id); setMatId(id); setSearch(m ? materialLabel(m) : ""); setCustom(""); }}
+            onClear={() => { setSearch(""); setMatId(""); }}
+            loading={materials === null} loadingText={t("equipment.loadingMaterials")} emptyText={t("equipment.noResults")}
+            onUseTyped={(q) => { setCustom(q); setSearch(""); setMatId(""); }} useTypedText={(q) => t("equipment.useTyped").replace("{q}", q)}
+            moreText={(n) => t("equipment.moreResults").replace("{n}", String(n))} />
         </div>
-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
-          <Select label={t("equipment.selectEquipment")} value={matId} disabled={materials === null} onChange={(e) => setMatId(e.target.value)}>
-            <option value="">{materials === null ? t("equipment.loadingMaterials") : t("equipment.customInput")}</option>
-            {options.map((m) => <option key={m.id} value={m.id}>{materialLabel(m)}</option>)}
-          </Select>
+        <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
           {!matId && <TextInput label={t("equipment.customName")} value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />}
           <TextInput label={t("equipment.quantity")} type="number" inputMode="decimal" min={1} value={qty} onChange={(e) => setQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} className={matId ? "sm:col-start-2" : ""} />
         </div>

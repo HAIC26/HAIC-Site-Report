@@ -151,3 +151,14 @@ describe("chia trang", () => {
     expect(p[1].entries[0].t).toBe("title");
   });
 });
+
+
+describe("filterMaterialsForPicker: tìm không dấu, nhiều từ", () => {
+  const list = [{ id: "1", name: "Ống chống PVC", spec: "Ø90" }, { id: "2", name: "Mũi khoan", spec: "HQ3" }] as never[];
+  it("gõ không dấu vẫn ra", async () => {
+    const { filterMaterialsForPicker } = await import("./logic");
+    expect(filterMaterialsForPicker(list, "", "ong chong").map((m: { id: string }) => m.id)).toEqual(["1"]);
+    expect(filterMaterialsForPicker(list, "", "hq3 mui").map((m: { id: string }) => m.id)).toEqual(["2"]);
+    expect(filterMaterialsForPicker(list, "", "")).toHaveLength(2);
+  });
+});

@@ -1,0 +1,260 @@
+diff --git a/src/components/ui/SearchPicker.tsx b/src/components/ui/SearchPicker.tsx
+new file mode 100644
+index 0000000..997fd74
+--- /dev/null
++++ b/src/components/ui/SearchPicker.tsx
+@@ -0,0 +1,88 @@
++import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
++import { Search, X } from "lucide-react";
++
++export interface PickerOption { id: string; label: string; sub?: string }
++interface Props {
++  label?: ReactNode;
++  /** Chữ đang gõ / nhãn của mục đã chọn. */
++  query: string;
++  onQuery: (q: string) => void;
++  options: PickerOption[];
++  selectedId: string;
++  onPick: (id: string) => void;
++  onClear: () => void;
++  placeholder?: string;
++  loading?: boolean;
++  loadingText?: string;
++  emptyText: string;
++  /** Hàng cuối khi không có kết quả (vd. "Dùng làm tên tự nhập"). */
++  onUseTyped?: (q: string) => void;
++  useTypedText?: (q: string) => string;
++  moreText?: (hidden: number) => string;
++  max?: number;
++  className?: string;
++}
++
++/**
++ * Ô tìm kiếm có danh sách kết quả xổ xuống để chọn (combobox): gõ là lọc ngay, bấm hoặc ↑↓ + Enter để chọn, Esc đóng.
++ * Chỉ là giao diện; việc lọc do nơi gọi làm (options đã lọc sẵn).
++ */
++export function SearchPicker({ label, query, onQuery, options, selectedId, onPick, onClear, placeholder, loading, loadingText, emptyText, onUseTyped, useTypedText, moreText, max = 50, className }: Props) {
++  const id = useId();
++  const [open, setOpen] = useState(false);
++  const [active, setActive] = useState(0);
++  const root = useRef<HTMLDivElement>(null);
++  const shown = useMemo(() => options.slice(0, max), [options, max]);
++  const hidden = options.length - shown.length;
++
++  useEffect(() => { setActive(0); }, [query, options.length]);
++  useEffect(() => {
++    if (!open) return;
++    const away = (e: MouseEvent | TouchEvent) => { if (root.current && !root.current.contains(e.target as Node)) setOpen(false); };
++    document.addEventListener("mousedown", away); document.addEventListener("touchstart", away);
++    return () => { document.removeEventListener("mousedown", away); document.removeEventListener("touchstart", away); };
++  }, [open]);
++  useEffect(() => { document.getElementById(`${id}-o${active}`)?.scrollIntoView({ block: "nearest" }); }, [active, id]);
++
++  const pick = (o: PickerOption) => { onPick(o.id); setOpen(false); };
++  const onKey = (e: React.KeyboardEvent) => {
++    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); setActive((a) => Math.min(a + 1, Math.max(shown.length - 1, 0))); }
++    else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
++    else if (e.key === "Enter" && open && shown[active]) { e.preventDefault(); pick(shown[active]); }
++    else if (e.key === "Escape") { setOpen(false); }
++  };
++  const typed = query.trim();
++
++  return (
++    <div className={className} ref={root}>
++      {label && <label htmlFor={id} className="lbl">{label}</label>}
++      <div className="relative">
++        <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
++        <input id={id} className="ctl pl-8 pr-8" role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" autoComplete="off"
++          aria-activedescendant={open && shown[active] ? `${id}-o${active}` : undefined}
++          value={query} placeholder={placeholder}
++          onChange={(e) => { onQuery(e.target.value); setOpen(true); }} onFocus={() => setOpen(true)} onKeyDown={onKey} />
++        {(query || selectedId) && (
++          <button type="button" className="icon-btn absolute right-1 top-1/2 h-7 w-7 -translate-y-1/2" aria-label="Clear" onClick={() => { onClear(); setOpen(true); }}><X size={14} /></button>
++        )}
++        {open && (
++          <ul id={`${id}-list`} role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-auto rounded-md border border-line bg-card py-1 shadow-pop">
++            {loading ? <li className="px-3 py-2 text-sm text-muted">{loadingText}</li>
++              : shown.length ? shown.map((o, i) => (
++                <li key={o.id} id={`${id}-o${i}`} role="option" aria-selected={o.id === selectedId}
++                  className={`cursor-pointer px-3 py-1.5 text-sm ${i === active ? "bg-hover" : ""} ${o.id === selectedId ? "font-semibold text-accent" : "text-fg"}`}
++                  onMouseEnter={() => setActive(i)} onMouseDown={(e) => { e.preventDefault(); pick(o); }}>
++                  <div className="truncate">{o.label}</div>
++                  {o.sub && <div className="truncate text-xs text-muted">{o.sub}</div>}
++                </li>))
++                : <li className="px-3 py-2 text-sm text-muted">{emptyText}</li>}
++            {hidden > 0 && moreText && <li className="px-3 py-1 text-xs text-muted">{moreText(hidden)}</li>}
++            {!loading && typed && onUseTyped && useTypedText && !selectedId && (
++              <li role="option" aria-selected={false} className="cursor-pointer border-t border-line px-3 py-2 text-sm font-medium text-accent hover:bg-hover"
++                onMouseDown={(e) => { e.preventDefault(); onUseTyped(typed); setOpen(false); }}>{useTypedText(typed)}</li>)}
++          </ul>
++        )}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 238d128..dba82f2 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -1,5 +1,6 @@
+ // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
+-import { useEffect } from "react";
++import { SearchPicker } from "@/components/ui/SearchPicker";
++import { useEffect, useState } from "react";
+ import { useTheme } from "@/app/providers/ThemeProvider";
+ import { FeedbackProvider } from "@/app/providers/FeedbackProvider";
+ import { PersonalizationSection } from "@/modules/settings/PersonalizationSection";
+@@ -38,7 +39,16 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+   };
+ }
+ 
++function PickerDemo() {
++  const [q, setQ] = useState("ong"); const [sel, setSel] = useState("");
++  const all = [["1", "Ống chống PVC", "Ø90 · Vật tư"], ["2", "Ống lấy mẫu SPT", "Ø51"], ["3", "Mũi khoan HQ3", "Kim cương"], ["4", "Ống nối ren", "Ø76"]];
++  const opts = all.filter(([, n, s2]) => `${n} ${s2}`.toLowerCase().includes(q.toLowerCase()) || q === "ong").map(([id, label, sub]) => ({ id, label, sub }));
++  return <div className="max-w-xl p-6"><SearchPicker label="Tìm & chọn thiết bị" query={q} onQuery={(v) => { setQ(v); setSel(""); }} options={opts} selectedId={sel}
++    onPick={(id) => { setSel(id); setQ(opts.find((o) => o.id === id)?.label ?? ""); }} onClear={() => { setQ(""); setSel(""); }} emptyText="Không tìm thấy" onUseTyped={() => {}} useTypedText={(x) => `+ Dùng "${x}" làm tên tự nhập`} /></div>;
++}
++
+ export function Harness({ mode }: { mode: string }) {
++  if (mode === "picker") return <PickerDemo />;
+   const { t } = useT();
+   const th = useTheme();
+   const q = new URLSearchParams(location.search);
+diff --git a/src/i18n/modules/equipment.ts b/src/i18n/modules/equipment.ts
+index fcdb840..42483e4 100644
+--- a/src/i18n/modules/equipment.ts
++++ b/src/i18n/modules/equipment.ts
+@@ -31,14 +31,17 @@ export const vi = {
+   "equipment.editTitle": "Sửa phiếu xuất kho",
+   "equipment.category": "Chọn nhóm",
+   "equipment.allCategories": "Tất cả nhóm",
+-  "equipment.searchEquipment": "Tìm thiết bị...",
++  "equipment.searchEquipment": "Tìm & chọn thiết bị",
++  "equipment.searchPlaceholder": "Gõ tên hoặc quy cách để tìm (không cần dấu)…",
++  "equipment.useTyped": "+ Dùng \"{q}\" làm tên tự nhập",
++  "equipment.moreResults": "…còn {n} kết quả nữa, gõ thêm để thu hẹp",
+   "equipment.selectEquipment": "Chọn thiết bị",
+   "equipment.customInput": "— Tự nhập —",
+   "equipment.customName": "Tên thiết bị",
+   "equipment.customNameRequired": "Vui lòng nhập tên thiết bị.",
+   "equipment.quantity": "Số lượng",
+   "equipment.addItem": "Thêm vào danh sách",
+-  "equipment.fromMaterialsNote": "Danh sách thiết bị lấy từ \"Bảng giá vật tư\". Nếu chưa có, hãy thêm vào Bảng giá vật tư trước, hoặc chọn \"Tự nhập\" để nhập tạm tên thiết bị.",
++  "equipment.fromMaterialsNote": "Danh sách thiết bị lấy từ \"Bảng giá vật tư\". Nếu chưa có, hãy thêm vào Bảng giá vật tư trước, hoặc gõ tên rồi chọn \"Dùng … làm tên tự nhập\" ở cuối danh sách kết quả.",
+   "equipment.loadingMaterials": "Đang tải...",
+   "equipment.draftTitle": "Danh sách thiết bị xuất kho",
+   "equipment.draftEmpty": "Chưa có thiết bị nào được chọn.",
+@@ -137,14 +140,17 @@ export const en: Record<keyof typeof vi, string> = {
+   "equipment.editTitle": "Edit equipment check-out",
+   "equipment.category": "Category",
+   "equipment.allCategories": "All categories",
+-  "equipment.searchEquipment": "Search equipment...",
++  "equipment.searchEquipment": "Search & select equipment",
++  "equipment.searchPlaceholder": "Type a name or spec to search (accents optional)…",
++  "equipment.useTyped": "+ Use \"{q}\" as a custom name",
++  "equipment.moreResults": "…{n} more results, type more to narrow down",
+   "equipment.selectEquipment": "Select equipment",
+   "equipment.customInput": "— Custom input —",
+   "equipment.customName": "Equipment name",
+   "equipment.customNameRequired": "Please enter the equipment name.",
+   "equipment.quantity": "Quantity",
+   "equipment.addItem": "Add to list",
+-  "equipment.fromMaterialsNote": "The equipment list comes from the \"Materials Price List\". If an item is missing, add it there first, or choose \"Custom input\" to type a temporary name.",
++  "equipment.fromMaterialsNote": "The equipment list comes from the \"Materials Price List\". If an item is missing, add it there first, or type the name and choose \"Use … as custom name\" at the end of the results.",
+   "equipment.loadingMaterials": "Loading...",
+   "equipment.draftTitle": "Equipment to check out",
+   "equipment.draftEmpty": "No equipment selected yet.",
+diff --git a/src/modules/equipment/CheckoutForm.tsx b/src/modules/equipment/CheckoutForm.tsx
+index bfd4157..9332320 100644
+--- a/src/modules/equipment/CheckoutForm.tsx
++++ b/src/modules/equipment/CheckoutForm.tsx
+@@ -3,6 +3,7 @@ import { ArrowLeft, Plus, Save, X } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+ import { Select, TextInput } from "@/components/ui/Form";
++import { SearchPicker } from "@/components/ui/SearchPicker";
+ import { EmptyState } from "@/components/ui/Display";
+ import { EQUIPMENT_CATEGORIES } from "./catalog";
+ import { createCheckout, getMaterialsOnce, updateCheckout } from "./data";
+@@ -33,8 +34,8 @@ export function CheckoutForm({ projectId, editingLogId, initial, actor, onDone,
+   }, []);
+ 
+   const options = useMemo(() => filterMaterialsForPicker(materials ?? [], cat, search), [materials, cat, search]);
+-  // Nếu mục đang chọn bị lọc mất thì quay về "Tự nhập".
+-  useEffect(() => { if (matId && !options.some((m) => m.id === matId)) setMatId(""); }, [options, matId]);
++  const catLabel = (id?: string | null) => EQUIPMENT_CATEGORIES.find((c) => c.id === id)?.[lang];
++  const pickerOptions = useMemo(() => options.map((m) => ({ id: m.id, label: m.name || "", sub: [m.spec, catLabel(m.category)].filter(Boolean).join(" · ") || undefined })), [options, lang]); // eslint-disable-line react-hooks/exhaustive-deps
+ 
+   const add = () => {
+     const n = Number(qty.replace(",", ".")) || 0;
+@@ -69,18 +70,20 @@ export function CheckoutForm({ projectId, editingLogId, initial, actor, onDone,
+       <div><button className="btn btn-ghost btn-sm" onClick={onCancel}><ArrowLeft size={15} /> {t("common.back")}</button></div>
+       <div className="card space-y-3 p-4">
+         <h2 className="text-lg font-semibold text-fg">{t(editingLogId ? "equipment.editTitle" : "equipment.newTitle")}</h2>
+-        <div className="grid gap-3 sm:grid-cols-2">
++        <div className="grid gap-3 sm:grid-cols-[14rem_1fr]">
+           <Select label={t("equipment.category")} value={cat} onChange={(e) => setCat(e.target.value)}>
+             <option value="">{t("equipment.allCategories")}</option>
+             {EQUIPMENT_CATEGORIES.map((c) => <option key={c.id} value={c.id}>{c[lang]}</option>)}
+           </Select>
+-          <TextInput label={t("equipment.searchEquipment")} value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("equipment.searchEquipment")} />
++          <SearchPicker label={t("equipment.searchEquipment")} placeholder={t("equipment.searchPlaceholder")}
++            query={search} onQuery={(q) => { setSearch(q); setMatId(""); }} options={pickerOptions} selectedId={matId}
++            onPick={(id) => { const m = materials?.find((x) => x.id === id); setMatId(id); setSearch(m ? materialLabel(m) : ""); setCustom(""); }}
++            onClear={() => { setSearch(""); setMatId(""); }}
++            loading={materials === null} loadingText={t("equipment.loadingMaterials")} emptyText={t("equipment.noResults")}
++            onUseTyped={(q) => { setCustom(q); setSearch(""); setMatId(""); }} useTypedText={(q) => t("equipment.useTyped").replace("{q}", q)}
++            moreText={(n) => t("equipment.moreResults").replace("{n}", String(n))} />
+         </div>
+-        <div className="grid gap-3 sm:grid-cols-[1fr_1fr_8rem]">
+-          <Select label={t("equipment.selectEquipment")} value={matId} disabled={materials === null} onChange={(e) => setMatId(e.target.value)}>
+-            <option value="">{materials === null ? t("equipment.loadingMaterials") : t("equipment.customInput")}</option>
+-            {options.map((m) => <option key={m.id} value={m.id}>{materialLabel(m)}</option>)}
+-          </Select>
++        <div className="grid gap-3 sm:grid-cols-[1fr_8rem]">
+           {!matId && <TextInput label={t("equipment.customName")} value={custom} onChange={(e) => setCustom(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} />}
+           <TextInput label={t("equipment.quantity")} type="number" inputMode="decimal" min={1} value={qty} onChange={(e) => setQty(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") add(); }} className={matId ? "sm:col-start-2" : ""} />
+         </div>
+diff --git a/src/modules/equipment/logic.test.ts b/src/modules/equipment/logic.test.ts
+index fb3e814..cbc9bd2 100644
+--- a/src/modules/equipment/logic.test.ts
++++ b/src/modules/equipment/logic.test.ts
+@@ -151,3 +151,14 @@ describe("chia trang", () => {
+     expect(p[1].entries[0].t).toBe("title");
+   });
+ });
++
++
++describe("filterMaterialsForPicker: tìm không dấu, nhiều từ", () => {
++  const list = [{ id: "1", name: "Ống chống PVC", spec: "Ø90" }, { id: "2", name: "Mũi khoan", spec: "HQ3" }] as never[];
++  it("gõ không dấu vẫn ra", async () => {
++    const { filterMaterialsForPicker } = await import("./logic");
++    expect(filterMaterialsForPicker(list, "", "ong chong").map((m: { id: string }) => m.id)).toEqual(["1"]);
++    expect(filterMaterialsForPicker(list, "", "hq3 mui").map((m: { id: string }) => m.id)).toEqual(["2"]);
++    expect(filterMaterialsForPicker(list, "", "")).toHaveLength(2);
++  });
++});
+diff --git a/src/modules/equipment/logic.ts b/src/modules/equipment/logic.ts
+index a1c49d3..b379083 100644
+--- a/src/modules/equipment/logic.ts
++++ b/src/modules/equipment/logic.ts
+@@ -57,12 +57,15 @@ export const sortByName = <T extends { name?: string }>(list: T[]): T[] => [...l
+  * Lọc danh sách chọn: vật tư CHƯA có nhóm (thêm trước khi có tính năng Nhóm) không bị ẩn khi lọc theo nhóm —
+  * chỉ loại những vật tư ĐÃ có nhóm khác nhóm đang lọc (giống app cũ).
+  */
++/** Bỏ dấu + chữ thường để tìm "ong" ra "ống". */
++export const fold = (s: string | null | undefined): string => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+ export function filterMaterialsForPicker(list: MaterialLite[], category: string, q: string): MaterialLite[] {
+-  const query = q.trim().toLowerCase();
++  const words = fold(q).split(/\s+/).filter(Boolean);
+   return sortByName(list.filter((m) => {
+     if (category && m.category && m.category !== category) return false;
+-    if (!query) return true;
+-    return norm(m.name).includes(query) || norm(m.spec).includes(query);
++    if (!words.length) return true;
++    const hay = `${fold(m.name)} ${fold(m.spec)}`;
++    return words.every((w) => hay.includes(w)); // gõ nhiều từ: phải khớp tất cả, không cần đúng thứ tự
+   }));
+ }
+ 

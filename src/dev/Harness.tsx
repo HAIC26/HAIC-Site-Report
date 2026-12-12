@@ -1,5 +1,6 @@
 // Trang kiểm tra giao diện — CHỈ chạy khi phát triển (npm run dev, thêm ?harness=report hoặc ?harness=ui). Không đi vào bản build.
-import { useEffect } from "react";
+import { SearchPicker } from "@/components/ui/SearchPicker";
+import { useEffect, useState } from "react";
 import { useTheme } from "@/app/providers/ThemeProvider";
 import { FeedbackProvider } from "@/app/providers/FeedbackProvider";
 import { PersonalizationSection } from "@/modules/settings/PersonalizationSection";
@@ -38,7 +39,16 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = 
   };
 }
 
+function PickerDemo() {
+  const [q, setQ] = useState("ong"); const [sel, setSel] = useState("");
+  const all = [["1", "Ống chống PVC", "Ø90 · Vật tư"], ["2", "Ống lấy mẫu SPT", "Ø51"], ["3", "Mũi khoan HQ3", "Kim cương"], ["4", "Ống nối ren", "Ø76"]];
+  const opts = all.filter(([, n, s2]) => `${n} ${s2}`.toLowerCase().includes(q.toLowerCase()) || q === "ong").map(([id, label, sub]) => ({ id, label, sub }));
+  return <div className="max-w-xl p-6"><SearchPicker label="Tìm & chọn thiết bị" query={q} onQuery={(v) => { setQ(v); setSel(""); }} options={opts} selectedId={sel}
+    onPick={(id) => { setSel(id); setQ(opts.find((o) => o.id === id)?.label ?? ""); }} onClear={() => { setQ(""); setSel(""); }} emptyText="Không tìm thấy" onUseTyped={() => {}} useTypedText={(x) => `+ Dùng "${x}" làm tên tự nhập`} /></div>;
+}
+
 export function Harness({ mode }: { mode: string }) {
+  if (mode === "picker") return <PickerDemo />;
   const { t } = useT();
   const th = useTheme();
   const q = new URLSearchParams(location.search);

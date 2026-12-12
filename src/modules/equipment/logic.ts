@@ -57,12 +57,15 @@ export const sortByName = <T extends { name?: string }>(list: T[]): T[] => [...l
  * Lọc danh sách chọn: vật tư CHƯA có nhóm (thêm trước khi có tính năng Nhóm) không bị ẩn khi lọc theo nhóm —
  * chỉ loại những vật tư ĐÃ có nhóm khác nhóm đang lọc (giống app cũ).
  */
+/** Bỏ dấu + chữ thường để tìm "ong" ra "ống". */
+export const fold = (s: string | null | undefined): string => (s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 export function filterMaterialsForPicker(list: MaterialLite[], category: string, q: string): MaterialLite[] {
-  const query = q.trim().toLowerCase();
+  const words = fold(q).split(/\s+/).filter(Boolean);
   return sortByName(list.filter((m) => {
     if (category && m.category && m.category !== category) return false;
-    if (!query) return true;
-    return norm(m.name).includes(query) || norm(m.spec).includes(query);
+    if (!words.length) return true;
+    const hay = `${fold(m.name)} ${fold(m.spec)}`;
+    return words.every((w) => hay.includes(w)); // gõ nhiều từ: phải khớp tất cả, không cần đúng thứ tự
   }));
 }
 
