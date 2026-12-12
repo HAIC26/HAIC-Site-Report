@@ -27,6 +27,8 @@
 
 /* PDF / A4: luôn dùng font + nét biểu tượng gốc, bất kể theme cá nhân */
 .a4-page, .offscreen, .a4-page *, .offscreen * { font-family: var(--font-pdf) !important; }
+/* Mọi chữ/số trong ô bảng của MỌI PDF đều căn giữa (cả ngang lẫn dọc), kể cả ô có style căn phải/trái riêng */
+.a4-page table th, .a4-page table td, .offscreen table th, .offscreen table td { text-align: center !important; vertical-align: middle !important; }
 .a4-page svg.lucide, .offscreen svg.lucide { stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 
 @layer components {
