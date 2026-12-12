@@ -46,7 +46,7 @@ function PhotosSection({ projectId, dKey, ro, cfg, setCfg, photos, loading }: Pi
     try {
       for (const f of Array.from(files)) {
         if (count >= MAX_PHOTOS) { toast("error", t("act.photoLimit", { n: MAX_PHOTOS })); break; }
-        try { await photoApi.addPhoto(projectId, dKey, f, ++order); count++; } catch (e) { console.warn(e); toast("error", t("act.photoFail")); }
+        try { await photoApi.addPhoto(projectId, dKey, f, ++order); count++; } catch (e) { console.warn(e); toast("error", /permission|insufficient/i.test(String((e as { code?: string })?.code ?? "") + String((e as Error)?.message ?? "")) ? t("act.photoDenied") : t("act.photoFail")); }
       }
     } finally { setBusy(false); if (file.current) file.current.value = ""; }
   };

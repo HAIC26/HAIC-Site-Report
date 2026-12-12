@@ -229,6 +229,7 @@ const vi = {
   "act.noPhotos": "Chưa có ảnh nào cho ngày này.",
   "act.uploading": "Đang tải ảnh…",
   "act.photoFail": "Không tải được ảnh (quá lớn hoặc không đọc được).",
+  "act.photoDenied": "Không lưu được ảnh: thiếu quyền. Hãy publish lại Firestore Rules (firebase/firestore.rules) trong Firebase Console.",
   "act.todayWork": "Công việc hôm nay",
   "act.nextWork": "Công việc dự kiến ngày mai",
   "act.workHint": "Mỗi dòng là một đoạn thời gian làm việc tại hố khoan. Số phút và tổng thời gian được tự tính.",

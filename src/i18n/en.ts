@@ -220,6 +220,7 @@ const en: Record<TranslationKey, string> = {
   "act.noPhotos": "No photos for this day yet.",
   "act.uploading": "Uploading photos…",
   "act.photoFail": "Could not upload the photo (too large or unreadable).",
+  "act.photoDenied": "Could not save photo: permission denied. Publish the latest Firestore Rules (firebase/firestore.rules) in Firebase Console.",
   "act.todayWork": "Today's work",
   "act.nextWork": "Planned work for tomorrow",
   "act.workHint": "Each row is a working period at a borehole. Minutes and total time are calculated automatically.",
