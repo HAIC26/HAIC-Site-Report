@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { FileDown, Plus, Save, X } from "lucide-react";
+import { ChevronDown, FileDown, ListPlus, Plus, Save, X } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { EmptyState, ErrorState, LoadingState, ProgressBar } from "@/components/ui/Display";
@@ -7,9 +7,9 @@ import { Select, TextInput } from "@/components/ui/Form";
 import type { TranslationKey } from "@/i18n";
 import type { Actor } from "@/core/activity";
 import { getChecklist, saveChecklist } from "./data";
-import { CHECKLIST_ITEM_IDS, checklistFromSaved, checklistToPayload, clStats, emptyChecklist, getMachineDayLog, safeFileName } from "./logic";
+import { CHECKLIST_PRESETS, checklistFromSaved, checklistToPayload, clStats, emptyChecklist, getMachineDayLog, newTaskId, presetKey, safeFileName, taskText, togglePreset } from "./logic";
 import { ChecklistDocument, type PrintCtx } from "./PrintDocs";
-import type { ChecklistDraft, DrillMachine } from "./types";
+import type { ChecklistDraft, ChecklistTask, DrillMachine } from "./types";
 import type { ReactNode } from "react";
 
 interface Props {
@@ -38,6 +38,7 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
   const [busy, setBusy] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [reload, setReload] = useState(0);
+  const [pickOpen, setPickOpen] = useState(false);
 
   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   useEffect(() => () => onDirty(false), [onDirty]);
@@ -88,7 +89,9 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
 
   const dis = !writable;
   const complete = stats.total > 0 && stats.done === stats.total;
-  const otherDone = draft.otherEnabled && stats.otherDone;
+  const text = (x: ChecklistTask) => taskText(x, t as never);
+  const patch = (id: string, p: Partial<ChecklistTask>) => change((d) => ({ tasks: d.tasks.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
+  const allOn = CHECKLIST_PRESETS.every((p) => draft.tasks.some((x) => x.preset === p));
   const rowCls = (done: boolean) => `flex items-center gap-3 rounded-md border border-line px-3 py-2.5 ${done ? "bg-bg-2" : "bg-card"}`;
   const cbCls = "h-5 w-5 shrink-0 accent-[var(--c-accent)]";
 
@@ -119,43 +122,49 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
               </div>
               <ProgressBar pct={stats.pct} />
             </div>
+            {draft.tasks.length === 0 && <p className="mb-3 text-sm text-muted">{t("drillLog.cl.empty")}</p>}
             <div className="space-y-2">
-              {CHECKLIST_ITEM_IDS.map((id, i) => {
-                const done = !!draft.items[id];
-                return (
-                  <label key={id} className={`${rowCls(done)} ${dis ? "" : "cursor-pointer"}`}>
-                    <input type="checkbox" className={cbCls} checked={done} disabled={dis} onChange={(e) => change((d) => ({ ...d, items: { ...d.items, [id]: e.target.checked } }))} />
-                    <span className="w-6 shrink-0 text-center text-muted">{i + 1}</span>
-                    <span className={`flex-1 ${done ? "text-muted" : "text-fg"}`}>{t(`drillLog.cl.item.${id}` as TranslationKey)}</span>
-                    <StatusBadge done={done} />
-                  </label>
-                );
-              })}
-              <label className={`${rowCls(otherDone)} ${dis ? "" : "cursor-pointer"}`}>
-                <input type="checkbox" className={cbCls} checked={draft.otherEnabled} disabled={dis}
-                  onChange={(e) => change((d) => ({ ...d, otherEnabled: e.target.checked, custom: e.target.checked && !d.custom.length ? [{ text: "", done: false }] : d.custom }))} />
-                <span className="w-6 shrink-0 text-center text-muted">{CHECKLIST_ITEM_IDS.length + 1}</span>
-                <span className="flex-1 text-fg">{t("drillLog.cl.other")}</span>
-                <StatusBadge done={otherDone} />
-              </label>
-              {draft.otherEnabled && (
-                <div className="space-y-2 pl-4 sm:pl-10">
-                  {draft.custom.map((c, i) => (
-                    <div key={i} className="flex items-center gap-2">
-                      <input type="checkbox" className={cbCls} checked={c.done} disabled={dis} aria-label={t("drillLog.cl.done")}
-                        onChange={(e) => change((d) => ({ ...d, custom: d.custom.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) }))} />
-                      <input className="ctl" value={c.text} disabled={dis} placeholder={t("drillLog.cl.enterTask")}
-                        onChange={(e) => change((d) => ({ ...d, custom: d.custom.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) }))} />
-                      {!dis && (
-                        <button type="button" className="icon-btn shrink-0" title={t("drillLog.cl.removeTask")} aria-label={t("drillLog.cl.removeTask")}
-                          onClick={() => change((d) => { const custom = d.custom.filter((_, j) => j !== i); return { ...d, custom: custom.length ? custom : [{ text: "", done: false }] }; })}><X size={16} /></button>
-                      )}
-                    </div>
-                  ))}
-                  {!dis && <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => ({ ...d, custom: [...d.custom, { text: "", done: false }] }))}><Plus size={14} /> {t("drillLog.cl.addTask")}</button>}
+              {draft.tasks.map((x, i) => (
+                <div key={x.id} className={rowCls(x.done)}>
+                  <input type="checkbox" className={cbCls} checked={x.done} disabled={dis} aria-label={t("drillLog.cl.done")} onChange={(e) => patch(x.id, { done: e.target.checked })} />
+                  <span className="w-6 shrink-0 text-center text-muted">{i + 1}</span>
+                  <input className={`ctl min-w-0 flex-1 ${x.done ? "text-muted" : ""}`} value={text(x)} disabled={dis} placeholder={t("drillLog.cl.enterTask")}
+                    onChange={(e) => (e.target.value ? patch(x.id, { text: e.target.value }) : change((d) => ({ tasks: d.tasks.map((y) => (y.id === x.id ? { id: y.id, text: "", done: y.done } : y)) })))}
+                    onBlur={() => { if (x.preset && x.text && x.text.trim() === t(presetKey(x.preset) as never)) patch(x.id, { text: "" }); }} />
+                  <span className="hidden sm:inline"><StatusBadge done={x.done} /></span>
+                  {!dis && (
+                    <button type="button" className="icon-btn shrink-0" title={t("drillLog.cl.removeTask")} aria-label={t("drillLog.cl.removeTask")}
+                      onClick={() => change((d) => ({ tasks: d.tasks.filter((y) => y.id !== x.id) }))}><X size={16} /></button>
+                  )}
                 </div>
-              )}
+              ))}
             </div>
+            {!dis && (
+              <div className="mt-3 space-y-2">
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" className="btn btn-secondary btn-sm" aria-expanded={pickOpen} onClick={() => setPickOpen((v) => !v)}>
+                    <ListPlus size={15} /> {t("drillLog.cl.pick")} <ChevronDown size={14} className={`transition-transform ${pickOpen ? "rotate-180" : ""}`} />
+                  </button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => ({ tasks: [...d.tasks, { id: newTaskId(), text: "", done: false }] }))}><Plus size={14} /> {t("drillLog.cl.addTask")}</button>
+                </div>
+                {pickOpen && (
+                  <div className="rounded-md border border-line bg-card p-2">
+                    <div className="grid gap-1 sm:grid-cols-2">
+                      {CHECKLIST_PRESETS.map((p) => (
+                        <label key={p} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-bg-2">
+                          <input type="checkbox" className="h-4 w-4 shrink-0 accent-[var(--c-accent)]" checked={draft.tasks.some((x) => x.preset === p)} onChange={(e) => change((d) => togglePreset(d, p, e.target.checked))} />
+                          <span>{t(presetKey(p) as never)}</span>
+                        </label>
+                      ))}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => CHECKLIST_PRESETS.reduce((acc, p) => togglePreset(acc, p, !allOn), d))}>{allOn ? t("drillLog.cl.clearAll") : t("drillLog.cl.selectAll")}</button>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setPickOpen(false)}>{t("drillLog.done")}</button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <p className={`mt-3 text-sm ${dirty ? "text-warning" : "text-muted"}`} aria-live="polite">
               {dirty ? t("drillLog.cl.dirty") : exists ? t("drillLog.cl.saved") : t("drillLog.cl.notSaved")}
             </p>

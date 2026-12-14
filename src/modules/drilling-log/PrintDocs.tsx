@@ -3,14 +3,14 @@ import type { Lang, TranslationKey } from "@/i18n";
 import { displayDate } from "@/core/dates";
 import type { Project } from "@/types";
 import {
-  CHECKLIST_ITEM_IDS, DRILL_LOG_FIELDS, buildRepairRows, formatBreakdownPeriods, getMachineDayLog, paginateUnits, textLines,
+  DRILL_LOG_FIELDS, buildRepairRows, formatBreakdownPeriods, getMachineDayLog, localizeRepairItem, paginateUnits, taskText, textLines,
 } from "./logic";
 import type { ChecklistDraft, DrillMachine } from "./types";
 import { clStats } from "./logic";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
-export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
+export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; tagline?: string; logo?: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
 
 const FIELD_LABEL: Record<string, TranslationKey> = {
   operator: "drillLog.f.operator", engineer: "drillLog.f.engineer", morningStart: "drillLog.f.morningStart", lunchBreak: "drillLog.f.lunchBreak",
@@ -25,9 +25,12 @@ function Head({ c, title, dKey }: { c: PrintCtx; title: ReactNode; dKey?: string
   return (
     <div style={{ marginBottom: "3mm" }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid var(--p-accent)", paddingBottom: "2mm" }}>
-        <div>
-          <div style={{ fontWeight: 700, fontSize: "12pt", color: "var(--p-title)" }}>{c.companyName}</div>
-          <div style={{ fontSize: "8pt", color: "#555" }}>{t("drillLog.p.tag")}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "3mm" }}>
+          {c.logo && <img src={c.logo} alt="" style={{ maxHeight: "12mm", maxWidth: "36mm", objectFit: "contain" }} />}
+          <div>
+            <div style={{ fontWeight: 700, fontSize: "12pt", color: "var(--p-title)" }}>{c.companyName}</div>
+            <div style={{ fontSize: "8pt", color: "#555" }}>{c.tagline ?? t("drillLog.p.tag")}</div>
+          </div>
         </div>
         <div style={{ fontSize: "8.5pt", textAlign: "right" }}>
           {dKey && <div><b>{t("drillLog.p.date")}:</b> {displayDate(dKey)}</div>}
@@ -80,7 +83,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
   const blocks = machines.map((m) => {
     const data = getMachineDayLog(m, dKey).data;
     const rows = DRILL_LOG_FIELDS.map((f) => {
-      const raw = f.key === "breakdownPeriods" ? formatBreakdownPeriods(data.breakdownPeriods) : String(data[f.key] || "—");
+      const raw = f.key === "breakdownPeriods" ? formatBreakdownPeriods(data.breakdownPeriods) : f.key === "repairItem" ? (localizeRepairItem(data.repairItem, c.lang) || "—") : String(data[f.key] || "—");
       return { key: f.key, label: t(FIELD_LABEL[f.key]), value: raw };
     });
     const units = 1.8 + rows.reduce((a, r) => a + Math.max(textLines(r.value, 60), textLines(r.label, 38)), 0) + 0.8;
@@ -116,7 +119,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
 export function RepairHistoryDocument({ c, machines, machineLabel }: { c: PrintCtx; machines: DrillMachine[]; machineLabel: string }) {
   const { t } = c;
   const rows = buildRepairRows(machines);
-  const units = rows.map((r) => Math.max(textLines(r.repairItem || "—", 34), textLines(r.suspensionReason || "—", 24), textLines(r.periods, 24), textLines(r.machine, 14)));
+  const units = rows.map((r) => Math.max(textLines(localizeRepairItem(r.repairItem, c.lang) || "—", 34), textLines(r.suspensionReason || "—", 24), textLines(r.periods, 24), textLines(r.machine, 14)));
   const pages = paginateUnits(units, 14, 8);
   const th = (w: string, k: TranslationKey) => <th style={{ ...cell, width: w }}>{t(k)}</th>;
   return (
@@ -137,7 +140,7 @@ export function RepairHistoryDocument({ c, machines, machineLabel }: { c: PrintC
             {pages[pi].map((ri) => { const r = rows[ri]; return (
               <tr key={ri}>
                 <td style={{ ...cell, whiteSpace: "nowrap" }}>{displayDate(r.dKey)}</td><td style={cell}>{r.machine}</td><td style={cell}>{r.operator || "—"}</td>
-                <td style={cell}>{r.periods}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.repairItem || "—"}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.suspensionReason || "—"}</td>
+                <td style={cell}>{r.periods}</td><td style={{ ...cell, wordBreak: "break-word" }}>{localizeRepairItem(r.repairItem, c.lang) || "—"}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.suspensionReason || "—"}</td>
               </tr>
             ); })}
           </tbody>
@@ -153,8 +156,7 @@ export function ChecklistDocument({ c, machine, dKey, operator, engineer, draft 
   c: PrintCtx; machine: DrillMachine; dKey: string; operator: string; engineer: string; draft: ChecklistDraft;
 }) {
   const { t } = c;
-  const rows = CHECKLIST_ITEM_IDS.map((id) => ({ text: t(`drillLog.cl.item.${id}` as TranslationKey), done: !!draft.items[id] }));
-  if (draft.otherEnabled) draft.custom.filter((x) => (x.text || "").trim()).forEach((x) => rows.push({ text: x.text.trim(), done: !!x.done }));
+  const rows = draft.tasks.map((x) => ({ text: taskText(x, t as never), done: !!x.done })).filter((r) => r.text);
   const s = clStats(draft);
   const pages = paginateUnits(rows.map((r) => textLines(r.text, 70)), 20, 8);
   return (

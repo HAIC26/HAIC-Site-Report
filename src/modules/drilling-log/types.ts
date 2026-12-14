@@ -29,8 +29,13 @@ export interface DrillMachine {
 
 export interface CustomTask { text: string; done: boolean }
 
+/** Một việc trong check list. `preset` = mã gợi ý có sẵn (hiển thị theo ngôn ngữ app); `text` chỉ có khi người dùng gõ/sửa. */
+export interface ChecklistTask { id: string; preset?: string; text: string; done: boolean }
+
 /** Tài liệu `projects/{id}/drillChecklists/{machineId}_{dKey}`. */
 export interface DrillChecklist {
+  tasks?: ChecklistTask[];
+  /** Dữ liệu cũ (trước khi đổi sang danh sách tự chọn) — vẫn đọc được. */
   items?: Record<string, boolean>;
   otherEnabled?: boolean;
   customTasks?: CustomTask[];
@@ -43,8 +48,4 @@ export interface DrillChecklist {
 }
 
 /** Trạng thái đang soạn của checklist trên màn hình. */
-export interface ChecklistDraft {
-  items: Record<string, boolean>;
-  otherEnabled: boolean;
-  custom: CustomTask[];
-}
+export interface ChecklistDraft { tasks: ChecklistTask[] }

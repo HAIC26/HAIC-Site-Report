@@ -57,7 +57,7 @@ export async function getChecklist(projectId: string, machineId: string, dKey: s
 
 export async function saveChecklist(
   projectId: string, machine: MachineRef, dKey: string,
-  data: { items: Record<string, boolean>; otherEnabled: boolean; customTasks: { text: string; done: boolean }[] },
+  data: { tasks: { id: string; preset?: string; text: string; done: boolean }[] },
   actor: Actor, isNew: boolean,
 ) {
   const payload: Record<string, unknown> = {

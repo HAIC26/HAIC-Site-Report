@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  CHECKLIST_ITEM_IDS, REPAIR_ITEM_OPTIONS, buildRepairRows, checklistDocId, checklistFromSaved, checklistToPayload, clStats,
+  CHECKLIST_PRESETS, REPAIR_ITEM_OPTIONS, localizeRepairItem, repairLabel, taskText, togglePreset, buildRepairRows, checklistDocId, checklistFromSaved, checklistToPayload, clStats,
   composeRepairItem, emptyChecklist, formatBreakdownPeriods, getMachineDayLog, paginateUnits, parseRepairItem, safeFileName, slugify, textLines,
 } from "./logic";
 import type { DrillMachine } from "./types";
@@ -68,37 +68,55 @@ describe("buildRepairRows", () => {
   });
 });
 
-describe("checklist", () => {
-  it("rỗng: 0/7, 0%", () => {
-    expect(clStats(emptyChecklist())).toEqual({ total: 7, done: 0, pct: 0, otherDone: false });
+describe("checklist (danh sách tự chọn)", () => {
+  const tt = (k: string) => `T(${k})`;
+  it("có đúng 7 việc gợi ý", () => expect([...CHECKLIST_PRESETS]).toEqual(["exercise", "toolbox", "ppe", "area", "tools", "safe", "cleanup"]));
+  it("rỗng: 0/0, 0%", () => expect(clStats(emptyChecklist())).toEqual({ total: 0, done: 0, pct: 0 }));
+  it("đếm việc hợp lệ (gợi ý hoặc có chữ), bỏ dòng trống", () => {
+    const c = { tasks: [{ id: "1", preset: "ppe", text: "", done: true }, { id: "2", text: " ", done: true }, { id: "3", text: "Việc A", done: false }] };
+    expect(clStats(c)).toEqual({ total: 2, done: 1, pct: 50 });
   });
-  it("đếm mục cố định + việc tự nhập hợp lệ; bỏ qua nếu tắt 'khác'", () => {
-    const c = { items: { toolbox: true, boring_log: true }, otherEnabled: true, custom: [{ text: "a", done: true }, { text: "  ", done: true }, { text: "b", done: false }] };
-    expect(clStats(c)).toEqual({ total: 9, done: 3, pct: 33, otherDone: false });
-    expect(clStats({ ...c, otherEnabled: false })).toMatchObject({ total: 7, done: 2, pct: 29 });
+  it("việc gợi ý đổi theo ngôn ngữ; chữ đã sửa thì giữ nguyên", () => {
+    expect(taskText({ id: "1", preset: "safe", text: "", done: false }, tt as never)).toBe("T(drillLog.cl.preset.safe)");
+    expect(taskText({ id: "1", preset: "safe", text: " Sửa lại ", done: false }, tt as never)).toBe("Sửa lại");
+    expect(taskText({ id: "1", preset: "legacy_toolbox", text: "", done: false }, tt as never)).toBe("T(drillLog.cl.item.toolbox)");
   });
-  it("otherDone khi mọi việc tự nhập đều xong", () => {
-    expect(clStats({ items: {}, otherEnabled: true, custom: [{ text: "a", done: true }] }).otherDone).toBe(true);
+  it("togglePreset: thêm không trùng, bỏ đúng mục", () => {
+    const a = togglePreset(togglePreset(emptyChecklist(), "ppe", true), "ppe", true);
+    expect(a.tasks).toHaveLength(1);
+    expect(togglePreset(a, "ppe", false).tasks).toHaveLength(0);
   });
-  it("100% khi tất cả xong", () => {
-    const items = Object.fromEntries(CHECKLIST_ITEM_IDS.map((i) => [i, true]));
-    expect(clStats({ items, otherEnabled: false, custom: [] }).pct).toBe(100);
-  });
-  it("fromSaved: null -> rỗng; bật 'khác' mà chưa có dòng thì thêm dòng trống", () => {
+  it("fromSaved: null -> rỗng; có tasks -> giữ nguyên", () => {
     expect(checklistFromSaved(null)).toEqual(emptyChecklist());
-    expect(checklistFromSaved({ otherEnabled: true }).custom).toEqual([{ text: "", done: false }]);
-    expect(checklistFromSaved({ items: { toolbox: true }, otherEnabled: false, customTasks: [{ text: "x", done: true }] }).custom).toEqual([{ text: "x", done: true }]);
+    expect(checklistFromSaved({ tasks: [{ id: "a", preset: "tools", text: "", done: true }] }).tasks).toEqual([{ id: "a", preset: "tools", text: "", done: true }]);
   });
-  it("toPayload: đủ mọi mã, trim và bỏ dòng rỗng, tắt 'khác' thì không lưu việc tự nhập", () => {
-    const p = checklistToPayload({ items: { toolbox: true }, otherEnabled: true, custom: [{ text: " a ", done: true }, { text: "", done: true }] });
-    expect(Object.keys(p.items)).toEqual([...CHECKLIST_ITEM_IDS]);
-    expect(p.items.toolbox).toBe(true);
-    expect(p.items.drill_log).toBe(false);
-    expect(p.customTasks).toEqual([{ text: "a", done: true }]);
-    expect(checklistToPayload({ items: {}, otherEnabled: false, custom: [{ text: "a", done: true }] }).customTasks).toEqual([]);
+  it("fromSaved: dữ liệu cũ (items/customTasks) được chuyển thành danh sách việc", () => {
+    const d = checklistFromSaved({ items: { toolbox: true, drill_log: false }, otherEnabled: true, customTasks: [{ text: "x", done: true }, { text: " ", done: true }] });
+    expect(d.tasks.map((x) => [x.preset ?? null, x.text, x.done])).toEqual([["legacy_toolbox", "", true], ["legacy_drill_log", "", false], [null, "x", true]]);
+  });
+  it("toPayload: bỏ dòng rỗng, trim chữ, không có trường undefined", () => {
+    const p = checklistToPayload({ tasks: [{ id: "1", preset: "safe", text: "", done: true }, { id: "2", text: " a ", done: false }, { id: "3", text: "", done: true }] });
+    expect(p.tasks).toEqual([{ id: "1", preset: "safe", text: "", done: true }, { id: "2", text: "a", done: false }]);
+    expect(Object.values(p.tasks[1]).includes(undefined as never)).toBe(false);
   });
   it("id tài liệu cố định theo máy + ngày", () => {
     expect(checklistDocId("M1", "2026-01-02")).toBe("M1_2026-01-02");
+  });
+});
+
+describe("hạng mục sửa: chỉ một ngôn ngữ", () => {
+  it("tách nhãn VI/EN", () => {
+    expect(repairLabel("Hỏng bơm / Pump broken", "vi")).toBe("Hỏng bơm");
+    expect(repairLabel("Hỏng bơm / Pump broken", "en")).toBe("Pump broken");
+  });
+  it("localize chuỗi đã lưu, giữ phần tự nhập", () => {
+    const v = "Hỏng bơm / Pump broken; Hết nhớt máy / Out of machine oil; Gãy cần số";
+    expect(localizeRepairItem(v, "vi")).toBe("Hỏng bơm; Hết nhớt máy; Gãy cần số");
+    expect(localizeRepairItem(v, "en")).toBe("Pump broken; Out of machine oil; Gãy cần số");
+    expect(localizeRepairItem("", "en")).toBe("");
+  });
+  it("mọi hạng mục có sẵn đều có cả hai ngôn ngữ khác nhau", () => {
+    REPAIR_ITEM_OPTIONS.forEach((o) => { expect(repairLabel(o, "vi")).not.toBe(repairLabel(o, "en")); });
   });
 });
 

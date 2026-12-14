@@ -13,6 +13,11 @@ import { dateKey } from "@/core/dates";
 import { orderBy } from "firebase/firestore";
 import { useCollection, useDocument } from "@/lib/useFirestore";
 import type { CompanySettings, ReportConfig } from "@/types";
+import { resolveBrand } from "@/core/brand";
+import { BrandEditor } from "@/components/BrandEditor";
+import { Collapsible } from "@/components/ui/Collapsible";
+import { doc, setDoc } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import { deleteMachine, saveDayLog } from "./data";
 import { getMachineDayLog, slugify } from "./logic";
 import { ChecklistPanel } from "./ChecklistPanel";
@@ -36,6 +41,14 @@ export default function DrillingLogPage() {
   const [dKey, setDKey] = useState(dateKey());
   const [filterId, setFilterId] = useState("");
   const [modal, setModal] = useState<{ machine?: DrillMachine } | null>(null);
+  const [brandDraft, setBrandDraft] = useState<Partial<ReportConfig>>({});
+  useEffect(() => { setBrandDraft({}); }, [selectedId]);
+  const commitBrand = (extra?: Partial<ReportConfig>) => {
+    if (!selectedId || !writable) return;
+    const patch = { ...brandDraft, ...extra };
+    if (!Object.keys(patch).length) return;
+    setDoc(doc(db, "projects", selectedId, "assets", "reportConfig"), patch, { merge: true }).catch((e) => { console.warn(e); toast("error", errorMessage(e, t)); });
+  };
   const [pdfBusy, setPdfBusy] = useState<"" | "log" | "repair">("");
   const dirtyRef = useRef(false);
   const onDirty = useCallback((d: boolean) => { dirtyRef.current = d; }, []);
@@ -62,8 +75,8 @@ export default function DrillingLogPage() {
     });
   }, [tab, writable, selectedId, shown, dKey, actor]);
 
-  const companyName = (lang === "en" ? company.data?.nameEn : company.data?.nameVi) || company.data?.nameEn || company.data?.nameVi || t("app.name");
-  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
+  const brand = resolveBrand(lang, company.data ?? undefined, { ...repCfg.data, ...brandDraft }, t("app.name"), t("drillLog.p.tag"));
+  const ctx: PrintCtx | null = project ? { t, lang, project, companyName: brand.name, tagline: brand.tagline, logo: brand.logo, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
 
   const confirmDiscard = useCallback(() => confirm({ message: t("drillLog.cl.discard"), danger: true, confirmLabel: t("drillLog.cl.discardBtn") }), [confirm, t]);
   const guardDirty = async () => !dirtyRef.current || (await confirmDiscard());
@@ -130,6 +143,10 @@ export default function DrillingLogPage() {
           </div>
         )}
       </div>
+
+      <Collapsible id="drill.brand" className="mb-4" title={t("brand.title")} summary={brand.name}>
+        <BrandEditor value={{ ...repCfg.data, ...brandDraft }} ro={!writable} onChange={(p) => setBrandDraft((d) => ({ ...d, ...p }))} onCommit={commitBrand} />
+      </Collapsible>
 
       {live.loading ? <LoadingState /> : live.error ? <ErrorState text={t("drillLog.loadError")} /> : isLog ? (
         shown.length === 0 ? <div className="card"><EmptyState text={t("drillLog.noMachines")} /></div> : (

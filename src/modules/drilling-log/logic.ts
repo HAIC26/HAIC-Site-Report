@@ -1,5 +1,5 @@
 // Logic thuần của module Nhật ký máy khoan + Check list (có test trong logic.test.ts).
-import type { BreakdownPeriod, ChecklistDraft, CustomTask, DayLog, DayLogField, DrillChecklist, DrillMachine } from "./types";
+import type { BreakdownPeriod, ChecklistDraft, ChecklistTask, DayLog, DayLogField, DrillChecklist, DrillMachine } from "./types";
 
 /**
  * Hạng mục sửa máy khoan có sẵn. Đây là GIÁ TRỊ LƯU TRONG DB (song ngữ trong cùng một chuỗi) nên
@@ -70,6 +70,19 @@ export function composeRepairItem(selected: Set<string>, manualEnabled: boolean,
   return (manual ? [...checked, manual] : checked).join("; ");
 }
 
+/** Tách "Tiếng Việt / English" của một hạng mục có sẵn. */
+export function splitBilingual(opt: string): { vi: string; en: string } {
+  const i = opt.indexOf(" / ");
+  return i < 0 ? { vi: opt, en: opt } : { vi: opt.slice(0, i).trim(), en: opt.slice(i + 3).trim() };
+}
+/** Nhãn hạng mục sửa theo MỘT ngôn ngữ (giá trị lưu trong DB vẫn song ngữ để dữ liệu cũ khớp). */
+export const repairLabel = (opt: string, lang: "vi" | "en"): string => splitBilingual(opt)[lang];
+/** Chuỗi hạng mục đã lưu -> hiển thị đúng một ngôn ngữ; phần tự nhập giữ nguyên. */
+export function localizeRepairItem(value: string | undefined, lang: "vi" | "en"): string {
+  const known = new Set<string>(REPAIR_ITEM_OPTIONS);
+  return (value || "").split(";").map((s) => s.trim()).filter(Boolean).map((p) => (known.has(p) ? repairLabel(p, lang) : p)).join("; ");
+}
+
 export function formatBreakdownPeriods(periods: unknown): string {
   if (!Array.isArray(periods) || !periods.length) return "—";
   return (periods as BreakdownPeriod[]).map((p) => `${p.start || "?"} → ${p.end || "?"}`).join("; ");
@@ -101,37 +114,54 @@ export function buildRepairRows(machines: DrillMachine[]): RepairRow[] {
 }
 
 // ---------- Check list công việc ----------
-/** Mã công việc cố định (lưu trong DB theo mã). Nội dung hiển thị lấy từ bảng dịch `drillLog.cl.item.{id}`. */
-export const CHECKLIST_ITEM_IDS = ["toolbox", "housekeeping", "progress_photos", "drill_log", "boring_log", "report_rock", "update_supplies"] as const;
-export type ChecklistItemId = (typeof CHECKLIST_ITEM_IDS)[number];
+/** Việc gợi ý (mã lưu trong DB, nội dung dịch theo ngôn ngữ app: `drillLog.cl.preset.{id}`). */
+export const CHECKLIST_PRESETS = ["exercise", "toolbox", "ppe", "area", "tools", "safe", "cleanup"] as const;
+export type ChecklistPresetId = (typeof CHECKLIST_PRESETS)[number];
+/** Mã công việc cũ (checklist đã lưu trước đây) — chỉ để đọc lại dữ liệu cũ, không còn là gợi ý. */
+export const LEGACY_CHECKLIST_IDS = ["toolbox", "housekeeping", "progress_photos", "drill_log", "boring_log", "report_rock", "update_supplies"] as const;
 
-export const emptyChecklist = (): ChecklistDraft => ({ items: {}, otherEnabled: false, custom: [] });
+export const presetKey = (preset: string): string => (preset.startsWith("legacy_") ? `drillLog.cl.item.${preset.slice(7)}` : `drillLog.cl.preset.${preset}`);
+export const newTaskId = () => Math.random().toString(36).slice(2, 10);
+export const emptyChecklist = (): ChecklistDraft => ({ tasks: [] });
+
+/** Nội dung hiển thị: chữ người dùng đã gõ/sửa, nếu không có thì bản dịch của việc gợi ý theo ngôn ngữ hiện tại. */
+export function taskText(task: ChecklistTask, t: (k: never) => string): string {
+  const own = (task.text || "").trim();
+  if (own) return own;
+  return task.preset ? t(presetKey(task.preset) as never) : "";
+}
+const isValid = (x: ChecklistTask) => !!((x.text || "").trim() || x.preset);
 
 export function clStats(c: ChecklistDraft) {
-  const customValid = c.otherEnabled ? c.custom.filter((x) => (x.text || "").trim()) : [];
-  const total = CHECKLIST_ITEM_IDS.length + customValid.length;
-  const done = CHECKLIST_ITEM_IDS.filter((id) => c.items[id]).length + customValid.filter((x) => x.done).length;
-  const pct = total ? Math.round((done / total) * 100) : 0;
-  const otherDone = customValid.length > 0 && customValid.every((x) => x.done);
-  return { total, done, pct, otherDone };
+  const valid = c.tasks.filter(isValid);
+  const total = valid.length;
+  const done = valid.filter((x) => x.done).length;
+  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
 }
 
-/** Từ tài liệu đã lưu (hoặc null) -> bản nháp; bật "công việc khác" mà chưa có dòng nào thì thêm 1 dòng trống. */
+/** Từ tài liệu đã lưu (hoặc null) -> bản nháp. Tài liệu cũ (items/customTasks) được chuyển thành danh sách việc. */
 export function checklistFromSaved(saved: DrillChecklist | null): ChecklistDraft {
-  const custom: CustomTask[] = (saved?.customTasks || []).map((c) => ({ text: c.text || "", done: !!c.done }));
-  const otherEnabled = !!saved?.otherEnabled;
-  if (otherEnabled && !custom.length) custom.push({ text: "", done: false });
-  return { items: { ...(saved?.items || {}) }, otherEnabled, custom };
+  if (!saved) return emptyChecklist();
+  if (Array.isArray(saved.tasks)) {
+    return { tasks: saved.tasks.map((x) => ({ id: x.id || newTaskId(), ...(x.preset ? { preset: x.preset } : {}), text: x.text || "", done: !!x.done })) };
+  }
+  const tasks: ChecklistTask[] = [];
+  const items = saved.items || {};
+  LEGACY_CHECKLIST_IDS.forEach((id) => { if (id in items) tasks.push({ id: newTaskId(), preset: `legacy_${id}`, text: "", done: !!items[id] }); });
+  (saved.customTasks || []).forEach((c) => { if ((c.text || "").trim()) tasks.push({ id: newTaskId(), text: c.text.trim(), done: !!c.done }); });
+  return { tasks };
 }
 
-/** Bản nháp -> dữ liệu lưu: đủ mọi mã công việc (true/false), công việc tự nhập đã trim và bỏ dòng rỗng. */
+/** Bản nháp -> dữ liệu lưu (bỏ việc rỗng, trim chữ, không có trường undefined). */
 export function checklistToPayload(c: ChecklistDraft) {
-  const items: Record<string, boolean> = {};
-  CHECKLIST_ITEM_IDS.forEach((id) => { items[id] = !!c.items[id]; });
-  const customTasks = c.otherEnabled
-    ? c.custom.map((x) => ({ text: (x.text || "").trim(), done: !!x.done })).filter((x) => x.text)
-    : [];
-  return { items, otherEnabled: c.otherEnabled, customTasks };
+  const tasks = c.tasks.filter(isValid).map((x) => ({ id: x.id, ...(x.preset ? { preset: x.preset } : {}), text: (x.text || "").trim(), done: !!x.done }));
+  return { tasks };
+}
+
+/** Thêm / bỏ một việc gợi ý trong danh sách. */
+export function togglePreset(c: ChecklistDraft, preset: string, on: boolean): ChecklistDraft {
+  if (on) return c.tasks.some((x) => x.preset === preset) ? c : { tasks: [...c.tasks, { id: newTaskId(), preset, text: "", done: false }] };
+  return { tasks: c.tasks.filter((x) => x.preset !== preset) };
 }
 
 /** Id tài liệu cố định: mỗi máy + ngày chỉ có đúng 1 checklist. */

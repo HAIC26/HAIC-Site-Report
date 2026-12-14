@@ -116,6 +116,8 @@ export interface ReportConfig {
   autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
+  // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
+  brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;
 }
 
 export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";

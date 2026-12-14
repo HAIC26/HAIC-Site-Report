@@ -6,7 +6,7 @@ import type { TranslationKey } from "@/i18n";
 import type { Actor } from "@/core/activity";
 import { DrillIcon } from "./DrillIcon";
 import { updateMachineField } from "./data";
-import { DRILL_LOG_FIELDS, REPAIR_ITEM_OPTIONS, composeRepairItem, formatBreakdownPeriods, getMachineDayLog, parseRepairItem } from "./logic";
+import { DRILL_LOG_FIELDS, REPAIR_ITEM_OPTIONS, composeRepairItem, formatBreakdownPeriods, getMachineDayLog, localizeRepairItem, parseRepairItem, repairLabel } from "./logic";
 import type { BreakdownPeriod, DayLog, DayLogField, DrillMachine } from "./types";
 
 const LABEL: Record<DayLogField, TranslationKey> = {
@@ -83,7 +83,7 @@ function PeriodsField({ value, disabled, commit }: { value: BreakdownPeriod[]; d
 
 /** Chọn nhiều hạng mục sửa + "Tự nhập". Chỉ LƯU khi đóng bảng chọn (Xong / bấm lại nút) như app cũ. */
 function RepairField({ value, disabled, commit }: { value: string; disabled: boolean; commit: Commit }) {
-  const { t } = useT();
+  const { t, lang } = useT();
   const parsed = parseRepairItem(value);
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<Set<string>>(parsed.selected);
@@ -95,10 +95,10 @@ function RepairField({ value, disabled, commit }: { value: string; disabled: boo
     setSel(p.selected); setManualOn(!!p.manual); setManual(p.manual);
   }, [value, open]);
 
-  if (disabled) return <div className="ctl !h-auto min-h-[2.25rem] bg-bg-2 py-2">{parsed.parts.length ? parsed.parts.join(", ") : "—"}</div>;
+  if (disabled) return <div className="ctl !h-auto min-h-[2.25rem] bg-bg-2 py-2">{parsed.parts.length ? localizeRepairItem(value, lang).split("; ").join(", ") : "—"}</div>;
 
   const composed = composeRepairItem(sel, manualOn, manual);
-  const summary = composed ? [...REPAIR_ITEM_OPTIONS.filter((o) => sel.has(o)), ...(manualOn && manual.trim() ? [manual.trim()] : [])].join(", ") : t("drillLog.repairPlaceholder");
+  const summary = composed ? [...REPAIR_ITEM_OPTIONS.filter((o) => sel.has(o)).map((o) => repairLabel(o, lang)), ...(manualOn && manual.trim() ? [manual.trim()] : [])].join(", ") : t("drillLog.repairPlaceholder");
   const close = () => { setOpen(false); if (composed !== value) void commit("repairItem", composed); };
   const toggle = (o: string) => setSel((s) => { const n = new Set(s); if (n.has(o)) n.delete(o); else n.add(o); return n; });
 
@@ -114,7 +114,7 @@ function RepairField({ value, disabled, commit }: { value: string; disabled: boo
             {REPAIR_ITEM_OPTIONS.map((o) => (
               <label key={o} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-bg-2">
                 <input type="checkbox" className="h-4 w-4 shrink-0 accent-[var(--c-accent)]" checked={sel.has(o)} onChange={() => toggle(o)} />
-                <span>{o}</span>
+                <span>{repairLabel(o, lang)}</span>
               </label>
             ))}
           </div>

@@ -1,0 +1,759 @@
+diff --git a/src/components/BrandEditor.tsx b/src/components/BrandEditor.tsx
+new file mode 100644
+index 0000000..8864f21
+--- /dev/null
++++ b/src/components/BrandEditor.tsx
+@@ -0,0 +1,42 @@
++import { ImageIcon } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { TextInput } from "@/components/ui/Form";
++import { compressImage, ImageTooBigError } from "@/core/images";
++import { useFeedback } from "@/app/providers/FeedbackProvider";
++import type { ReportConfig } from "@/types";
++
++type Brand = Pick<ReportConfig, "brandNameVi" | "brandNameEn" | "brandTagVi" | "brandTagEn" | "brandLogo">;
++
++/** Sửa tiêu đề PDF riêng cho dự án (tên, khẩu hiệu, logo). Để trống = dùng mặc định. */
++export function BrandEditor({ value, onChange, onCommit, ro, showTagline = true }: { value: Brand; onChange: (patch: Brand) => void; onCommit?: (patch?: Brand) => void; ro?: boolean; showTagline?: boolean }) {
++  const { t } = useT();
++  const { toast } = useFeedback();
++  const pick = async (file?: File) => {
++    if (!file) return;
++    try { const u = await compressImage(file, { maxWidth: 480, maxHeight: 240, type: "image/png", maxBytes: 150_000 }); onChange({ brandLogo: u }); onCommit?.({ brandLogo: u }); }
++    catch (e) { toast("error", e instanceof ImageTooBigError ? t("rp.imageTooBig") : t("common.error")); }
++  };
++  return (
++    <div>
++      <p className="mb-2 text-xs text-muted">{t("brand.note")}</p>
++      <div className="mb-3 flex items-center gap-3">
++        <div className="flex h-14 w-28 items-center justify-center overflow-hidden rounded-md border border-line bg-white">
++          {value.brandLogo ? <img src={value.brandLogo} alt="" className="max-h-full max-w-full object-contain" /> : <ImageIcon size={20} className="text-muted" />}
++        </div>
++        <div className="flex flex-wrap gap-2">
++          <label className={`btn btn-secondary btn-sm cursor-pointer ${ro ? "pointer-events-none opacity-50" : ""}`}>{value.brandLogo ? t("common.changeImage") : t("rp.logo")}
++            <input type="file" accept="image/*" hidden onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = ""; }} /></label>
++          {value.brandLogo && !ro && <button className="btn btn-ghost btn-sm" onClick={() => { onChange({ brandLogo: "" }); onCommit?.({ brandLogo: "" }); }}>{t("common.default")}</button>}
++        </div>
++      </div>
++      <div className="grid gap-3 sm:grid-cols-2">
++        <TextInput label={`${t("rp.companyName")} (VI)`} value={value.brandNameVi ?? ""} maxLength={120} disabled={ro} onChange={(e) => onChange({ brandNameVi: e.target.value })} onBlur={() => onCommit?.()} />
++        <TextInput label={`${t("rp.companyName")} (EN)`} value={value.brandNameEn ?? ""} maxLength={120} disabled={ro} onChange={(e) => onChange({ brandNameEn: e.target.value })} onBlur={() => onCommit?.()} />
++        {showTagline && <>
++          <TextInput label={`${t("brand.tagline")} (VI)`} value={value.brandTagVi ?? ""} maxLength={160} disabled={ro} onChange={(e) => onChange({ brandTagVi: e.target.value })} onBlur={() => onCommit?.()} />
++          <TextInput label={`${t("brand.tagline")} (EN)`} value={value.brandTagEn ?? ""} maxLength={160} disabled={ro} onChange={(e) => onChange({ brandTagEn: e.target.value })} onBlur={() => onCommit?.()} />
++        </>}
++      </div>
++    </div>
++  );
++}
+diff --git a/src/core/brand.test.ts b/src/core/brand.test.ts
+new file mode 100644
+index 0000000..f254374
+--- /dev/null
++++ b/src/core/brand.test.ts
+@@ -0,0 +1,17 @@
++import { describe, it, expect } from "vitest";
++import { mergeCompany, resolveBrand } from "./brand";
++
++describe("tiêu đề PDF theo dự án", () => {
++  it("không ghi đè: dùng công ty chung, rồi mặc định app", () => {
++    expect(resolveBrand("vi", { nameVi: "Cty A" }, {}, "APP", "TAG")).toEqual({ name: "Cty A", tagline: "TAG", logo: "" });
++    expect(resolveBrand("en", undefined, undefined, "APP", "TAG").name).toBe("APP");
++  });
++  it("ghi đè của dự án thắng, theo ngôn ngữ, thiếu thì lấy ngôn ngữ kia", () => {
++    const cfg = { brandNameVi: " Cty B ", brandNameEn: "B Co", brandTagVi: "Khảo sát", brandLogo: "data:x" };
++    expect(resolveBrand("vi", { nameVi: "A" }, cfg, "APP", "TAG")).toEqual({ name: "Cty B", tagline: "Khảo sát", logo: "data:x" });
++    expect(resolveBrand("en", { nameVi: "A" }, cfg, "APP", "TAG")).toEqual({ name: "B Co", tagline: "Khảo sát", logo: "data:x" });
++  });
++  it("chuỗi toàn khoảng trắng coi như trống", () => {
++    expect(mergeCompany({ nameVi: "A", logo: "L" }, { brandNameVi: "  ", brandLogo: "" })).toEqual({ nameVi: "A", nameEn: undefined, logo: "L" });
++  });
++});
+diff --git a/src/core/brand.ts b/src/core/brand.ts
+new file mode 100644
+index 0000000..9280be3
+--- /dev/null
++++ b/src/core/brand.ts
+@@ -0,0 +1,25 @@
++import type { CompanySettings, ReportConfig } from "@/types";
++
++type Lang = "vi" | "en";
++const clean = (s?: string) => (s ?? "").trim();
++
++/** Gộp thông tin công ty chung với phần ghi đè riêng của dự án (ghi đè có chữ thì thắng). */
++export function mergeCompany(company: CompanySettings | undefined, cfg: ReportConfig | undefined): CompanySettings {
++  return {
++    ...company,
++    nameVi: clean(cfg?.brandNameVi) || company?.nameVi,
++    nameEn: clean(cfg?.brandNameEn) || company?.nameEn,
++    logo: cfg?.brandLogo || company?.logo,
++  };
++}
++
++/** Tiêu đề (tên + khẩu hiệu + logo) cho PDF theo ngôn ngữ; `fallbackName`/`fallbackTag` là mặc định của app. */
++export function resolveBrand(lang: Lang, company: CompanySettings | undefined, cfg: ReportConfig | undefined, fallbackName: string, fallbackTag: string) {
++  const c = mergeCompany(company, cfg);
++  const pick = (vi?: string, en?: string) => (lang === "en" ? clean(en) || clean(vi) : clean(vi) || clean(en));
++  return {
++    name: pick(c.nameVi, c.nameEn) || fallbackName,
++    tagline: pick(cfg?.brandTagVi, cfg?.brandTagEn) || fallbackTag,
++    logo: c.logo || "",
++  };
++}
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 8615c22..2431572 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -282,6 +282,9 @@ const en: Record<TranslationKey, string> = {
+   "rp.companyName": "Company name",
+   "rp.companyNote": "Logo and company name apply to all reports.",
+   "rp.logo": "Company logo",
++  "brand.title": "Project PDF header",
++  "brand.note": "Used on this project's PDFs (daily report, drilling log, checklist). Leave blank to use the shared company info / default.",
++  "brand.tagline": "Tagline",
+   "rp.nextPlan": "Next plan",
+   "rp.nextPlanTemplates": "+ Insert quick phrase...",
+   "rp.tpl.continueDrilling": "Continue drilling at borehole",
+diff --git a/src/i18n/modules/drillLog.ts b/src/i18n/modules/drillLog.ts
+index 9320f6e..cc3a0d6 100644
+--- a/src/i18n/modules/drillLog.ts
++++ b/src/i18n/modules/drillLog.ts
+@@ -48,6 +48,17 @@ export const vi = {
+   "drillLog.cl.preparedBy": "Người lập",
+   "drillLog.cl.done": "Đã hoàn thành",
+   "drillLog.cl.pending": "Chưa hoàn thành",
++  "drillLog.cl.preset.exercise": "Tập thể dục buổi sáng",
++  "drillLog.cl.preset.toolbox": "Họp Toolbox Meeting",
++  "drillLog.cl.preset.ppe": "Kiểm tra PPE trước khi làm việc",
++  "drillLog.cl.preset.area": "Kiểm tra khu vực làm việc trước khi làm việc",
++  "drillLog.cl.preset.tools": "Kiểm tra dụng cụ trước khi làm việc",
++  "drillLog.cl.preset.safe": "Làm việc an toàn",
++  "drillLog.cl.preset.cleanup": "Dọn dẹp SEP vào cuối ngày",
++  "drillLog.cl.empty": "Chưa có công việc nào. Bấm \"Chọn công việc gợi ý\" hoặc \"Thêm công việc\" để nhập.",
++  "drillLog.cl.pick": "Chọn công việc gợi ý",
++  "drillLog.cl.selectAll": "Chọn tất cả",
++  "drillLog.cl.clearAll": "Bỏ chọn tất cả",
+   "drillLog.cl.progress": "Tiến độ checklist",
+   "drillLog.cl.enterTask": "Nhập công việc",
+   "drillLog.cl.addTask": "Thêm công việc",
+@@ -130,6 +141,17 @@ export const en: Record<keyof typeof vi, string> = {
+   "drillLog.cl.preparedBy": "Prepared by",
+   "drillLog.cl.done": "Completed",
+   "drillLog.cl.pending": "Pending",
++  "drillLog.cl.preset.exercise": "Exercise in the morning",
++  "drillLog.cl.preset.toolbox": "Toolbox meeting",
++  "drillLog.cl.preset.ppe": "Check PPE before work",
++  "drillLog.cl.preset.area": "Check working area before work",
++  "drillLog.cl.preset.tools": "Check for tools before work",
++  "drillLog.cl.preset.safe": "Safe work",
++  "drillLog.cl.preset.cleanup": "Clean up SEP at the end of the day",
++  "drillLog.cl.empty": "No tasks yet. Tap \"Select suggested tasks\" or \"Add task\" to enter one.",
++  "drillLog.cl.pick": "Select suggested tasks",
++  "drillLog.cl.selectAll": "Select all",
++  "drillLog.cl.clearAll": "Clear all",
+   "drillLog.cl.progress": "Checklist progress",
+   "drillLog.cl.enterTask": "Enter task",
+   "drillLog.cl.addTask": "Add task",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 29ed450..1e7932d 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -291,6 +291,9 @@ const vi = {
+   "rp.companyName": "Tên công ty",
+   "rp.companyNote": "Logo và tên công ty áp dụng cho tất cả báo cáo.",
+   "rp.logo": "Logo công ty",
++  "brand.title": "Tiêu đề PDF của dự án",
++  "brand.note": "Dùng cho PDF của dự án này (báo cáo ngày, nhật ký máy khoan, check list). Để trống = dùng thông tin công ty chung / mặc định.",
++  "brand.tagline": "Khẩu hiệu",
+   "rp.nextPlan": "Công việc tiếp theo",
+   "rp.nextPlanTemplates": "+ Chèn mẫu câu nhanh...",
+   "rp.tpl.continueDrilling": "Tiếp tục khoan tại hố khoan",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index 079c46a..82138cd 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -11,6 +11,8 @@ import { useCollection, useDocument } from "@/lib/useFirestore";
+ import { can } from "@/core/permissions";
+ import { errorMessage } from "@/core/errors";
+ import { compressImage, ImageTooBigError } from "@/core/images";
++import { mergeCompany } from "@/core/brand";
++import { BrandEditor } from "@/components/BrandEditor";
+ import { dateKey, displayDate } from "@/core/dates";
+ import { logActivity } from "@/core/activity";
+ import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+@@ -183,7 +185,7 @@ export default function DailyReportPage() {
+   const rLang = resolveReportLang(draft.config.reportLang, lang);
+   const rT = useMemo(() => makeReportT(rLang), [rLang]);
+   const reportData: ReportData | null = useMemo(() => project ? ({
+-    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT, photos,
++    project, dKey, rows, meta: draft.meta, config: draft.config, company: mergeCompany(company, draft.config), plan, lang: rLang, t: rT, photos,
+   }) : null, [project, dKey, rows, draft, company, plan, rLang, rT, photos]);
+ 
+   const printRoot = useRef<HTMLDivElement>(null);
+@@ -282,6 +284,10 @@ export default function DailyReportPage() {
+               <TextInput label={`${t("rp.companyName")} (EN)`} value={company.nameEn ?? ""} onChange={(e) => setComp({ nameEn: e.target.value })} disabled={ro} maxLength={120} />
+             </div>
+           </div>
++          <div className="rounded-lg border border-line p-3">
++            <div className="mb-2 font-semibold text-fg">{t("brand.title")}</div>
++            <BrandEditor value={c} onChange={setCfg} ro={ro} showTagline={false} />
++          </div>
+         </>)}
+ 
+         {editTab === "layout" && (<>
+diff --git a/src/modules/drilling-log/ChecklistPanel.tsx b/src/modules/drilling-log/ChecklistPanel.tsx
+index 256330b..8a41538 100644
+--- a/src/modules/drilling-log/ChecklistPanel.tsx
++++ b/src/modules/drilling-log/ChecklistPanel.tsx
+@@ -1,5 +1,5 @@
+ import { useEffect, useMemo, useState } from "react";
+-import { FileDown, Plus, Save, X } from "lucide-react";
++import { ChevronDown, FileDown, ListPlus, Plus, Save, X } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+ import { EmptyState, ErrorState, LoadingState, ProgressBar } from "@/components/ui/Display";
+@@ -7,9 +7,9 @@ import { Select, TextInput } from "@/components/ui/Form";
+ import type { TranslationKey } from "@/i18n";
+ import type { Actor } from "@/core/activity";
+ import { getChecklist, saveChecklist } from "./data";
+-import { CHECKLIST_ITEM_IDS, checklistFromSaved, checklistToPayload, clStats, emptyChecklist, getMachineDayLog, safeFileName } from "./logic";
++import { CHECKLIST_PRESETS, checklistFromSaved, checklistToPayload, clStats, emptyChecklist, getMachineDayLog, newTaskId, presetKey, safeFileName, taskText, togglePreset } from "./logic";
+ import { ChecklistDocument, type PrintCtx } from "./PrintDocs";
+-import type { ChecklistDraft, DrillMachine } from "./types";
++import type { ChecklistDraft, ChecklistTask, DrillMachine } from "./types";
+ import type { ReactNode } from "react";
+ 
+ interface Props {
+@@ -38,6 +38,7 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
+   const [busy, setBusy] = useState(false);
+   const [pdfBusy, setPdfBusy] = useState(false);
+   const [reload, setReload] = useState(0);
++  const [pickOpen, setPickOpen] = useState(false);
+ 
+   useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
+   useEffect(() => () => onDirty(false), [onDirty]);
+@@ -88,7 +89,9 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
+ 
+   const dis = !writable;
+   const complete = stats.total > 0 && stats.done === stats.total;
+-  const otherDone = draft.otherEnabled && stats.otherDone;
++  const text = (x: ChecklistTask) => taskText(x, t as never);
++  const patch = (id: string, p: Partial<ChecklistTask>) => change((d) => ({ tasks: d.tasks.map((x) => (x.id === id ? { ...x, ...p } : x)) }));
++  const allOn = CHECKLIST_PRESETS.every((p) => draft.tasks.some((x) => x.preset === p));
+   const rowCls = (done: boolean) => `flex items-center gap-3 rounded-md border border-line px-3 py-2.5 ${done ? "bg-bg-2" : "bg-card"}`;
+   const cbCls = "h-5 w-5 shrink-0 accent-[var(--c-accent)]";
+ 
+@@ -119,43 +122,49 @@ export function ChecklistPanel({ projectId, machines, dKey, writable, actor, ctx
+               </div>
+               <ProgressBar pct={stats.pct} />
+             </div>
++            {draft.tasks.length === 0 && <p className="mb-3 text-sm text-muted">{t("drillLog.cl.empty")}</p>}
+             <div className="space-y-2">
+-              {CHECKLIST_ITEM_IDS.map((id, i) => {
+-                const done = !!draft.items[id];
+-                return (
+-                  <label key={id} className={`${rowCls(done)} ${dis ? "" : "cursor-pointer"}`}>
+-                    <input type="checkbox" className={cbCls} checked={done} disabled={dis} onChange={(e) => change((d) => ({ ...d, items: { ...d.items, [id]: e.target.checked } }))} />
+-                    <span className="w-6 shrink-0 text-center text-muted">{i + 1}</span>
+-                    <span className={`flex-1 ${done ? "text-muted" : "text-fg"}`}>{t(`drillLog.cl.item.${id}` as TranslationKey)}</span>
+-                    <StatusBadge done={done} />
+-                  </label>
+-                );
+-              })}
+-              <label className={`${rowCls(otherDone)} ${dis ? "" : "cursor-pointer"}`}>
+-                <input type="checkbox" className={cbCls} checked={draft.otherEnabled} disabled={dis}
+-                  onChange={(e) => change((d) => ({ ...d, otherEnabled: e.target.checked, custom: e.target.checked && !d.custom.length ? [{ text: "", done: false }] : d.custom }))} />
+-                <span className="w-6 shrink-0 text-center text-muted">{CHECKLIST_ITEM_IDS.length + 1}</span>
+-                <span className="flex-1 text-fg">{t("drillLog.cl.other")}</span>
+-                <StatusBadge done={otherDone} />
+-              </label>
+-              {draft.otherEnabled && (
+-                <div className="space-y-2 pl-4 sm:pl-10">
+-                  {draft.custom.map((c, i) => (
+-                    <div key={i} className="flex items-center gap-2">
+-                      <input type="checkbox" className={cbCls} checked={c.done} disabled={dis} aria-label={t("drillLog.cl.done")}
+-                        onChange={(e) => change((d) => ({ ...d, custom: d.custom.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x)) }))} />
+-                      <input className="ctl" value={c.text} disabled={dis} placeholder={t("drillLog.cl.enterTask")}
+-                        onChange={(e) => change((d) => ({ ...d, custom: d.custom.map((x, j) => (j === i ? { ...x, text: e.target.value } : x)) }))} />
+-                      {!dis && (
+-                        <button type="button" className="icon-btn shrink-0" title={t("drillLog.cl.removeTask")} aria-label={t("drillLog.cl.removeTask")}
+-                          onClick={() => change((d) => { const custom = d.custom.filter((_, j) => j !== i); return { ...d, custom: custom.length ? custom : [{ text: "", done: false }] }; })}><X size={16} /></button>
+-                      )}
+-                    </div>
+-                  ))}
+-                  {!dis && <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => ({ ...d, custom: [...d.custom, { text: "", done: false }] }))}><Plus size={14} /> {t("drillLog.cl.addTask")}</button>}
++              {draft.tasks.map((x, i) => (
++                <div key={x.id} className={rowCls(x.done)}>
++                  <input type="checkbox" className={cbCls} checked={x.done} disabled={dis} aria-label={t("drillLog.cl.done")} onChange={(e) => patch(x.id, { done: e.target.checked })} />
++                  <span className="w-6 shrink-0 text-center text-muted">{i + 1}</span>
++                  <input className={`ctl min-w-0 flex-1 ${x.done ? "text-muted" : ""}`} value={text(x)} disabled={dis} placeholder={t("drillLog.cl.enterTask")}
++                    onChange={(e) => (e.target.value ? patch(x.id, { text: e.target.value }) : change((d) => ({ tasks: d.tasks.map((y) => (y.id === x.id ? { id: y.id, text: "", done: y.done } : y)) })))}
++                    onBlur={() => { if (x.preset && x.text && x.text.trim() === t(presetKey(x.preset) as never)) patch(x.id, { text: "" }); }} />
++                  <span className="hidden sm:inline"><StatusBadge done={x.done} /></span>
++                  {!dis && (
++                    <button type="button" className="icon-btn shrink-0" title={t("drillLog.cl.removeTask")} aria-label={t("drillLog.cl.removeTask")}
++                      onClick={() => change((d) => ({ tasks: d.tasks.filter((y) => y.id !== x.id) }))}><X size={16} /></button>
++                  )}
+                 </div>
+-              )}
++              ))}
+             </div>
++            {!dis && (
++              <div className="mt-3 space-y-2">
++                <div className="flex flex-wrap gap-2">
++                  <button type="button" className="btn btn-secondary btn-sm" aria-expanded={pickOpen} onClick={() => setPickOpen((v) => !v)}>
++                    <ListPlus size={15} /> {t("drillLog.cl.pick")} <ChevronDown size={14} className={`transition-transform ${pickOpen ? "rotate-180" : ""}`} />
++                  </button>
++                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => ({ tasks: [...d.tasks, { id: newTaskId(), text: "", done: false }] }))}><Plus size={14} /> {t("drillLog.cl.addTask")}</button>
++                </div>
++                {pickOpen && (
++                  <div className="rounded-md border border-line bg-card p-2">
++                    <div className="grid gap-1 sm:grid-cols-2">
++                      {CHECKLIST_PRESETS.map((p) => (
++                        <label key={p} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-bg-2">
++                          <input type="checkbox" className="h-4 w-4 shrink-0 accent-[var(--c-accent)]" checked={draft.tasks.some((x) => x.preset === p)} onChange={(e) => change((d) => togglePreset(d, p, e.target.checked))} />
++                          <span>{t(presetKey(p) as never)}</span>
++                        </label>
++                      ))}
++                    </div>
++                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
++                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => change((d) => CHECKLIST_PRESETS.reduce((acc, p) => togglePreset(acc, p, !allOn), d))}>{allOn ? t("drillLog.cl.clearAll") : t("drillLog.cl.selectAll")}</button>
++                      <button type="button" className="btn btn-primary btn-sm" onClick={() => setPickOpen(false)}>{t("drillLog.done")}</button>
++                    </div>
++                  </div>
++                )}
++              </div>
++            )}
+             <p className={`mt-3 text-sm ${dirty ? "text-warning" : "text-muted"}`} aria-live="polite">
+               {dirty ? t("drillLog.cl.dirty") : exists ? t("drillLog.cl.saved") : t("drillLog.cl.notSaved")}
+             </p>
+diff --git a/src/modules/drilling-log/DrillingLogPage.tsx b/src/modules/drilling-log/DrillingLogPage.tsx
+index d298b2c..ce9c728 100644
+--- a/src/modules/drilling-log/DrillingLogPage.tsx
++++ b/src/modules/drilling-log/DrillingLogPage.tsx
+@@ -13,6 +13,11 @@ import { dateKey } from "@/core/dates";
+ import { orderBy } from "firebase/firestore";
+ import { useCollection, useDocument } from "@/lib/useFirestore";
+ import type { CompanySettings, ReportConfig } from "@/types";
++import { resolveBrand } from "@/core/brand";
++import { BrandEditor } from "@/components/BrandEditor";
++import { Collapsible } from "@/components/ui/Collapsible";
++import { doc, setDoc } from "firebase/firestore";
++import { db } from "@/lib/firebase";
+ import { deleteMachine, saveDayLog } from "./data";
+ import { getMachineDayLog, slugify } from "./logic";
+ import { ChecklistPanel } from "./ChecklistPanel";
+@@ -36,6 +41,14 @@ export default function DrillingLogPage() {
+   const [dKey, setDKey] = useState(dateKey());
+   const [filterId, setFilterId] = useState("");
+   const [modal, setModal] = useState<{ machine?: DrillMachine } | null>(null);
++  const [brandDraft, setBrandDraft] = useState<Partial<ReportConfig>>({});
++  useEffect(() => { setBrandDraft({}); }, [selectedId]);
++  const commitBrand = (extra?: Partial<ReportConfig>) => {
++    if (!selectedId || !writable) return;
++    const patch = { ...brandDraft, ...extra };
++    if (!Object.keys(patch).length) return;
++    setDoc(doc(db, "projects", selectedId, "assets", "reportConfig"), patch, { merge: true }).catch((e) => { console.warn(e); toast("error", errorMessage(e, t)); });
++  };
+   const [pdfBusy, setPdfBusy] = useState<"" | "log" | "repair">("");
+   const dirtyRef = useRef(false);
+   const onDirty = useCallback((d: boolean) => { dirtyRef.current = d; }, []);
+@@ -62,8 +75,8 @@ export default function DrillingLogPage() {
+     });
+   }, [tab, writable, selectedId, shown, dKey, actor]);
+ 
+-  const companyName = (lang === "en" ? company.data?.nameEn : company.data?.nameVi) || company.data?.nameEn || company.data?.nameVi || t("app.name");
+-  const ctx: PrintCtx | null = project ? { t, lang, project, companyName, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
++  const brand = resolveBrand(lang, company.data ?? undefined, { ...repCfg.data, ...brandDraft }, t("app.name"), t("drillLog.p.tag"));
++  const ctx: PrintCtx | null = project ? { t, lang, project, companyName: brand.name, tagline: brand.tagline, logo: brand.logo, preparedBy: profile?.name || "", signRole: repCfg.data?.signRole, signName: repCfg.data?.signName, signature: repCfg.data?.signature } : null;
+ 
+   const confirmDiscard = useCallback(() => confirm({ message: t("drillLog.cl.discard"), danger: true, confirmLabel: t("drillLog.cl.discardBtn") }), [confirm, t]);
+   const guardDirty = async () => !dirtyRef.current || (await confirmDiscard());
+@@ -131,6 +144,10 @@ export default function DrillingLogPage() {
+         )}
+       </div>
+ 
++      <Collapsible id="drill.brand" className="mb-4" title={t("brand.title")} summary={brand.name}>
++        <BrandEditor value={{ ...repCfg.data, ...brandDraft }} ro={!writable} onChange={(p) => setBrandDraft((d) => ({ ...d, ...p }))} onCommit={commitBrand} />
++      </Collapsible>
++
+       {live.loading ? <LoadingState /> : live.error ? <ErrorState text={t("drillLog.loadError")} /> : isLog ? (
+         shown.length === 0 ? <div className="card"><EmptyState text={t("drillLog.noMachines")} /></div> : (
+           <div className="space-y-4">
+diff --git a/src/modules/drilling-log/MachineCard.tsx b/src/modules/drilling-log/MachineCard.tsx
+index 5a0f872..31c828e 100644
+--- a/src/modules/drilling-log/MachineCard.tsx
++++ b/src/modules/drilling-log/MachineCard.tsx
+@@ -6,7 +6,7 @@ import type { TranslationKey } from "@/i18n";
+ import type { Actor } from "@/core/activity";
+ import { DrillIcon } from "./DrillIcon";
+ import { updateMachineField } from "./data";
+-import { DRILL_LOG_FIELDS, REPAIR_ITEM_OPTIONS, composeRepairItem, formatBreakdownPeriods, getMachineDayLog, parseRepairItem } from "./logic";
++import { DRILL_LOG_FIELDS, REPAIR_ITEM_OPTIONS, composeRepairItem, formatBreakdownPeriods, getMachineDayLog, localizeRepairItem, parseRepairItem, repairLabel } from "./logic";
+ import type { BreakdownPeriod, DayLog, DayLogField, DrillMachine } from "./types";
+ 
+ const LABEL: Record<DayLogField, TranslationKey> = {
+@@ -83,7 +83,7 @@ function PeriodsField({ value, disabled, commit }: { value: BreakdownPeriod[]; d
+ 
+ /** Chọn nhiều hạng mục sửa + "Tự nhập". Chỉ LƯU khi đóng bảng chọn (Xong / bấm lại nút) như app cũ. */
+ function RepairField({ value, disabled, commit }: { value: string; disabled: boolean; commit: Commit }) {
+-  const { t } = useT();
++  const { t, lang } = useT();
+   const parsed = parseRepairItem(value);
+   const [open, setOpen] = useState(false);
+   const [sel, setSel] = useState<Set<string>>(parsed.selected);
+@@ -95,10 +95,10 @@ function RepairField({ value, disabled, commit }: { value: string; disabled: boo
+     setSel(p.selected); setManualOn(!!p.manual); setManual(p.manual);
+   }, [value, open]);
+ 
+-  if (disabled) return <div className="ctl !h-auto min-h-[2.25rem] bg-bg-2 py-2">{parsed.parts.length ? parsed.parts.join(", ") : "—"}</div>;
++  if (disabled) return <div className="ctl !h-auto min-h-[2.25rem] bg-bg-2 py-2">{parsed.parts.length ? localizeRepairItem(value, lang).split("; ").join(", ") : "—"}</div>;
+ 
+   const composed = composeRepairItem(sel, manualOn, manual);
+-  const summary = composed ? [...REPAIR_ITEM_OPTIONS.filter((o) => sel.has(o)), ...(manualOn && manual.trim() ? [manual.trim()] : [])].join(", ") : t("drillLog.repairPlaceholder");
++  const summary = composed ? [...REPAIR_ITEM_OPTIONS.filter((o) => sel.has(o)).map((o) => repairLabel(o, lang)), ...(manualOn && manual.trim() ? [manual.trim()] : [])].join(", ") : t("drillLog.repairPlaceholder");
+   const close = () => { setOpen(false); if (composed !== value) void commit("repairItem", composed); };
+   const toggle = (o: string) => setSel((s) => { const n = new Set(s); if (n.has(o)) n.delete(o); else n.add(o); return n; });
+ 
+@@ -114,7 +114,7 @@ function RepairField({ value, disabled, commit }: { value: string; disabled: boo
+             {REPAIR_ITEM_OPTIONS.map((o) => (
+               <label key={o} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 hover:bg-bg-2">
+                 <input type="checkbox" className="h-4 w-4 shrink-0 accent-[var(--c-accent)]" checked={sel.has(o)} onChange={() => toggle(o)} />
+-                <span>{o}</span>
++                <span>{repairLabel(o, lang)}</span>
+               </label>
+             ))}
+           </div>
+diff --git a/src/modules/drilling-log/PrintDocs.tsx b/src/modules/drilling-log/PrintDocs.tsx
+index 0a095a3..2f1455a 100644
+--- a/src/modules/drilling-log/PrintDocs.tsx
++++ b/src/modules/drilling-log/PrintDocs.tsx
+@@ -3,14 +3,14 @@ import type { Lang, TranslationKey } from "@/i18n";
+ import { displayDate } from "@/core/dates";
+ import type { Project } from "@/types";
+ import {
+-  CHECKLIST_ITEM_IDS, DRILL_LOG_FIELDS, buildRepairRows, formatBreakdownPeriods, getMachineDayLog, paginateUnits, textLines,
++  DRILL_LOG_FIELDS, buildRepairRows, formatBreakdownPeriods, getMachineDayLog, localizeRepairItem, paginateUnits, taskText, textLines,
+ } from "./logic";
+ import type { ChecklistDraft, DrillMachine } from "./types";
+ import { clStats } from "./logic";
+ 
+ type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+ 
+-export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
++export interface PrintCtx { t: T; lang: Lang; project: Project; companyName: string; tagline?: string; logo?: string; preparedBy: string; signRole?: string; signName?: string; signature?: string }
+ 
+ const FIELD_LABEL: Record<string, TranslationKey> = {
+   operator: "drillLog.f.operator", engineer: "drillLog.f.engineer", morningStart: "drillLog.f.morningStart", lunchBreak: "drillLog.f.lunchBreak",
+@@ -25,9 +25,12 @@ function Head({ c, title, dKey }: { c: PrintCtx; title: ReactNode; dKey?: string
+   return (
+     <div style={{ marginBottom: "3mm" }}>
+       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", borderBottom: "2px solid var(--p-accent)", paddingBottom: "2mm" }}>
+-        <div>
+-          <div style={{ fontWeight: 700, fontSize: "12pt", color: "var(--p-title)" }}>{c.companyName}</div>
+-          <div style={{ fontSize: "8pt", color: "#555" }}>{t("drillLog.p.tag")}</div>
++        <div style={{ display: "flex", alignItems: "center", gap: "3mm" }}>
++          {c.logo && <img src={c.logo} alt="" style={{ maxHeight: "12mm", maxWidth: "36mm", objectFit: "contain" }} />}
++          <div>
++            <div style={{ fontWeight: 700, fontSize: "12pt", color: "var(--p-title)" }}>{c.companyName}</div>
++            <div style={{ fontSize: "8pt", color: "#555" }}>{c.tagline ?? t("drillLog.p.tag")}</div>
++          </div>
+         </div>
+         <div style={{ fontSize: "8.5pt", textAlign: "right" }}>
+           {dKey && <div><b>{t("drillLog.p.date")}:</b> {displayDate(dKey)}</div>}
+@@ -80,7 +83,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
+   const blocks = machines.map((m) => {
+     const data = getMachineDayLog(m, dKey).data;
+     const rows = DRILL_LOG_FIELDS.map((f) => {
+-      const raw = f.key === "breakdownPeriods" ? formatBreakdownPeriods(data.breakdownPeriods) : String(data[f.key] || "—");
++      const raw = f.key === "breakdownPeriods" ? formatBreakdownPeriods(data.breakdownPeriods) : f.key === "repairItem" ? (localizeRepairItem(data.repairItem, c.lang) || "—") : String(data[f.key] || "—");
+       return { key: f.key, label: t(FIELD_LABEL[f.key]), value: raw };
+     });
+     const units = 1.8 + rows.reduce((a, r) => a + Math.max(textLines(r.value, 60), textLines(r.label, 38)), 0) + 0.8;
+@@ -116,7 +119,7 @@ export function DrillLogDocument({ c, machines, dKey }: { c: PrintCtx; machines:
+ export function RepairHistoryDocument({ c, machines, machineLabel }: { c: PrintCtx; machines: DrillMachine[]; machineLabel: string }) {
+   const { t } = c;
+   const rows = buildRepairRows(machines);
+-  const units = rows.map((r) => Math.max(textLines(r.repairItem || "—", 34), textLines(r.suspensionReason || "—", 24), textLines(r.periods, 24), textLines(r.machine, 14)));
++  const units = rows.map((r) => Math.max(textLines(localizeRepairItem(r.repairItem, c.lang) || "—", 34), textLines(r.suspensionReason || "—", 24), textLines(r.periods, 24), textLines(r.machine, 14)));
+   const pages = paginateUnits(units, 14, 8);
+   const th = (w: string, k: TranslationKey) => <th style={{ ...cell, width: w }}>{t(k)}</th>;
+   return (
+@@ -137,7 +140,7 @@ export function RepairHistoryDocument({ c, machines, machineLabel }: { c: PrintC
+             {pages[pi].map((ri) => { const r = rows[ri]; return (
+               <tr key={ri}>
+                 <td style={{ ...cell, whiteSpace: "nowrap" }}>{displayDate(r.dKey)}</td><td style={cell}>{r.machine}</td><td style={cell}>{r.operator || "—"}</td>
+-                <td style={cell}>{r.periods}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.repairItem || "—"}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.suspensionReason || "—"}</td>
++                <td style={cell}>{r.periods}</td><td style={{ ...cell, wordBreak: "break-word" }}>{localizeRepairItem(r.repairItem, c.lang) || "—"}</td><td style={{ ...cell, wordBreak: "break-word" }}>{r.suspensionReason || "—"}</td>
+               </tr>
+             ); })}
+           </tbody>
+@@ -153,8 +156,7 @@ export function ChecklistDocument({ c, machine, dKey, operator, engineer, draft
+   c: PrintCtx; machine: DrillMachine; dKey: string; operator: string; engineer: string; draft: ChecklistDraft;
+ }) {
+   const { t } = c;
+-  const rows = CHECKLIST_ITEM_IDS.map((id) => ({ text: t(`drillLog.cl.item.${id}` as TranslationKey), done: !!draft.items[id] }));
+-  if (draft.otherEnabled) draft.custom.filter((x) => (x.text || "").trim()).forEach((x) => rows.push({ text: x.text.trim(), done: !!x.done }));
++  const rows = draft.tasks.map((x) => ({ text: taskText(x, t as never), done: !!x.done })).filter((r) => r.text);
+   const s = clStats(draft);
+   const pages = paginateUnits(rows.map((r) => textLines(r.text, 70)), 20, 8);
+   return (
+diff --git a/src/modules/drilling-log/data.ts b/src/modules/drilling-log/data.ts
+index 655cea7..7053aab 100644
+--- a/src/modules/drilling-log/data.ts
++++ b/src/modules/drilling-log/data.ts
+@@ -57,7 +57,7 @@ export async function getChecklist(projectId: string, machineId: string, dKey: s
+ 
+ export async function saveChecklist(
+   projectId: string, machine: MachineRef, dKey: string,
+-  data: { items: Record<string, boolean>; otherEnabled: boolean; customTasks: { text: string; done: boolean }[] },
++  data: { tasks: { id: string; preset?: string; text: string; done: boolean }[] },
+   actor: Actor, isNew: boolean,
+ ) {
+   const payload: Record<string, unknown> = {
+diff --git a/src/modules/drilling-log/logic.test.ts b/src/modules/drilling-log/logic.test.ts
+index f1f29e7..370e9f7 100644
+--- a/src/modules/drilling-log/logic.test.ts
++++ b/src/modules/drilling-log/logic.test.ts
+@@ -1,6 +1,6 @@
+ import { describe, expect, it } from "vitest";
+ import {
+-  CHECKLIST_ITEM_IDS, REPAIR_ITEM_OPTIONS, buildRepairRows, checklistDocId, checklistFromSaved, checklistToPayload, clStats,
++  CHECKLIST_PRESETS, REPAIR_ITEM_OPTIONS, localizeRepairItem, repairLabel, taskText, togglePreset, buildRepairRows, checklistDocId, checklistFromSaved, checklistToPayload, clStats,
+   composeRepairItem, emptyChecklist, formatBreakdownPeriods, getMachineDayLog, paginateUnits, parseRepairItem, safeFileName, slugify, textLines,
+ } from "./logic";
+ import type { DrillMachine } from "./types";
+@@ -68,40 +68,58 @@ describe("buildRepairRows", () => {
+   });
+ });
+ 
+-describe("checklist", () => {
+-  it("rỗng: 0/7, 0%", () => {
+-    expect(clStats(emptyChecklist())).toEqual({ total: 7, done: 0, pct: 0, otherDone: false });
+-  });
+-  it("đếm mục cố định + việc tự nhập hợp lệ; bỏ qua nếu tắt 'khác'", () => {
+-    const c = { items: { toolbox: true, boring_log: true }, otherEnabled: true, custom: [{ text: "a", done: true }, { text: "  ", done: true }, { text: "b", done: false }] };
+-    expect(clStats(c)).toEqual({ total: 9, done: 3, pct: 33, otherDone: false });
+-    expect(clStats({ ...c, otherEnabled: false })).toMatchObject({ total: 7, done: 2, pct: 29 });
+-  });
+-  it("otherDone khi mọi việc tự nhập đều xong", () => {
+-    expect(clStats({ items: {}, otherEnabled: true, custom: [{ text: "a", done: true }] }).otherDone).toBe(true);
+-  });
+-  it("100% khi tất cả xong", () => {
+-    const items = Object.fromEntries(CHECKLIST_ITEM_IDS.map((i) => [i, true]));
+-    expect(clStats({ items, otherEnabled: false, custom: [] }).pct).toBe(100);
+-  });
+-  it("fromSaved: null -> rỗng; bật 'khác' mà chưa có dòng thì thêm dòng trống", () => {
++describe("checklist (danh sách tự chọn)", () => {
++  const tt = (k: string) => `T(${k})`;
++  it("có đúng 7 việc gợi ý", () => expect([...CHECKLIST_PRESETS]).toEqual(["exercise", "toolbox", "ppe", "area", "tools", "safe", "cleanup"]));
++  it("rỗng: 0/0, 0%", () => expect(clStats(emptyChecklist())).toEqual({ total: 0, done: 0, pct: 0 }));
++  it("đếm việc hợp lệ (gợi ý hoặc có chữ), bỏ dòng trống", () => {
++    const c = { tasks: [{ id: "1", preset: "ppe", text: "", done: true }, { id: "2", text: " ", done: true }, { id: "3", text: "Việc A", done: false }] };
++    expect(clStats(c)).toEqual({ total: 2, done: 1, pct: 50 });
++  });
++  it("việc gợi ý đổi theo ngôn ngữ; chữ đã sửa thì giữ nguyên", () => {
++    expect(taskText({ id: "1", preset: "safe", text: "", done: false }, tt as never)).toBe("T(drillLog.cl.preset.safe)");
++    expect(taskText({ id: "1", preset: "safe", text: " Sửa lại ", done: false }, tt as never)).toBe("Sửa lại");
++    expect(taskText({ id: "1", preset: "legacy_toolbox", text: "", done: false }, tt as never)).toBe("T(drillLog.cl.item.toolbox)");
++  });
++  it("togglePreset: thêm không trùng, bỏ đúng mục", () => {
++    const a = togglePreset(togglePreset(emptyChecklist(), "ppe", true), "ppe", true);
++    expect(a.tasks).toHaveLength(1);
++    expect(togglePreset(a, "ppe", false).tasks).toHaveLength(0);
++  });
++  it("fromSaved: null -> rỗng; có tasks -> giữ nguyên", () => {
+     expect(checklistFromSaved(null)).toEqual(emptyChecklist());
+-    expect(checklistFromSaved({ otherEnabled: true }).custom).toEqual([{ text: "", done: false }]);
+-    expect(checklistFromSaved({ items: { toolbox: true }, otherEnabled: false, customTasks: [{ text: "x", done: true }] }).custom).toEqual([{ text: "x", done: true }]);
++    expect(checklistFromSaved({ tasks: [{ id: "a", preset: "tools", text: "", done: true }] }).tasks).toEqual([{ id: "a", preset: "tools", text: "", done: true }]);
+   });
+-  it("toPayload: đủ mọi mã, trim và bỏ dòng rỗng, tắt 'khác' thì không lưu việc tự nhập", () => {
+-    const p = checklistToPayload({ items: { toolbox: true }, otherEnabled: true, custom: [{ text: " a ", done: true }, { text: "", done: true }] });
+-    expect(Object.keys(p.items)).toEqual([...CHECKLIST_ITEM_IDS]);
+-    expect(p.items.toolbox).toBe(true);
+-    expect(p.items.drill_log).toBe(false);
+-    expect(p.customTasks).toEqual([{ text: "a", done: true }]);
+-    expect(checklistToPayload({ items: {}, otherEnabled: false, custom: [{ text: "a", done: true }] }).customTasks).toEqual([]);
++  it("fromSaved: dữ liệu cũ (items/customTasks) được chuyển thành danh sách việc", () => {
++    const d = checklistFromSaved({ items: { toolbox: true, drill_log: false }, otherEnabled: true, customTasks: [{ text: "x", done: true }, { text: " ", done: true }] });
++    expect(d.tasks.map((x) => [x.preset ?? null, x.text, x.done])).toEqual([["legacy_toolbox", "", true], ["legacy_drill_log", "", false], [null, "x", true]]);
++  });
++  it("toPayload: bỏ dòng rỗng, trim chữ, không có trường undefined", () => {
++    const p = checklistToPayload({ tasks: [{ id: "1", preset: "safe", text: "", done: true }, { id: "2", text: " a ", done: false }, { id: "3", text: "", done: true }] });
++    expect(p.tasks).toEqual([{ id: "1", preset: "safe", text: "", done: true }, { id: "2", text: "a", done: false }]);
++    expect(Object.values(p.tasks[1]).includes(undefined as never)).toBe(false);
+   });
+   it("id tài liệu cố định theo máy + ngày", () => {
+     expect(checklistDocId("M1", "2026-01-02")).toBe("M1_2026-01-02");
+   });
+ });
+ 
++describe("hạng mục sửa: chỉ một ngôn ngữ", () => {
++  it("tách nhãn VI/EN", () => {
++    expect(repairLabel("Hỏng bơm / Pump broken", "vi")).toBe("Hỏng bơm");
++    expect(repairLabel("Hỏng bơm / Pump broken", "en")).toBe("Pump broken");
++  });
++  it("localize chuỗi đã lưu, giữ phần tự nhập", () => {
++    const v = "Hỏng bơm / Pump broken; Hết nhớt máy / Out of machine oil; Gãy cần số";
++    expect(localizeRepairItem(v, "vi")).toBe("Hỏng bơm; Hết nhớt máy; Gãy cần số");
++    expect(localizeRepairItem(v, "en")).toBe("Pump broken; Out of machine oil; Gãy cần số");
++    expect(localizeRepairItem("", "en")).toBe("");
++  });
++  it("mọi hạng mục có sẵn đều có cả hai ngôn ngữ khác nhau", () => {
++    REPAIR_ITEM_OPTIONS.forEach((o) => { expect(repairLabel(o, "vi")).not.toBe(repairLabel(o, "en")); });
++  });
++});
++
+ describe("tên file", () => {
+   it("slugify bỏ dấu, đ->d", () => {
+     expect(slugify("Dự án Đồng Nai #1")).toBe("Du_an_Dong_Nai_1");
+diff --git a/src/modules/drilling-log/logic.ts b/src/modules/drilling-log/logic.ts
+index 86b66fe..aa8d19c 100644
+--- a/src/modules/drilling-log/logic.ts
++++ b/src/modules/drilling-log/logic.ts
+@@ -1,5 +1,5 @@
+ // Logic thuần của module Nhật ký máy khoan + Check list (có test trong logic.test.ts).
+-import type { BreakdownPeriod, ChecklistDraft, CustomTask, DayLog, DayLogField, DrillChecklist, DrillMachine } from "./types";
++import type { BreakdownPeriod, ChecklistDraft, ChecklistTask, DayLog, DayLogField, DrillChecklist, DrillMachine } from "./types";
+ 
+ /**
+  * Hạng mục sửa máy khoan có sẵn. Đây là GIÁ TRỊ LƯU TRONG DB (song ngữ trong cùng một chuỗi) nên
+@@ -70,6 +70,19 @@ export function composeRepairItem(selected: Set<string>, manualEnabled: boolean,
+   return (manual ? [...checked, manual] : checked).join("; ");
+ }
+ 
++/** Tách "Tiếng Việt / English" của một hạng mục có sẵn. */
++export function splitBilingual(opt: string): { vi: string; en: string } {
++  const i = opt.indexOf(" / ");
++  return i < 0 ? { vi: opt, en: opt } : { vi: opt.slice(0, i).trim(), en: opt.slice(i + 3).trim() };
++}
++/** Nhãn hạng mục sửa theo MỘT ngôn ngữ (giá trị lưu trong DB vẫn song ngữ để dữ liệu cũ khớp). */
++export const repairLabel = (opt: string, lang: "vi" | "en"): string => splitBilingual(opt)[lang];
++/** Chuỗi hạng mục đã lưu -> hiển thị đúng một ngôn ngữ; phần tự nhập giữ nguyên. */
++export function localizeRepairItem(value: string | undefined, lang: "vi" | "en"): string {
++  const known = new Set<string>(REPAIR_ITEM_OPTIONS);
++  return (value || "").split(";").map((s) => s.trim()).filter(Boolean).map((p) => (known.has(p) ? repairLabel(p, lang) : p)).join("; ");
++}
++
+ export function formatBreakdownPeriods(periods: unknown): string {
+   if (!Array.isArray(periods) || !periods.length) return "—";
+   return (periods as BreakdownPeriod[]).map((p) => `${p.start || "?"} → ${p.end || "?"}`).join("; ");
+@@ -101,37 +114,54 @@ export function buildRepairRows(machines: DrillMachine[]): RepairRow[] {
+ }
+ 
+ // ---------- Check list công việc ----------
+-/** Mã công việc cố định (lưu trong DB theo mã). Nội dung hiển thị lấy từ bảng dịch `drillLog.cl.item.{id}`. */
+-export const CHECKLIST_ITEM_IDS = ["toolbox", "housekeeping", "progress_photos", "drill_log", "boring_log", "report_rock", "update_supplies"] as const;
+-export type ChecklistItemId = (typeof CHECKLIST_ITEM_IDS)[number];
++/** Việc gợi ý (mã lưu trong DB, nội dung dịch theo ngôn ngữ app: `drillLog.cl.preset.{id}`). */
++export const CHECKLIST_PRESETS = ["exercise", "toolbox", "ppe", "area", "tools", "safe", "cleanup"] as const;
++export type ChecklistPresetId = (typeof CHECKLIST_PRESETS)[number];
++/** Mã công việc cũ (checklist đã lưu trước đây) — chỉ để đọc lại dữ liệu cũ, không còn là gợi ý. */
++export const LEGACY_CHECKLIST_IDS = ["toolbox", "housekeeping", "progress_photos", "drill_log", "boring_log", "report_rock", "update_supplies"] as const;
+ 
+-export const emptyChecklist = (): ChecklistDraft => ({ items: {}, otherEnabled: false, custom: [] });
++export const presetKey = (preset: string): string => (preset.startsWith("legacy_") ? `drillLog.cl.item.${preset.slice(7)}` : `drillLog.cl.preset.${preset}`);
++export const newTaskId = () => Math.random().toString(36).slice(2, 10);
++export const emptyChecklist = (): ChecklistDraft => ({ tasks: [] });
++
++/** Nội dung hiển thị: chữ người dùng đã gõ/sửa, nếu không có thì bản dịch của việc gợi ý theo ngôn ngữ hiện tại. */
++export function taskText(task: ChecklistTask, t: (k: never) => string): string {
++  const own = (task.text || "").trim();
++  if (own) return own;
++  return task.preset ? t(presetKey(task.preset) as never) : "";
++}
++const isValid = (x: ChecklistTask) => !!((x.text || "").trim() || x.preset);
+ 
+ export function clStats(c: ChecklistDraft) {
+-  const customValid = c.otherEnabled ? c.custom.filter((x) => (x.text || "").trim()) : [];
+-  const total = CHECKLIST_ITEM_IDS.length + customValid.length;
+-  const done = CHECKLIST_ITEM_IDS.filter((id) => c.items[id]).length + customValid.filter((x) => x.done).length;
+-  const pct = total ? Math.round((done / total) * 100) : 0;
+-  const otherDone = customValid.length > 0 && customValid.every((x) => x.done);
+-  return { total, done, pct, otherDone };
++  const valid = c.tasks.filter(isValid);
++  const total = valid.length;
++  const done = valid.filter((x) => x.done).length;
++  return { total, done, pct: total ? Math.round((done / total) * 100) : 0 };
+ }
+ 
+-/** Từ tài liệu đã lưu (hoặc null) -> bản nháp; bật "công việc khác" mà chưa có dòng nào thì thêm 1 dòng trống. */
++/** Từ tài liệu đã lưu (hoặc null) -> bản nháp. Tài liệu cũ (items/customTasks) được chuyển thành danh sách việc. */
+ export function checklistFromSaved(saved: DrillChecklist | null): ChecklistDraft {
+-  const custom: CustomTask[] = (saved?.customTasks || []).map((c) => ({ text: c.text || "", done: !!c.done }));
+-  const otherEnabled = !!saved?.otherEnabled;
+-  if (otherEnabled && !custom.length) custom.push({ text: "", done: false });
+-  return { items: { ...(saved?.items || {}) }, otherEnabled, custom };
++  if (!saved) return emptyChecklist();
++  if (Array.isArray(saved.tasks)) {
++    return { tasks: saved.tasks.map((x) => ({ id: x.id || newTaskId(), ...(x.preset ? { preset: x.preset } : {}), text: x.text || "", done: !!x.done })) };
++  }
++  const tasks: ChecklistTask[] = [];
++  const items = saved.items || {};
++  LEGACY_CHECKLIST_IDS.forEach((id) => { if (id in items) tasks.push({ id: newTaskId(), preset: `legacy_${id}`, text: "", done: !!items[id] }); });
++  (saved.customTasks || []).forEach((c) => { if ((c.text || "").trim()) tasks.push({ id: newTaskId(), text: c.text.trim(), done: !!c.done }); });
++  return { tasks };
+ }
+ 
+-/** Bản nháp -> dữ liệu lưu: đủ mọi mã công việc (true/false), công việc tự nhập đã trim và bỏ dòng rỗng. */
++/** Bản nháp -> dữ liệu lưu (bỏ việc rỗng, trim chữ, không có trường undefined). */
+ export function checklistToPayload(c: ChecklistDraft) {
+-  const items: Record<string, boolean> = {};
+-  CHECKLIST_ITEM_IDS.forEach((id) => { items[id] = !!c.items[id]; });
+-  const customTasks = c.otherEnabled
+-    ? c.custom.map((x) => ({ text: (x.text || "").trim(), done: !!x.done })).filter((x) => x.text)
+-    : [];
+-  return { items, otherEnabled: c.otherEnabled, customTasks };
++  const tasks = c.tasks.filter(isValid).map((x) => ({ id: x.id, ...(x.preset ? { preset: x.preset } : {}), text: (x.text || "").trim(), done: !!x.done }));
++  return { tasks };
++}
++
++/** Thêm / bỏ một việc gợi ý trong danh sách. */
++export function togglePreset(c: ChecklistDraft, preset: string, on: boolean): ChecklistDraft {
++  if (on) return c.tasks.some((x) => x.preset === preset) ? c : { tasks: [...c.tasks, { id: newTaskId(), preset, text: "", done: false }] };
++  return { tasks: c.tasks.filter((x) => x.preset !== preset) };
+ }
+ 
+ /** Id tài liệu cố định: mỗi máy + ngày chỉ có đúng 1 checklist. */
+diff --git a/src/modules/drilling-log/types.ts b/src/modules/drilling-log/types.ts
+index 61772f6..662232f 100644
+--- a/src/modules/drilling-log/types.ts
++++ b/src/modules/drilling-log/types.ts
+@@ -29,8 +29,13 @@ export interface DrillMachine {
+ 
+ export interface CustomTask { text: string; done: boolean }
+ 
++/** Một việc trong check list. `preset` = mã gợi ý có sẵn (hiển thị theo ngôn ngữ app); `text` chỉ có khi người dùng gõ/sửa. */
++export interface ChecklistTask { id: string; preset?: string; text: string; done: boolean }
++
+ /** Tài liệu `projects/{id}/drillChecklists/{machineId}_{dKey}`. */
+ export interface DrillChecklist {
++  tasks?: ChecklistTask[];
++  /** Dữ liệu cũ (trước khi đổi sang danh sách tự chọn) — vẫn đọc được. */
+   items?: Record<string, boolean>;
+   otherEnabled?: boolean;
+   customTasks?: CustomTask[];
+@@ -43,8 +48,4 @@ export interface DrillChecklist {
+ }
+ 
+ /** Trạng thái đang soạn của checklist trên màn hình. */
+-export interface ChecklistDraft {
+-  items: Record<string, boolean>;
+-  otherEnabled: boolean;
+-  custom: CustomTask[];
+-}
++export interface ChecklistDraft { tasks: ChecklistTask[] }
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 6166c83..cd376eb 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -116,6 +116,8 @@ export interface ReportConfig {
+   autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
+   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
+   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
++  // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
++  brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;
+ }
+ 
+ export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";

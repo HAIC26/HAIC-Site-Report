@@ -11,6 +11,8 @@ import { useCollection, useDocument } from "@/lib/useFirestore";
 import { can } from "@/core/permissions";
 import { errorMessage } from "@/core/errors";
 import { compressImage, ImageTooBigError } from "@/core/images";
+import { mergeCompany } from "@/core/brand";
+import { BrandEditor } from "@/components/BrandEditor";
 import { dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
@@ -183,7 +185,7 @@ export default function DailyReportPage() {
   const rLang = resolveReportLang(draft.config.reportLang, lang);
   const rT = useMemo(() => makeReportT(rLang), [rLang]);
   const reportData: ReportData | null = useMemo(() => project ? ({
-    project, dKey, rows, meta: draft.meta, config: draft.config, company, plan, lang: rLang, t: rT, photos,
+    project, dKey, rows, meta: draft.meta, config: draft.config, company: mergeCompany(company, draft.config), plan, lang: rLang, t: rT, photos,
   }) : null, [project, dKey, rows, draft, company, plan, rLang, rT, photos]);
 
   const printRoot = useRef<HTMLDivElement>(null);
@@ -281,6 +283,10 @@ export default function DailyReportPage() {
               <TextInput label={`${t("rp.companyName")} (VI)`} value={company.nameVi ?? ""} onChange={(e) => setComp({ nameVi: e.target.value })} disabled={ro} maxLength={120} />
               <TextInput label={`${t("rp.companyName")} (EN)`} value={company.nameEn ?? ""} onChange={(e) => setComp({ nameEn: e.target.value })} disabled={ro} maxLength={120} />
             </div>
+          </div>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 font-semibold text-fg">{t("brand.title")}</div>
+            <BrandEditor value={c} onChange={setCfg} ro={ro} showTagline={false} />
           </div>
         </>)}
 
