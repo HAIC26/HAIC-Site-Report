@@ -39,10 +39,10 @@ export function nextDayKey(key: string): string {
   const t = new Date(Date.UTC(y, m - 1, d + 1));
   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`;
 }
-/** Mỗi hàng ảnh (2 ảnh): ô 58mm / 5.8mm mỗi đơn vị. */
+/** Mỗi hàng ảnh (2 ảnh): ô 58mm / 5.2mm mỗi đơn vị. */
 export const PHOTO_CELL_MM = 58;
 export const PHOTO_IMG_MM = 46;
-export const PHOTO_ROW_UNITS = 10.4;
+export const PHOTO_ROW_UNITS = 11.2;
 export const MAX_PHOTOS = 24;
 
 export const PHOTO_PRESETS = ["Toolbox meeting", "Install casing", "UD Sample", "D Sample", "SPT Sample", "SPT Test", "VST Test", "Borehole Termination", "Borehole coordinate"] as const;

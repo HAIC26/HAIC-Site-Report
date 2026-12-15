@@ -84,3 +84,31 @@ describe("mỗi bảng nằm trọn một trang + tự lấp chỗ trống", () 
     expect(last[last.length - 1].item).toMatchObject({ t: "block", name: "signature" });
   });
 });
+
+describe("hiệu chỉnh sức chứa + ảnh hoạt động có trang riêng", () => {
+  const geo29: FlowItem[] = [{ t: "head", table: "geo" }, ...Array.from({ length: 29 }, (_, index) => ({ t: "row", table: "geo", index }) as FlowItem), { t: "groupAvg", table: "geo" }];
+  const head: FlowItem[] = [{ t: "block", name: "overall", units: 2.6 }];
+  const work: FlowItem[] = [{ t: "head", table: "work" }, ...Array.from({ length: 6 }, (_, index) => ({ t: "row", table: "work", index }) as FlowItem), { t: "groupAvg", table: "work" }];
+  const photos = (n: number): FlowItem[] => [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(n / 2) }, (_, index) => ({ t: "row", table: "photo", index, units: 11.2 }) as FlowItem)];
+  const sign: FlowItem = { t: "block", name: "signature", units: 9.5 };
+  const kinds = (pg: ReturnType<typeof paginate>) => pg.map((p) => p.map((x) => (x.item.t === "block" ? x.item.name : x.item.t === "head" ? x.item.table : null)).filter(Boolean));
+
+  it("bảng 29 hố khoan + kế hoạch nằm trọn trang 1 (không đẩy sang trang 2)", () => {
+    const pg = paginate([...head, ...geo29, { t: "block", name: "plan", units: 3.2 }, ...work, ...photos(6), sign]);
+    expect(kinds(pg)[0]).toEqual(["overall", "geo", "plan"]);
+  });
+  it("6 ảnh luôn ở trang riêng cuối cùng cùng chữ ký, kể cả khi trang trước còn trống", () => {
+    const pg = paginate([...head, ...geo29, { t: "block", name: "plan", units: 3.2 }, ...work, ...photos(6), sign]);
+    expect(pg).toHaveLength(3);
+    expect(kinds(pg)[1]).toEqual(["work"]);
+    expect(kinds(pg)[2]).toEqual(["photo", "signature"]);
+  });
+  it("ít ảnh vẫn có trang riêng; autoFill không kéo phần ảnh lên lấp chỗ trống", () => {
+    const flow = [...head, ...geo29, ...work, ...photos(2), sign];
+    expect(kinds(paginate(flow)).slice(-1)[0]).toEqual(["photo", "signature"]);
+    expect(kinds(paginate(flow, 9.3, true)).slice(-1)[0]).toEqual(["photo", "signature"]);
+  });
+  it("báo cáo không có ảnh thì chữ ký ở lại trang cuối như cũ", () => {
+    expect(paginate([...head, ...geo29.slice(0, 10), { t: "groupAvg", table: "geo" }, sign])).toHaveLength(1);
+  });
+});

@@ -1,0 +1,151 @@
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 8ff9ca0..477dff9 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -5,7 +5,7 @@ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
+ import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+ import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+-import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
++import { HEADER_UNITS, OVERALL_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+ 
+ type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
+ 
+@@ -45,7 +45,7 @@ export function buildFlow(d: ReportData): FlowData {
+     photos: photos.length ? [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(photos.length / 2) }, (_, index): FlowItem => ({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS }))] : [],
+   };
+   const flow: FlowItem[] = [];
+-  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
++  if (d.rows.length) flow.push({ t: "block", name: "overall", units: OVERALL_UNITS });
+   for (const k of normalizeOrder(d.config.sectionOrder)) flow.push(...sections[k]);
+   flow.push({ t: "block", name: "signature", units: SIGNATURE_MM / MM_PER_UNIT + 1 });
+   return { flow, geo, topo, bh, work, next, photos };
+diff --git a/src/modules/daily-report/activity.ts b/src/modules/daily-report/activity.ts
+index a9c65c7..e854e0c 100644
+--- a/src/modules/daily-report/activity.ts
++++ b/src/modules/daily-report/activity.ts
+@@ -39,10 +39,10 @@ export function nextDayKey(key: string): string {
+   const t = new Date(Date.UTC(y, m - 1, d + 1));
+   return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, "0")}-${String(t.getUTCDate()).padStart(2, "0")}`;
+ }
+-/** Mỗi hàng ảnh (2 ảnh): ô 58mm / 5.8mm mỗi đơn vị. */
++/** Mỗi hàng ảnh (2 ảnh): ô 58mm / 5.2mm mỗi đơn vị. */
+ export const PHOTO_CELL_MM = 58;
+ export const PHOTO_IMG_MM = 46;
+-export const PHOTO_ROW_UNITS = 10.4;
++export const PHOTO_ROW_UNITS = 11.2;
+ export const MAX_PHOTOS = 24;
+ 
+ export const PHOTO_PRESETS = ["Toolbox meeting", "Install casing", "UD Sample", "D Sample", "SPT Sample", "SPT Test", "VST Test", "Borehole Termination", "Borehole coordinate"] as const;
+diff --git a/src/modules/daily-report/paginate.test.ts b/src/modules/daily-report/paginate.test.ts
+index 7c50ce8..0a2bcd0 100644
+--- a/src/modules/daily-report/paginate.test.ts
++++ b/src/modules/daily-report/paginate.test.ts
+@@ -84,3 +84,31 @@ describe("mỗi bảng nằm trọn một trang + tự lấp chỗ trống", ()
+     expect(last[last.length - 1].item).toMatchObject({ t: "block", name: "signature" });
+   });
+ });
++
++describe("hiệu chỉnh sức chứa + ảnh hoạt động có trang riêng", () => {
++  const geo29: FlowItem[] = [{ t: "head", table: "geo" }, ...Array.from({ length: 29 }, (_, index) => ({ t: "row", table: "geo", index }) as FlowItem), { t: "groupAvg", table: "geo" }];
++  const head: FlowItem[] = [{ t: "block", name: "overall", units: 2.6 }];
++  const work: FlowItem[] = [{ t: "head", table: "work" }, ...Array.from({ length: 6 }, (_, index) => ({ t: "row", table: "work", index }) as FlowItem), { t: "groupAvg", table: "work" }];
++  const photos = (n: number): FlowItem[] => [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(n / 2) }, (_, index) => ({ t: "row", table: "photo", index, units: 11.2 }) as FlowItem)];
++  const sign: FlowItem = { t: "block", name: "signature", units: 9.5 };
++  const kinds = (pg: ReturnType<typeof paginate>) => pg.map((p) => p.map((x) => (x.item.t === "block" ? x.item.name : x.item.t === "head" ? x.item.table : null)).filter(Boolean));
++
++  it("bảng 29 hố khoan + kế hoạch nằm trọn trang 1 (không đẩy sang trang 2)", () => {
++    const pg = paginate([...head, ...geo29, { t: "block", name: "plan", units: 3.2 }, ...work, ...photos(6), sign]);
++    expect(kinds(pg)[0]).toEqual(["overall", "geo", "plan"]);
++  });
++  it("6 ảnh luôn ở trang riêng cuối cùng cùng chữ ký, kể cả khi trang trước còn trống", () => {
++    const pg = paginate([...head, ...geo29, { t: "block", name: "plan", units: 3.2 }, ...work, ...photos(6), sign]);
++    expect(pg).toHaveLength(3);
++    expect(kinds(pg)[1]).toEqual(["work"]);
++    expect(kinds(pg)[2]).toEqual(["photo", "signature"]);
++  });
++  it("ít ảnh vẫn có trang riêng; autoFill không kéo phần ảnh lên lấp chỗ trống", () => {
++    const flow = [...head, ...geo29, ...work, ...photos(2), sign];
++    expect(kinds(paginate(flow)).slice(-1)[0]).toEqual(["photo", "signature"]);
++    expect(kinds(paginate(flow, 9.3, true)).slice(-1)[0]).toEqual(["photo", "signature"]);
++  });
++  it("báo cáo không có ảnh thì chữ ký ở lại trang cuối như cũ", () => {
++    expect(paginate([...head, ...geo29.slice(0, 10), { t: "groupAvg", table: "geo" }, sign])).toHaveLength(1);
++  });
++});
+diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+index 22fe3af..3119765 100644
+--- a/src/modules/daily-report/paginate.ts
++++ b/src/modules/daily-report/paginate.ts
+@@ -10,9 +10,15 @@ export type FlowItem =
+   | { t: "groupAvg"; table: TableKind }                    // dòng "tiến độ trung bình nhóm"
+   | { t: "block"; name: "overall" | "plan" | "signature" | "layout"; units: number; minUnits?: number };
+ 
+-export const PAGE_CAPACITY = 47;   // tổng đơn vị dòng khả dụng trên một trang A4
+-export const HEADER_UNITS = 11;    // khối đầu báo cáo (logo + thông tin dự án) chỉ ở trang 1
+-export const HEAD_UNITS = 3.4;     // thanh mục + hàng tiêu đề cột
++/**
++ * Hiệu chỉnh lại theo số đo thực (dev harness, A4 210×297mm, lề 10mm, 1 đơn vị = 1 dòng bảng cao 5.2mm):
++ * vùng nội dung 10→287mm = 277mm; trừ ~4mm an toàn cho sai khác font giữa trình duyệt -> 273mm ≈ 52 đơn vị.
++ * (Trước đây 47 đơn vị + 5.8mm/đơn vị nên dư ~25mm mỗi trang: bảng 29 hố khoan bị đẩy sang trang 2 dù còn vừa trang 1.)
++ */
++export const PAGE_CAPACITY = 52;   // tổng đơn vị dòng khả dụng trên một trang A4
++export const HEADER_UNITS = 9.3;   // khối đầu báo cáo (logo + thông tin dự án, kể cả khoảng cách dưới) chỉ ở trang 1
++export const OVERALL_UNITS = 2.6;  // thanh tiến độ chung
++export const HEAD_UNITS = 2.6;     // thanh mục + hàng tiêu đề cột
+ export const CONT_UNITS = 2;       // hàng tiêu đề cột lặp lại khi bảng sang trang mới
+ export const ROW_UNITS = 1;
+ /** Bảng địa chất có tiêu đề 3 hàng (Tọa độ → Thiết kế/Thực tế → N/E) nên cao hơn. */
+@@ -25,14 +31,15 @@ export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UN
+ /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
+ export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
+ 
+-interface Seg { items: FlowItem[]; fixed: boolean }
++/** own: phần ảnh hoạt động luôn mở trang mới và độc chiếm trang (cùng chữ ký ở cuối) để bộ ảnh nằm trọn một trang. */
++interface Seg { items: FlowItem[]; fixed: boolean; own?: boolean }
+ 
+ /** Tách luồng thành các đoạn nguyên khối: mỗi bảng (tiêu đề + dòng + tổng) hoặc mỗi khối. */
+ function toSegments(flow: FlowItem[]): Seg[] {
+   const segs: Seg[] = [];
+   for (const it of flow) {
+     if (it.t === "block") segs.push({ items: [it], fixed: it.name === "overall" || it.name === "signature" });
+-    else if (it.t === "head" || !segs.length || segs[segs.length - 1].items[0].t === "block") segs.push({ items: [it], fixed: false });
++    else if (it.t === "head" || !segs.length || segs[segs.length - 1].items[0].t === "block") segs.push({ items: [it], fixed: false, own: it.t === "head" && it.table === "photo" });
+     else segs[segs.length - 1].items.push(it);
+   }
+   return segs;
+@@ -87,6 +94,8 @@ export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS, autoFill
+   while (queue.length) {
+     const seg = queue.shift()!;
+     const f = seg.items[0];
++    // Phần ảnh: luôn bắt đầu ở trang riêng (nếu trang hiện tại đã có nội dung ngoài khối đầu trang 1)
++    if (seg.own && (used > 0 && cur().length > 0)) newPage();
+     const tooTall = f.t !== "block" && segUnits(seg) > PAGE_CAPACITY;
+     if (tooTall) {
+       // Bảng dài: nếu trang hiện tại còn quá ít chỗ thì mở trang mới cho gọn
+@@ -99,11 +108,13 @@ export function paginate(flow: FlowItem[], headerUnits = HEADER_UNITS, autoFill
+     // Chưa đủ chỗ trên trang hiện tại -> (tuỳ chọn) kéo đoạn nhỏ phía sau lên lấp, sau cùng mới sang trang mới
+     while (used + segMin(seg) > PAGE_CAPACITY && used > 0) {
+       const room = PAGE_CAPACITY - used;
+-      const k = autoFill ? queue.findIndex((q) => !q.fixed && segUnits(q) <= room && !(q.items[0].t !== "block" && segUnits(q) > PAGE_CAPACITY)) : -1;
++      const k = autoFill ? queue.findIndex((q) => !q.fixed && !q.own && segUnits(q) <= room && !(q.items[0].t !== "block" && segUnits(q) > PAGE_CAPACITY)) : -1;
+       if (k < 0) { newPage(); break; }
+       placeWhole(queue.splice(k, 1)[0]);
+     }
+     placeWhole(seg);
++    // Sau phần ảnh: nội dung còn lại (trừ chữ ký đi kèm) sang trang mới, không chèn vào trang ảnh
++    if (seg.own && queue.length && !queue.every((q) => q.fixed)) newPage();
+   }
+   return pages;
+ }
+@@ -114,8 +125,8 @@ export function textUnits(text: string, base = 2.2): number {
+   return base + lines;
+ }
+ 
+-/** ~mm trên 1 đơn vị dòng (vùng nội dung A4 ≈ 269mm / 47 đơn vị, lấy dư để an toàn). */
+-export const MM_PER_UNIT = 5.8;
++/** mm trên 1 đơn vị dòng (= chiều cao dòng bảng cố định 5.2mm; vùng nội dung ≈ 273mm / 52 đơn vị). */
++export const MM_PER_UNIT = 5.2;
+ export const LAYOUT_OVERHEAD_MM = 12;   // thanh tiêu đề mục + chú thích ảnh
+ export const SIGNATURE_MM = 44;         // khối chữ ký
+ export const LAYOUT_MIN_MM = 70;        // chiều cao ảnh tối thiểu khi thu nhỏ

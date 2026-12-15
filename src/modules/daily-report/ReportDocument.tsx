@@ -5,7 +5,7 @@ import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
 import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
-import { HEADER_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+import { HEADER_UNITS, OVERALL_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
 
 type T = (k: TranslationKey, p?: Record<string, string | number>) => string;
 
@@ -45,7 +45,7 @@ export function buildFlow(d: ReportData): FlowData {
     photos: photos.length ? [{ t: "head", table: "photo" }, ...Array.from({ length: Math.ceil(photos.length / 2) }, (_, index): FlowItem => ({ t: "row", table: "photo", index, units: PHOTO_ROW_UNITS }))] : [],
   };
   const flow: FlowItem[] = [];
-  if (d.rows.length) flow.push({ t: "block", name: "overall", units: 3.2 });
+  if (d.rows.length) flow.push({ t: "block", name: "overall", units: OVERALL_UNITS });
   for (const k of normalizeOrder(d.config.sectionOrder)) flow.push(...sections[k]);
   flow.push({ t: "block", name: "signature", units: SIGNATURE_MM / MM_PER_UNIT + 1 });
   return { flow, geo, topo, bh, work, next, photos };
