@@ -17,6 +17,7 @@ import { dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+import { WEATHER_CUSTOM, WEATHER_PRESETS, weatherSelectValue } from "./weather";
 import type { ActivityPhoto, Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
 import { buildRows } from "@/modules/projects/progress";
 import { surveyLabel, unitLabel, useSummarySync } from "@/modules/projects/shared";
@@ -102,8 +103,8 @@ export default function DailyReportPage() {
   // Mặc định cho ngày chưa có báo cáo: số BC = DR-01 rồi tự tăng theo số báo cáo đã có ở các ngày trước; kỹ sư = kỹ sư hiện trường của dự án.
   const defaultsFor = useCallback((): ReportMeta => {
     const earlier = reports.data.filter((r) => r.id < dKey).map((r) => r.reportNo);
-    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", equipment: remoteCfg.data?.equipment ?? "", signDate: dKey };
-  }, [reports.data, project?.siteEngineer, remoteCfg.data?.equipment, dKey]);
+    return { reportNo: nextReportNo(earlier), engineer: project?.siteEngineer ?? "", equipment: remoteCfg.data?.equipment ?? "", weather: remoteCfg.data?.weather ?? "", signDate: dKey };
+  }, [reports.data, project?.siteEngineer, remoteCfg.data?.equipment, remoteCfg.data?.weather, dKey]);
 
   // Nạp dữ liệu từ server MỘT LẦN cho mỗi (dự án, ngày) — sau đó trạng thái cục bộ là nguồn nhập liệu (tránh ghi đè lúc đang gõ).
   useEffect(() => {
@@ -113,6 +114,8 @@ export default function DailyReportPage() {
     hydrated.current.meta = key;
     const defaults = defaultsFor();
     const meta = { ...defaults, ...(remoteMeta.data ?? {}) };
+    if (remoteMeta.data) meta.weather = remoteMeta.data.weather ?? ""; // ngày đã có báo cáo: giữ nguyên, chỉ ngày mới mới tự điền thời tiết gần nhất
+    setWxCustom(!!meta.weather && !WEATHER_PRESETS.some((p) => p.value === meta.weather));
     if (!meta.equipment) meta.equipment = defaults.equipment; // thiết bị lưu theo dự án cho tới khi người dùng sửa
     if (isLegacyReportNo(meta.reportNo)) meta.reportNo = defaults.reportNo; // số kiểu cũ BCN-xx -> DR-xx
     setDraft((d) => ({ ...d, meta })); setLoaded((l) => ({ ...l, meta: key }));
@@ -175,6 +178,13 @@ export default function DailyReportPage() {
   };
 
   const setMeta = (patch: Partial<ReportMeta>) => { pushHistory(); setDraft((d) => ({ ...d, meta: { ...d.meta, ...patch } })); schedule("meta"); };
+  const [wxCustom, setWxCustom] = useState(false);
+  /** Đổi thời tiết của ngày; nếu đang sửa ngày mới nhất thì nhớ làm mặc định cho các ngày sau (không đổi các báo cáo cũ). */
+  const changeWeather = (v: string) => {
+    setMeta({ weather: v });
+    const latest = reports.data.reduce((a, r) => (r.id > a ? r.id : a), "");
+    if (dKey >= latest) setCfg({ weather: v });
+  };
   const setCfg = (patch: Partial<ReportConfig>) => { pushHistory(); setDraft((d) => ({ ...d, config: { ...d.config, ...patch } })); schedule("cfg"); };
   const setComp = (patch: Partial<CompanySettings>) => { setCompany((c) => ({ ...c, ...patch })); schedule("company"); };
 
@@ -252,7 +262,18 @@ export default function DailyReportPage() {
             </label>
             <SectionOrder cfg={c} setCfg={setCfg} ro={ro} />
             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
-            <TextInput label={t("rp.weather")} value={m.weather ?? ""} onChange={(e) => setMeta({ weather: e.target.value })} disabled={ro} maxLength={80} />
+            <div>
+              <Select label={t("rp.weather")} value={weatherSelectValue(m.weather, wxCustom)} disabled={ro} onChange={(e) => {
+                const v = e.target.value;
+                if (v === WEATHER_CUSTOM) { setWxCustom(true); if (WEATHER_PRESETS.some((p) => p.value === m.weather)) setMeta({ weather: "" }); return; }
+                setWxCustom(false); changeWeather(v);
+              }}>
+                <option value="">{t("rp.weatherQuick")}</option>
+                {WEATHER_PRESETS.map((p) => <option key={p.value} value={p.value}>{t(p.key) === p.value ? p.value : `${p.value} (${t(p.key)})`}</option>)}
+                <option value={WEATHER_CUSTOM}>{t("rp.weatherCustom")}</option>
+              </Select>
+              {wxCustom && <TextInput className="mt-2" aria-label={t("rp.weatherCustom")} placeholder={t("rp.weatherCustomPh")} value={m.weather ?? ""} onChange={(e) => changeWeather(e.target.value)} disabled={ro} maxLength={80} />}
+            </div>
             <TextInput className="sm:col-span-2" label={t("rp.engineer")} value={m.engineer ?? ""} onChange={(e) => setMeta({ engineer: e.target.value })} disabled={ro} maxLength={100} />
             <TextInput className="sm:col-span-2" label={t("rp.equipment")} value={m.equipment ?? ""} onChange={(e) => { setMeta({ equipment: e.target.value }); setCfg({ equipment: e.target.value }); }} disabled={ro} maxLength={200} />
           </div>

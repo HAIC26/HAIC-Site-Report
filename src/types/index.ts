@@ -108,6 +108,7 @@ export interface ReportConfig {
   signRole?: string;
   signature?: string; // dataUrl PNG nền trong suốt
   equipment?: string; // thiết bị mặc định của dự án (lưu đến khi người dùng sửa)
+  weather?: string; // thời tiết lần chọn gần nhất: tự điền cho ngày mới, chọn lại được
   showPhotos?: boolean; // bảng ảnh hoạt động
   showTodayWork?: boolean; // bảng công việc hôm nay
   showNextWork?: boolean; // bảng công việc ngày mai
