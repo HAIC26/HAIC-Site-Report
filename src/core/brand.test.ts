@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { mergeCompany, resolveBrand } from "./brand";
+import { footerLabel, mergeCompany, resolveBrand } from "./brand";
 
 describe("tiêu đề PDF theo dự án", () => {
   it("không ghi đè: dùng công ty chung, rồi mặc định app", () => {
@@ -13,5 +13,15 @@ describe("tiêu đề PDF theo dự án", () => {
   });
   it("chuỗi toàn khoảng trắng coi như trống", () => {
     expect(mergeCompany({ nameVi: "A", logo: "L" }, { brandNameVi: "  ", brandLogo: "" })).toEqual({ nameVi: "A", nameEn: undefined, logo: "L" });
+  });
+});
+
+describe("chân trang PDF", () => {
+  it("mặc định / tên công ty / tự nhập, trống thì lùi về mặc định", () => {
+    expect(footerLabel({}, "Cty A", "APP")).toBe("APP");
+    expect(footerLabel({ footerMode: "company" }, " Cty A ", "APP")).toBe("Cty A");
+    expect(footerLabel({ footerMode: "company" }, "", "APP")).toBe("APP");
+    expect(footerLabel({ footerMode: "custom", footerText: " Dự án X " }, "Cty A", "APP")).toBe("Dự án X");
+    expect(footerLabel({ footerMode: "custom", footerText: "  " }, "Cty A", "APP")).toBe("APP");
   });
 });

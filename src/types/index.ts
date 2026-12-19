@@ -118,6 +118,11 @@ export interface ReportConfig {
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
   // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
   brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;
+  // Chân trang PDF báo cáo ngày: mặc định = tên app; "company" = tên công ty; "custom" = chữ tự nhập
+  footerMode?: "default" | "company" | "custom";
+  footerText?: string;
+  footerShowDate?: boolean; // mặc định bật
+  footerShowPage?: boolean; // mặc định bật
 }
 
 export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";

@@ -3,6 +3,7 @@ import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta,
 import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
+import { footerLabel } from "@/core/brand";
 import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
 import { HEADER_UNITS, OVERALL_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
@@ -342,7 +343,8 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
 
   const footer = (n: number) => (
     <div style={{ position: "absolute", left: "10mm", right: "10mm", bottom: "5mm", display: "flex", justifyContent: "space-between", fontSize: "7.5pt", color: "#666" }}>
-      <span>{d.t("app.name")} · {displayDate(d.dKey)}</span><span>{d.t("common.page", { n })} / {total}</span>
+      <span>{[footerLabel(d.config, companyDisplayName(d.lang, d.company.nameVi, d.company.nameEn), d.t("app.name")), d.config.footerShowDate === false ? "" : displayDate(d.dKey)].filter(Boolean).join(" · ")}</span>
+      <span>{d.config.footerShowPage === false ? "" : `${d.t("common.page", { n })} / ${total}`}</span>
     </div>
   );
 

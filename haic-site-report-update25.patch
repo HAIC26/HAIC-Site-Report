@@ -1,0 +1,154 @@
+diff --git a/src/core/brand.test.ts b/src/core/brand.test.ts
+index f254374..b556130 100644
+--- a/src/core/brand.test.ts
++++ b/src/core/brand.test.ts
+@@ -1,5 +1,5 @@
+ import { describe, it, expect } from "vitest";
+-import { mergeCompany, resolveBrand } from "./brand";
++import { footerLabel, mergeCompany, resolveBrand } from "./brand";
+ 
+ describe("tiêu đề PDF theo dự án", () => {
+   it("không ghi đè: dùng công ty chung, rồi mặc định app", () => {
+@@ -15,3 +15,13 @@ describe("tiêu đề PDF theo dự án", () => {
+     expect(mergeCompany({ nameVi: "A", logo: "L" }, { brandNameVi: "  ", brandLogo: "" })).toEqual({ nameVi: "A", nameEn: undefined, logo: "L" });
+   });
+ });
++
++describe("chân trang PDF", () => {
++  it("mặc định / tên công ty / tự nhập, trống thì lùi về mặc định", () => {
++    expect(footerLabel({}, "Cty A", "APP")).toBe("APP");
++    expect(footerLabel({ footerMode: "company" }, " Cty A ", "APP")).toBe("Cty A");
++    expect(footerLabel({ footerMode: "company" }, "", "APP")).toBe("APP");
++    expect(footerLabel({ footerMode: "custom", footerText: " Dự án X " }, "Cty A", "APP")).toBe("Dự án X");
++    expect(footerLabel({ footerMode: "custom", footerText: "  " }, "Cty A", "APP")).toBe("APP");
++  });
++});
+diff --git a/src/core/brand.ts b/src/core/brand.ts
+index 9280be3..059f454 100644
+--- a/src/core/brand.ts
++++ b/src/core/brand.ts
+@@ -23,3 +23,11 @@ export function resolveBrand(lang: Lang, company: CompanySettings | undefined, c
+     logo: c.logo || "",
+   };
+ }
++
++/** Chữ bên trái chân trang PDF: mặc định (tên app) / tên công ty / chữ tự nhập. Rỗng thì lùi về mặc định. */
++export function footerLabel(cfg: ReportConfig | undefined, companyName: string, fallback: string): string {
++  const custom = clean(cfg?.footerText);
++  if (cfg?.footerMode === "custom" && custom) return custom;
++  if (cfg?.footerMode === "company" && clean(companyName)) return clean(companyName);
++  return fallback;
++}
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index a47347b..d00344b 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -46,7 +46,7 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+       workNext: [{ id: "n1", loc: "HK2", from: "08:00", to: "12:00", content: "Khoan HK2", note: "" }, { id: "n2", loc: "HK2", from: "13:00", to: "17:00", content: "Khoan HK2", note: "" }] },
+     photos: Array.from({ length: Number(new URLSearchParams(location.search).get("photos") ?? 5) }, (_, i) => ({ id: `p${i}`, dKey: "2026-12-05", order: i, caption: ["Toolbox meeting", "Install casing", "SPT Sample", "UD Sample", "Borehole Termination", "Borehole coordinate"][i % 6],
+       image: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="hsl(${i * 50},45%,60%)"/><text x="200" y="160" font-size="40" text-anchor="middle" fill="#fff">Ảnh ${i + 1}</text></svg>`)}` })),
+-    config: { sectionOrder: (new URLSearchParams(location.search).get("order") ?? "").split(",").filter(Boolean) as never, autoFill: new URLSearchParams(location.search).get("fill") === "1", showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
++    config: { footerMode: (new URLSearchParams(location.search).get("fm") ?? "default") as never, footerText: new URLSearchParams(location.search).get("ft") ?? "", footerShowDate: new URLSearchParams(location.search).get("fd") !== "0", footerShowPage: new URLSearchParams(location.search).get("fp") !== "0", sectionOrder: (new URLSearchParams(location.search).get("order") ?? "").split(",").filter(Boolean) as never, autoFill: new URLSearchParams(location.search).get("fill") === "1", showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+   };
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 2431572..f4cccdd 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -285,6 +285,14 @@ const en: Record<TranslationKey, string> = {
+   "brand.title": "Project PDF header",
+   "brand.note": "Used on this project's PDFs (daily report, drilling log, checklist). Leave blank to use the shared company info / default.",
+   "brand.tagline": "Tagline",
++  "rp.footerTitle": "Daily report PDF footer",
++  "rp.footerMode": "Footer left text",
++  "rp.footerModeDefault": "Default (HAIC SITE REPORT)",
++  "rp.footerModeCompany": "Company name",
++  "rp.footerModeCustom": "Custom text",
++  "rp.footerText": "Footer text",
++  "rp.footerShowDate": "Show report date",
++  "rp.footerShowPage": "Show page number",
+   "rp.nextPlan": "Next plan",
+   "rp.nextPlanTemplates": "+ Insert quick phrase...",
+   "rp.tpl.continueDrilling": "Continue drilling at borehole",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 1e7932d..8a5deae 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -294,6 +294,14 @@ const vi = {
+   "brand.title": "Tiêu đề PDF của dự án",
+   "brand.note": "Dùng cho PDF của dự án này (báo cáo ngày, nhật ký máy khoan, check list). Để trống = dùng thông tin công ty chung / mặc định.",
+   "brand.tagline": "Khẩu hiệu",
++  "rp.footerTitle": "Chân trang PDF báo cáo ngày",
++  "rp.footerMode": "Chữ bên trái chân trang",
++  "rp.footerModeDefault": "Mặc định (HAIC SITE REPORT)",
++  "rp.footerModeCompany": "Tên công ty",
++  "rp.footerModeCustom": "Tự nhập",
++  "rp.footerText": "Nội dung chân trang",
++  "rp.footerShowDate": "Hiện ngày báo cáo",
++  "rp.footerShowPage": "Hiện số trang",
+   "rp.nextPlan": "Công việc tiếp theo",
+   "rp.nextPlanTemplates": "+ Chèn mẫu câu nhanh...",
+   "rp.tpl.continueDrilling": "Tiếp tục khoan tại hố khoan",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index 82138cd..6fbbb53 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -288,6 +288,19 @@ export default function DailyReportPage() {
+             <div className="mb-2 font-semibold text-fg">{t("brand.title")}</div>
+             <BrandEditor value={c} onChange={setCfg} ro={ro} showTagline={false} />
+           </div>
++          <div className="rounded-lg border border-line p-3">
++            <div className="mb-2 font-semibold text-fg">{t("rp.footerTitle")}</div>
++            <div className="grid gap-3 sm:grid-cols-2">
++              <Select label={t("rp.footerMode")} value={c.footerMode ?? "default"} disabled={ro} onChange={(e) => setCfg({ footerMode: e.target.value as "default" | "company" | "custom" })}>
++                <option value="default">{t("rp.footerModeDefault")}</option><option value="company">{t("rp.footerModeCompany")}</option><option value="custom">{t("rp.footerModeCustom")}</option>
++              </Select>
++              {c.footerMode === "custom" && <TextInput label={t("rp.footerText")} value={c.footerText ?? ""} placeholder={t("app.name")} disabled={ro} onChange={(e) => setCfg({ footerText: e.target.value })} maxLength={120} />}
++            </div>
++            <div className="mt-2 flex flex-wrap gap-4 text-sm">
++              <label className="flex items-center gap-2"><input type="checkbox" checked={c.footerShowDate !== false} disabled={ro} onChange={(e) => setCfg({ footerShowDate: e.target.checked })} /> {t("rp.footerShowDate")}</label>
++              <label className="flex items-center gap-2"><input type="checkbox" checked={c.footerShowPage !== false} disabled={ro} onChange={(e) => setCfg({ footerShowPage: e.target.checked })} /> {t("rp.footerShowPage")}</label>
++            </div>
++          </div>
+         </>)}
+ 
+         {editTab === "layout" && (<>
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 477dff9..982c12e 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -3,6 +3,7 @@ import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta,
+ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
++import { footerLabel } from "@/core/brand";
+ import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+ import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+ import { HEADER_UNITS, OVERALL_UNITS, LAYOUT_MIN_MM, LAYOUT_OVERHEAD_MM, MM_PER_UNIT, SIGNATURE_MM, paginate, textUnits, type FlowItem, type PageItem } from "./paginate";
+@@ -342,7 +343,8 @@ export function ReportDocument({ data: d }: { data: ReportData }) {
+ 
+   const footer = (n: number) => (
+     <div style={{ position: "absolute", left: "10mm", right: "10mm", bottom: "5mm", display: "flex", justifyContent: "space-between", fontSize: "7.5pt", color: "#666" }}>
+-      <span>{d.t("app.name")} · {displayDate(d.dKey)}</span><span>{d.t("common.page", { n })} / {total}</span>
++      <span>{[footerLabel(d.config, companyDisplayName(d.lang, d.company.nameVi, d.company.nameEn), d.t("app.name")), d.config.footerShowDate === false ? "" : displayDate(d.dKey)].filter(Boolean).join(" · ")}</span>
++      <span>{d.config.footerShowPage === false ? "" : `${d.t("common.page", { n })} / ${total}`}</span>
+     </div>
+   );
+ 
+diff --git a/src/types/index.ts b/src/types/index.ts
+index cd376eb..3bf662f 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -118,6 +118,11 @@ export interface ReportConfig {
+   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
+   // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
+   brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;
++  // Chân trang PDF báo cáo ngày: mặc định = tên app; "company" = tên công ty; "custom" = chữ tự nhập
++  footerMode?: "default" | "company" | "custom";
++  footerText?: string;
++  footerShowDate?: boolean; // mặc định bật
++  footerShowPage?: boolean; // mặc định bật
+ }
+ 
+ export type ReportSectionId = "progress" | "plan" | "layout" | "work" | "next" | "photos";

@@ -23,3 +23,11 @@ export function resolveBrand(lang: Lang, company: CompanySettings | undefined, c
     logo: c.logo || "",
   };
 }
+
+/** Chữ bên trái chân trang PDF: mặc định (tên app) / tên công ty / chữ tự nhập. Rỗng thì lùi về mặc định. */
+export function footerLabel(cfg: ReportConfig | undefined, companyName: string, fallback: string): string {
+  const custom = clean(cfg?.footerText);
+  if (cfg?.footerMode === "custom" && custom) return custom;
+  if (cfg?.footerMode === "company" && clean(companyName)) return clean(companyName);
+  return fallback;
+}

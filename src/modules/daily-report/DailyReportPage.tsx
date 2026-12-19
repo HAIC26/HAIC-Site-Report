@@ -288,6 +288,19 @@ export default function DailyReportPage() {
             <div className="mb-2 font-semibold text-fg">{t("brand.title")}</div>
             <BrandEditor value={c} onChange={setCfg} ro={ro} showTagline={false} />
           </div>
+          <div className="rounded-lg border border-line p-3">
+            <div className="mb-2 font-semibold text-fg">{t("rp.footerTitle")}</div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Select label={t("rp.footerMode")} value={c.footerMode ?? "default"} disabled={ro} onChange={(e) => setCfg({ footerMode: e.target.value as "default" | "company" | "custom" })}>
+                <option value="default">{t("rp.footerModeDefault")}</option><option value="company">{t("rp.footerModeCompany")}</option><option value="custom">{t("rp.footerModeCustom")}</option>
+              </Select>
+              {c.footerMode === "custom" && <TextInput label={t("rp.footerText")} value={c.footerText ?? ""} placeholder={t("app.name")} disabled={ro} onChange={(e) => setCfg({ footerText: e.target.value })} maxLength={120} />}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-4 text-sm">
+              <label className="flex items-center gap-2"><input type="checkbox" checked={c.footerShowDate !== false} disabled={ro} onChange={(e) => setCfg({ footerShowDate: e.target.checked })} /> {t("rp.footerShowDate")}</label>
+              <label className="flex items-center gap-2"><input type="checkbox" checked={c.footerShowPage !== false} disabled={ro} onChange={(e) => setCfg({ footerShowPage: e.target.checked })} /> {t("rp.footerShowPage")}</label>
+            </div>
+          </div>
         </>)}
 
         {editTab === "layout" && (<>
