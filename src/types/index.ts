@@ -116,6 +116,7 @@ export interface ReportConfig {
   sectionOrder?: ReportSectionId[]; // thứ tự các mục trong báo cáo
   autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
+  showActualCoord?: boolean; // bảng địa chất: cột tọa độ thực tế N/E (mặc định bật)
   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
   // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
   brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;

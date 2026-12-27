@@ -260,6 +260,10 @@ export default function DailyReportPage() {
               <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
               <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
             </label>
+            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line p-3 sm:col-span-2">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={c.showActualCoord !== false} disabled={ro} onChange={(e) => setCfg({ showActualCoord: e.target.checked })} />
+              <span><span className="font-semibold text-fg">{t("rp.showActualCoord")}</span><span className="block text-xs text-fg-muted">{t("rp.showActualCoordHint")}</span></span>
+            </label>
             <SectionOrder cfg={c} setCfg={setCfg} ro={ro} />
             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
             <div>

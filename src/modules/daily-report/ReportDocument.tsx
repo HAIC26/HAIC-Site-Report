@@ -3,6 +3,7 @@ import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta,
 import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
+import { geoColWidths } from "./geoCols";
 import { footerLabel } from "@/core/brand";
 import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
@@ -175,6 +176,7 @@ function ReportHeader({ d }: { d: ReportData }) {
 
 function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
   const { t } = d;
+  const actual = d.config.showActualCoord !== false;
   return (
     <>
       {!cont && <div className="rpt-sec" style={{ display: "flex", justifyContent: "space-between" }}>
@@ -182,25 +184,25 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
       </div>}
       <table className="rpt-tbl rpt-fixed">
-        <colgroup>{[3.5, 9, 11, 11, 11, 11, 5.5, 4, 8, 10.5, 7, 8.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+        <colgroup>{geoColWidths(actual).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead>
           <tr>
             <th rowSpan={3}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
-            <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
+            <th colSpan={actual ? 4 : 2}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
             <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
             <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
           </tr>
-          <tr><th colSpan={2}>{t("rp.col.design")}</th><th colSpan={2}>{t("rp.col.actual")}</th></tr>
-          <tr><th>N</th><th>E</th><th>N</th><th>E</th></tr>
+          <tr><th colSpan={2}>{t("rp.col.design")}</th>{actual && <th colSpan={2}>{t("rp.col.actual")}</th>}</tr>
+          <tr><th>N</th><th>E</th>{actual && <><th>N</th><th>E</th></>}</tr>
         </thead>
         <tbody>{items.map((p, k) => {
-          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={11} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
+          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={actual ? 11 : 9} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
           if (p.item.t !== "row") return null;
           const r = rows[p.item.index];
           return (
             <tr key={k}>
               <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
-              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td>
+              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td>{actual && <><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td></>}
               <td className="num">{r.elevation || ""}</td>
               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
               <td className="num">{dash(r.extra)}</td>

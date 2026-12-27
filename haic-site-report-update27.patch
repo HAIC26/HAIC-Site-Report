@@ -1,0 +1,152 @@
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index d00344b..49b5da4 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -46,7 +46,7 @@ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long =
+       workNext: [{ id: "n1", loc: "HK2", from: "08:00", to: "12:00", content: "Khoan HK2", note: "" }, { id: "n2", loc: "HK2", from: "13:00", to: "17:00", content: "Khoan HK2", note: "" }] },
+     photos: Array.from({ length: Number(new URLSearchParams(location.search).get("photos") ?? 5) }, (_, i) => ({ id: `p${i}`, dKey: "2026-12-05", order: i, caption: ["Toolbox meeting", "Install casing", "SPT Sample", "UD Sample", "Borehole Termination", "Borehole coordinate"][i % 6],
+       image: `data:image/svg+xml;utf8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300"><rect width="400" height="300" fill="hsl(${i * 50},45%,60%)"/><text x="200" y="160" font-size="40" text-anchor="middle" fill="#fff">Ảnh ${i + 1}</text></svg>`)}` })),
+-    config: { footerMode: (new URLSearchParams(location.search).get("fm") ?? "default") as never, footerText: new URLSearchParams(location.search).get("ft") ?? "", footerShowDate: new URLSearchParams(location.search).get("fd") !== "0", footerShowPage: new URLSearchParams(location.search).get("fp") !== "0", sectionOrder: (new URLSearchParams(location.search).get("order") ?? "").split(",").filter(Boolean) as never, autoFill: new URLSearchParams(location.search).get("fill") === "1", showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
++    config: { showActualCoord: new URLSearchParams(location.search).get("ac") !== "0", footerMode: (new URLSearchParams(location.search).get("fm") ?? "default") as never, footerText: new URLSearchParams(location.search).get("ft") ?? "", footerShowDate: new URLSearchParams(location.search).get("fd") !== "0", footerShowPage: new URLSearchParams(location.search).get("fp") !== "0", sectionOrder: (new URLSearchParams(location.search).get("order") ?? "").split(",").filter(Boolean) as never, autoFill: new URLSearchParams(location.search).get("fill") === "1", showPhotos: new URLSearchParams(location.search).get("act") !== "0", showTodayWork: new URLSearchParams(location.search).get("act") !== "0", showNextWork: new URLSearchParams(location.search).get("act") !== "0", showBoreholeSummary: typeof location !== "undefined" && new URLSearchParams(location.search).get("bh") !== "0", layoutImage: LAYOUT, layoutHeightMm: 150, layoutFit: "contain", signName: "Vũ Sỹ Lương", signRole: t("rp.signRoleDefault"), signature: SIGN },
+     company: { logo: LOGO, nameVi: "CÔNG TY KHẢO SÁT VÀ XÂY DỰNG HAI", nameEn: "HAI SURVEY & CONSTRUCTION CO., LTD" },
+     plan: long ? "Tiếp tục khoan và thí nghiệm SPT tại hố khoan HK2; chuẩn bị di chuyển máy khoan sang HK3.\n".repeat(6) : "Tiếp tục khoan tại HK2; chuẩn bị di chuyển máy khoan sang HK3.",
+   };
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 0f0298a..b6de4c7 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -325,6 +325,8 @@ const en: Record<TranslationKey, string> = {
+   "rp.col.endDate": "End date",
+   "rp.col.waterM": "Water level (m)",
+   "rp.sectionBh": "VOLUME SUMMARY BY BOREHOLE",
++  "rp.showActualCoord": "Show actual coordinate columns in the geotechnical table",
++  "rp.showActualCoordHint": "Off: removes the actual N/E columns; remaining columns widen so the table keeps its full width.",
+   "rp.showBhSummary": "Show borehole summary table in the report",
+   "rp.showBhSummaryHint": "Table 2: total volume, soil/rock metres (from Data entry) and extra metres.",
+   "bh.actualN": "Actual X (Northing)",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 11c675b..d37a2e1 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -334,6 +334,8 @@ const vi = {
+   "rp.col.endDate": "Ngày kết thúc",
+   "rp.col.waterM": "Mực nước (m)",
+   "rp.sectionBh": "TỔNG HỢP KHỐI LƯỢNG THEO HỐ KHOAN",
++  "rp.showActualCoord": "Hiện cột tọa độ thực tế (Actual) trong bảng địa chất",
++  "rp.showActualCoordHint": "Tắt: bỏ 2 cột N/E thực tế, các cột còn lại tự giãn để bảng giữ nguyên bề ngang.",
+   "rp.showBhSummary": "Hiện bảng tổng hợp theo hố khoan trong báo cáo",
+   "rp.showBhSummaryHint": "Bảng 2: Tổng KL, số m đất/đá (từ tab Nhập liệu) và số m phát sinh.",
+   "bh.actualN": "Tọa độ thực tế X (Bắc)",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index a4341b3..6f04a9c 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -260,6 +260,10 @@ export default function DailyReportPage() {
+               <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={!!c.showBoreholeSummary} disabled={ro} onChange={(e) => setCfg({ showBoreholeSummary: e.target.checked })} />
+               <span><span className="font-semibold text-fg">{t("rp.showBhSummary")}</span><span className="block text-xs text-fg-muted">{t("rp.showBhSummaryHint")}</span></span>
+             </label>
++            <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line p-3 sm:col-span-2">
++              <input type="checkbox" className="mt-1 h-4 w-4 accent-[var(--c-accent)]" checked={c.showActualCoord !== false} disabled={ro} onChange={(e) => setCfg({ showActualCoord: e.target.checked })} />
++              <span><span className="font-semibold text-fg">{t("rp.showActualCoord")}</span><span className="block text-xs text-fg-muted">{t("rp.showActualCoordHint")}</span></span>
++            </label>
+             <SectionOrder cfg={c} setCfg={setCfg} ro={ro} />
+             <TextInput label={t("rp.reportNo")} value={m.reportNo ?? ""} onChange={(e) => setMeta({ reportNo: e.target.value })} disabled={ro} maxLength={30} />
+             <div>
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 982c12e..3cf5fda 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -3,6 +3,7 @@ import type { ActivityPhoto, CompanySettings, Project, ReportConfig, ReportMeta,
+ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
++import { geoColWidths } from "./geoCols";
+ import { footerLabel } from "@/core/brand";
+ import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+ import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+@@ -175,6 +176,7 @@ function ReportHeader({ d }: { d: ReportData }) {
+ 
+ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]; items: PageItem[]; cont: boolean }) {
+   const { t } = d;
++  const actual = d.config.showActualCoord !== false;
+   return (
+     <>
+       {!cont && <div className="rpt-sec" style={{ display: "flex", justifyContent: "space-between" }}>
+@@ -182,25 +184,25 @@ function GeoTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[]
+         <span style={{ fontWeight: 600 }}>{t("rp.completedOf", { done: rows.filter((r) => r.pct >= 100).length, total: rows.length, pct: averagePct(rows).toFixed(1) })}</span>
+       </div>}
+       <table className="rpt-tbl rpt-fixed">
+-        <colgroup>{[3.5, 9, 11, 11, 11, 11, 5.5, 4, 8, 10.5, 7, 8.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
++        <colgroup>{geoColWidths(actual).map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+         <thead>
+           <tr>
+             <th rowSpan={3}>{t("rp.col.no")}</th><th rowSpan={3}>{t("rp.col.borehole")}</th>
+-            <th colSpan={4}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
++            <th colSpan={actual ? 4 : 2}>{t("rp.col.coord")}</th><th rowSpan={3}>{t("rp.col.elev")}</th>
+             <th rowSpan={3}>{t("rp.col.unit")}</th><th rowSpan={3}>{t("rp.col.contractQty")}</th><th rowSpan={3}>{t("rp.col.completed")}</th>
+             <th rowSpan={3}>{t("rp.col.extra")}</th><th rowSpan={3}>{t("rp.col.pctDone")}</th>
+           </tr>
+-          <tr><th colSpan={2}>{t("rp.col.design")}</th><th colSpan={2}>{t("rp.col.actual")}</th></tr>
+-          <tr><th>N</th><th>E</th><th>N</th><th>E</th></tr>
++          <tr><th colSpan={2}>{t("rp.col.design")}</th>{actual && <th colSpan={2}>{t("rp.col.actual")}</th>}</tr>
++          <tr><th>N</th><th>E</th>{actual && <><th>N</th><th>E</th></>}</tr>
+         </thead>
+         <tbody>{items.map((p, k) => {
+-          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={11} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
++          if (p.item.t === "groupAvg") return <tr key={k} className="rpt-sub"><td colSpan={actual ? 11 : 9} className="num">{t("rp.groupGeo")} — {t("rp.col.avg")}</td><td className="num" style={{ color: pctColor(averagePct(rows)) }}>{averagePct(rows).toFixed(1)}%</td></tr>;
+           if (p.item.t !== "row") return null;
+           const r = rows[p.item.index];
+           return (
+             <tr key={k}>
+               <td className="ctr">{p.item.index + 1}</td><td style={clip(30, { fontWeight: 700 })}>{r.label}</td>
+-              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td>
++              <td className="num coord">{r.coordN || ""}</td><td className="num coord">{r.coordE || ""}</td>{actual && <><td className="num coord">{r.actualN || ""}</td><td className="num coord">{r.actualE || ""}</td></>}
+               <td className="num">{r.elevation || ""}</td>
+               <td className="ctr nw">{r.unit}</td><td className="num">{fmt(r.contract)}</td><td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+               <td className="num">{dash(r.extra)}</td>
+diff --git a/src/modules/daily-report/geoCols.test.ts b/src/modules/daily-report/geoCols.test.ts
+new file mode 100644
+index 0000000..b304e97
+--- /dev/null
++++ b/src/modules/daily-report/geoCols.test.ts
+@@ -0,0 +1,10 @@
++import { describe, expect, it } from "vitest";
++import { geoColWidths } from "./geoCols";
++
++const sum = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) * 100) / 100;
++describe("độ rộng cột bảng địa chất", () => {
++  it("bật: 12 cột, tổng 100%", () => { const w = geoColWidths(true); expect(w).toHaveLength(12); expect(sum(w)).toBe(100); });
++  it("tắt: 10 cột, tổng vẫn 100%, tọa độ thiết kế rộng hơn", () => {
++    const w = geoColWidths(false); expect(w).toHaveLength(10); expect(sum(w)).toBe(100); expect(w[2]).toBeGreaterThan(11);
++  });
++});
+diff --git a/src/modules/daily-report/geoCols.ts b/src/modules/daily-report/geoCols.ts
+new file mode 100644
+index 0000000..fcd960f
+--- /dev/null
++++ b/src/modules/daily-report/geoCols.ts
+@@ -0,0 +1,12 @@
++/** Độ rộng (%) các cột bảng địa chất: STT, Hố khoan, N/E thiết kế, N/E thực tế, Cao độ, ĐVT, KL HĐ, KL HT, Phát sinh, Tỉ lệ. */
++const FULL = [3.5, 9, 11, 11, 11, 11, 5.5, 4, 8, 10.5, 7, 8.5];
++
++/** Bỏ 2 cột thực tế thì chia lại để tổng vẫn 100% (bảng giữ nguyên bề ngang), cột tọa độ thiết kế rộng ra theo tỉ lệ. */
++export function geoColWidths(showActual: boolean): number[] {
++  if (showActual) return FULL;
++  const kept = FULL.filter((_, i) => i !== 4 && i !== 5);
++  const sum = kept.reduce((a, b) => a + b, 0);
++  const w = kept.map((x) => Math.round((x * 100 / sum) * 100) / 100);
++  w[w.length - 1] = Math.round((100 - w.slice(0, -1).reduce((a, b) => a + b, 0)) * 100) / 100; // bù sai số làm tròn
++  return w;
++}
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 4263033..40d8024 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -116,6 +116,7 @@ export interface ReportConfig {
+   sectionOrder?: ReportSectionId[]; // thứ tự các mục trong báo cáo
+   autoFill?: boolean; // tự kéo mục nhỏ lên lấp chỗ trống
+   showBoreholeSummary?: boolean; // bảng 2: tổng hợp theo hố khoan
++  showActualCoord?: boolean; // bảng địa chất: cột tọa độ thực tế N/E (mặc định bật)
+   reportLang?: "auto" | "vi" | "en" | "both"; // ngôn ngữ báo cáo (mặc định: theo giao diện)
+   // Tiêu đề riêng của dự án (để trống = dùng thông tin công ty chung / mặc định của app)
+   brandNameVi?: string; brandNameEn?: string; brandTagVi?: string; brandTagEn?: string; brandLogo?: string;

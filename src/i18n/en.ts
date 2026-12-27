@@ -325,6 +325,8 @@ const en: Record<TranslationKey, string> = {
   "rp.col.endDate": "End date",
   "rp.col.waterM": "Water level (m)",
   "rp.sectionBh": "VOLUME SUMMARY BY BOREHOLE",
+  "rp.showActualCoord": "Show actual coordinate columns in the geotechnical table",
+  "rp.showActualCoordHint": "Off: removes the actual N/E columns; remaining columns widen so the table keeps its full width.",
   "rp.showBhSummary": "Show borehole summary table in the report",
   "rp.showBhSummaryHint": "Table 2: total volume, soil/rock metres (from Data entry) and extra metres.",
   "bh.actualN": "Actual X (Northing)",

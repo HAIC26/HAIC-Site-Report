@@ -334,6 +334,8 @@ const vi = {
   "rp.col.endDate": "Ngày kết thúc",
   "rp.col.waterM": "Mực nước (m)",
   "rp.sectionBh": "TỔNG HỢP KHỐI LƯỢNG THEO HỐ KHOAN",
+  "rp.showActualCoord": "Hiện cột tọa độ thực tế (Actual) trong bảng địa chất",
+  "rp.showActualCoordHint": "Tắt: bỏ 2 cột N/E thực tế, các cột còn lại tự giãn để bảng giữ nguyên bề ngang.",
   "rp.showBhSummary": "Hiện bảng tổng hợp theo hố khoan trong báo cáo",
   "rp.showBhSummaryHint": "Bảng 2: Tổng KL, số m đất/đá (từ tab Nhập liệu) và số m phát sinh.",
   "bh.actualN": "Tọa độ thực tế X (Bắc)",
