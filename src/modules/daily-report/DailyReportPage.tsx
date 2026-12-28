@@ -17,6 +17,7 @@ import { dateKey, displayDate } from "@/core/dates";
 import { logActivity } from "@/core/activity";
 import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
 import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
+import { CAPTION_CUSTOM, CAPTION_PRESETS, captionSelectValue } from "./layoutCaption";
 import { WEATHER_CUSTOM, WEATHER_PRESETS, weatherSelectValue } from "./weather";
 import type { ActivityPhoto, Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
 import { buildRows } from "@/modules/projects/progress";
@@ -179,6 +180,7 @@ export default function DailyReportPage() {
 
   const setMeta = (patch: Partial<ReportMeta>) => { pushHistory(); setDraft((d) => ({ ...d, meta: { ...d.meta, ...patch } })); schedule("meta"); };
   const [wxCustom, setWxCustom] = useState(false);
+  const [capCustom, setCapCustom] = useState(false);
   /** Đổi thời tiết của ngày; nếu đang sửa ngày mới nhất thì nhớ làm mặc định cho các ngày sau (không đổi các báo cáo cũ). */
   const changeWeather = (v: string) => {
     setMeta({ weather: v });
@@ -342,7 +344,24 @@ export default function DailyReportPage() {
           <Select label={t("rp.layoutFit")} value={c.layoutFit ?? "contain"} disabled={ro} onChange={(e) => setCfg({ layoutFit: e.target.value as "contain" | "cover" })}>
             <option value="contain">{t("rp.fit.contain")}</option><option value="cover">{t("rp.fit.cover")}</option>
           </Select>
-          <TextInput label={t("rp.layoutCaption")} value={c.layoutCaption ?? ""} placeholder={t("rp.layoutCaptionDefault")} disabled={ro} onChange={(e) => setCfg({ layoutCaption: e.target.value })} maxLength={200} />
+          <div>
+            <Select label={t("rp.layoutCaption")} value={captionSelectValue(c, capCustom)} disabled={ro} onChange={(e) => {
+              const v = e.target.value;
+              if (v === CAPTION_CUSTOM) {
+                setCapCustom(true);
+                const cur = CAPTION_PRESETS.find((p) => p.id === c.layoutCaptionPreset);
+                setCfg({ layoutCaptionPreset: "", ...(cur && !(c.layoutCaption ?? "").trim() ? { layoutCaption: t(cur.key) } : {}) }); // đang ở mẫu: lấy chữ mẫu làm điểm bắt đầu để sửa
+                return;
+              }
+              setCapCustom(false);
+              setCfg({ layoutCaptionPreset: v as ReportConfig["layoutCaptionPreset"] });
+            }}>
+              <option value="">{t("rp.layoutCaptionDefault")}</option>
+              {CAPTION_PRESETS.map((p) => <option key={p.id} value={p.id}>{t(p.key)}</option>)}
+              <option value={CAPTION_CUSTOM}>{t("rp.weatherCustom")}</option>
+            </Select>
+            {captionSelectValue(c, capCustom) === CAPTION_CUSTOM && <TextInput className="mt-2" aria-label={t("rp.weatherCustom")} value={c.layoutCaption ?? ""} placeholder={t("rp.layoutCaptionDefault")} disabled={ro} onChange={(e) => setCfg({ layoutCaption: e.target.value })} maxLength={200} />}
+          </div>
           {!c.layoutImage && <p className="text-sm text-muted">{t("rp.layoutEmpty")}</p>}
         </>)}
 

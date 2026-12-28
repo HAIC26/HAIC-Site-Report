@@ -102,7 +102,8 @@ export interface ReportMeta {
 export interface ReportConfig {
   layoutImage?: string; // dataUrl
   layoutHeightMm?: number;
-  layoutCaption?: string;
+  layoutCaption?: string; // chú thích tự nhập
+  layoutCaptionPreset?: "borehole" | "project" | "survey" | ""; /* "" = không dùng mẫu (merge-save không xóa được undefined) */ // chú thích chọn nhanh (ưu tiên hơn chữ tự nhập)
   layoutFit?: "contain" | "cover";
   signName?: string;
   signRole?: string;

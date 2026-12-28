@@ -1,0 +1,168 @@
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index b6de4c7..51d52e4 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -385,6 +385,9 @@ const en: Record<TranslationKey, string> = {
+   "rp.layoutUpload": "Upload layout image",
+   "rp.layoutHeight": "Layout frame height (mm)",
+   "rp.layoutCaption": "Layout caption",
++  "rp.cap.borehole": "Borehole layout plan",
++  "rp.cap.project": "Project layout plan",
++  "rp.cap.survey": "Survey layout plan",
+   "rp.layoutCaptionDefault": "Layout plan of boreholes and topographic survey.",
+   "rp.layoutFit": "Image fit",
+   "rp.fit.contain": "Fit frame (no crop)",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index d37a2e1..b4040fd 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -394,6 +394,9 @@ const vi = {
+   "rp.layoutUpload": "Tải ảnh mặt bằng",
+   "rp.layoutHeight": "Chiều cao khung mặt bằng (mm)",
+   "rp.layoutCaption": "Chú thích mặt bằng",
++  "rp.cap.borehole": "Mặt bằng bố trí hố khoan",
++  "rp.cap.project": "Mặt bằng dự án",
++  "rp.cap.survey": "Mặt bằng đo đạc khảo sát",
+   "rp.layoutCaptionDefault": "Mặt bằng bố trí hố khoan và khảo sát địa hình.",
+   "rp.layoutFit": "Cách hiển thị ảnh",
+   "rp.fit.contain": "Vừa khung (không cắt)",
+diff --git a/src/modules/daily-report/DailyReportPage.tsx b/src/modules/daily-report/DailyReportPage.tsx
+index 6f04a9c..6bd5bf5 100644
+--- a/src/modules/daily-report/DailyReportPage.tsx
++++ b/src/modules/daily-report/DailyReportPage.tsx
+@@ -17,6 +17,7 @@ import { dateKey, displayDate } from "@/core/dates";
+ import { logActivity } from "@/core/activity";
+ import { EmptyState, LoadingState, PageHeader, Tabs } from "@/components/ui/Display";
+ import { DateInput, Select, TextArea, TextInput } from "@/components/ui/Form";
++import { CAPTION_CUSTOM, CAPTION_PRESETS, captionSelectValue } from "./layoutCaption";
+ import { WEATHER_CUSTOM, WEATHER_PRESETS, weatherSelectValue } from "./weather";
+ import type { ActivityPhoto, Borehole, CompanySettings, ReportConfig, ReportMeta, SurveyItem } from "@/types";
+ import { buildRows } from "@/modules/projects/progress";
+@@ -179,6 +180,7 @@ export default function DailyReportPage() {
+ 
+   const setMeta = (patch: Partial<ReportMeta>) => { pushHistory(); setDraft((d) => ({ ...d, meta: { ...d.meta, ...patch } })); schedule("meta"); };
+   const [wxCustom, setWxCustom] = useState(false);
++  const [capCustom, setCapCustom] = useState(false);
+   /** Đổi thời tiết của ngày; nếu đang sửa ngày mới nhất thì nhớ làm mặc định cho các ngày sau (không đổi các báo cáo cũ). */
+   const changeWeather = (v: string) => {
+     setMeta({ weather: v });
+@@ -342,7 +344,24 @@ export default function DailyReportPage() {
+           <Select label={t("rp.layoutFit")} value={c.layoutFit ?? "contain"} disabled={ro} onChange={(e) => setCfg({ layoutFit: e.target.value as "contain" | "cover" })}>
+             <option value="contain">{t("rp.fit.contain")}</option><option value="cover">{t("rp.fit.cover")}</option>
+           </Select>
+-          <TextInput label={t("rp.layoutCaption")} value={c.layoutCaption ?? ""} placeholder={t("rp.layoutCaptionDefault")} disabled={ro} onChange={(e) => setCfg({ layoutCaption: e.target.value })} maxLength={200} />
++          <div>
++            <Select label={t("rp.layoutCaption")} value={captionSelectValue(c, capCustom)} disabled={ro} onChange={(e) => {
++              const v = e.target.value;
++              if (v === CAPTION_CUSTOM) {
++                setCapCustom(true);
++                const cur = CAPTION_PRESETS.find((p) => p.id === c.layoutCaptionPreset);
++                setCfg({ layoutCaptionPreset: "", ...(cur && !(c.layoutCaption ?? "").trim() ? { layoutCaption: t(cur.key) } : {}) }); // đang ở mẫu: lấy chữ mẫu làm điểm bắt đầu để sửa
++                return;
++              }
++              setCapCustom(false);
++              setCfg({ layoutCaptionPreset: v as ReportConfig["layoutCaptionPreset"] });
++            }}>
++              <option value="">{t("rp.layoutCaptionDefault")}</option>
++              {CAPTION_PRESETS.map((p) => <option key={p.id} value={p.id}>{t(p.key)}</option>)}
++              <option value={CAPTION_CUSTOM}>{t("rp.weatherCustom")}</option>
++            </Select>
++            {captionSelectValue(c, capCustom) === CAPTION_CUSTOM && <TextInput className="mt-2" aria-label={t("rp.weatherCustom")} value={c.layoutCaption ?? ""} placeholder={t("rp.layoutCaptionDefault")} disabled={ro} onChange={(e) => setCfg({ layoutCaption: e.target.value })} maxLength={200} />}
++          </div>
+           {!c.layoutImage && <p className="text-sm text-muted">{t("rp.layoutEmpty")}</p>}
+         </>)}
+ 
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 3cf5fda..85c7ecd 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -4,6 +4,7 @@ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
+ import { geoColWidths } from "./geoCols";
++import { resolveCaption } from "./layoutCaption";
+ import { footerLabel } from "@/core/brand";
+ import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+ import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
+@@ -306,7 +307,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan"
+         <div className="rpt-box" style={{ height: `${h}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+           <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
+         </div>
+-        <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
++        <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{resolveCaption(d.config, d.t)}</div>
+         </div>
+     );
+   }
+diff --git a/src/modules/daily-report/layoutCaption.test.ts b/src/modules/daily-report/layoutCaption.test.ts
+new file mode 100644
+index 0000000..728dd93
+--- /dev/null
++++ b/src/modules/daily-report/layoutCaption.test.ts
+@@ -0,0 +1,20 @@
++import { describe, expect, it } from "vitest";
++import { CAPTION_CUSTOM, captionSelectValue, resolveCaption } from "./layoutCaption";
++import { translate } from "@/i18n";
++
++const vi = (k: Parameters<typeof translate>[1]) => translate("vi", k);
++const en = (k: Parameters<typeof translate>[1]) => translate("en", k);
++describe("chú thích mặt bằng", () => {
++  it("ô chọn: mặc định / mẫu / tự nhập (kể cả dữ liệu cũ có chữ sẵn)", () => {
++    expect(captionSelectValue({}, false)).toBe("");
++    expect(captionSelectValue({ layoutCaptionPreset: "survey" }, false)).toBe("survey");
++    expect(captionSelectValue({ layoutCaption: "Sơ đồ X" }, false)).toBe(CAPTION_CUSTOM);
++    expect(captionSelectValue({}, true)).toBe(CAPTION_CUSTOM);
++  });
++  it("chữ in ra: mẫu theo ngôn ngữ báo cáo, ưu tiên hơn chữ tự nhập; trống thì mặc định", () => {
++    expect(resolveCaption({ layoutCaptionPreset: "borehole" }, vi)).toBe("Mặt bằng bố trí hố khoan");
++    expect(resolveCaption({ layoutCaptionPreset: "project", layoutCaption: "x" }, en)).toBe("Project layout plan");
++    expect(resolveCaption({ layoutCaption: " Sơ đồ X " }, vi)).toBe("Sơ đồ X");
++    expect(resolveCaption({}, vi)).toBe(vi("rp.layoutCaptionDefault"));
++  });
++});
+diff --git a/src/modules/daily-report/layoutCaption.ts b/src/modules/daily-report/layoutCaption.ts
+new file mode 100644
+index 0000000..97b92be
+--- /dev/null
++++ b/src/modules/daily-report/layoutCaption.ts
+@@ -0,0 +1,27 @@
++import type { TranslationKey } from "@/i18n";
++import type { ReportConfig } from "@/types";
++
++/** Chú thích mặt bằng chọn nhanh: lưu mã, khi in sẽ dịch theo ngôn ngữ báo cáo. */
++export const CAPTION_PRESETS = [
++  { id: "borehole", key: "rp.cap.borehole" },
++  { id: "project", key: "rp.cap.project" },
++  { id: "survey", key: "rp.cap.survey" },
++] as const satisfies readonly { id: string; key: TranslationKey }[];
++export type CaptionPresetId = (typeof CAPTION_PRESETS)[number]["id"];
++export const CAPTION_CUSTOM = "__custom__";
++
++const presetKey = (id?: string) => CAPTION_PRESETS.find((p) => p.id === id)?.key;
++
++/** Giá trị ô chọn: "" (mặc định) / mã mẫu / tự nhập (có chữ tự nhập sẵn hoặc đang ở chế độ tự nhập). */
++export function captionSelectValue(cfg: Pick<ReportConfig, "layoutCaption" | "layoutCaptionPreset">, customMode: boolean): string {
++  if (customMode) return CAPTION_CUSTOM;
++  if (presetKey(cfg.layoutCaptionPreset)) return cfg.layoutCaptionPreset!;
++  return (cfg.layoutCaption ?? "").trim() ? CAPTION_CUSTOM : "";
++}
++
++/** Chữ in dưới ảnh mặt bằng: mẫu (dịch theo báo cáo) > chữ tự nhập > mặc định. */
++export function resolveCaption(cfg: Pick<ReportConfig, "layoutCaption" | "layoutCaptionPreset">, t: (k: TranslationKey) => string): string {
++  const k = presetKey(cfg.layoutCaptionPreset);
++  if (k) return t(k);
++  return (cfg.layoutCaption ?? "").trim() || t("rp.layoutCaptionDefault");
++}
+diff --git a/src/types/index.ts b/src/types/index.ts
+index 40d8024..123f968 100644
+--- a/src/types/index.ts
++++ b/src/types/index.ts
+@@ -102,7 +102,8 @@ export interface ReportMeta {
+ export interface ReportConfig {
+   layoutImage?: string; // dataUrl
+   layoutHeightMm?: number;
+-  layoutCaption?: string;
++  layoutCaption?: string; // chú thích tự nhập
++  layoutCaptionPreset?: "borehole" | "project" | "survey" | ""; /* "" = không dùng mẫu (merge-save không xóa được undefined) */ // chú thích chọn nhanh (ưu tiên hơn chữ tự nhập)
+   layoutFit?: "contain" | "cover";
+   signName?: string;
+   signRole?: string;

@@ -4,6 +4,7 @@ import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
 import { geoColWidths } from "./geoCols";
+import { resolveCaption } from "./layoutCaption";
 import { footerLabel } from "@/core/brand";
 import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
 import { averagePct, statusOf, type ProgressRow } from "@/modules/projects/progress";
@@ -306,7 +307,7 @@ function Block({ d, name, fitUnits }: { d: ReportData; name: "overall" | "plan" 
         <div className="rpt-box" style={{ height: `${h}mm`, background: "#f3f6fa", display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
           <img src={d.config.layoutImage} alt="" style={{ width: "100%", height: "100%", objectFit: d.config.layoutFit ?? "contain" }} />
         </div>
-        <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{d.config.layoutCaption || d.t("rp.layoutCaptionDefault")}</div>
+        <div style={{ textAlign: "center", fontStyle: "italic", fontSize: "8.5pt", marginTop: "1.5mm" }}>{resolveCaption(d.config, d.t)}</div>
         </div>
     );
   }
