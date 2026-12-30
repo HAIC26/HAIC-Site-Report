@@ -1,0 +1,155 @@
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 49b5da4..38df8f2 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -26,8 +26,9 @@ const LAYOUT = svg(1200, 800, `<rect width="1200" height="800" fill="#eaf5ee"/><
+ const SIGN = svg(300, 100, `<path d="M10 70 C40 10 70 90 100 40 S170 80 200 30 S260 70 290 50" stroke="#1d3f8f" stroke-width="4" fill="none"/>`);
+ 
+ export function sampleData(t: ReportData["t"], lang: ReportLang, n = 30, long = false): ReportData {
++  const longBh = typeof location !== "undefined" && new URLSearchParams(location.search).get("longbh") === "1";
+   const bh: Borehole[] = Array.from({ length: n }, (_, i) => ({
+-    id: `b${i}`, name: `HK${i + 1}`, startDate: "2026-12-0" + (1 + (i % 8)), endDate: i % 2 ? "2026-12-1" + (i % 5) : undefined, waterLevel: i % 3 ? "-" + (1.5 + i * 0.4).toFixed(1) : undefined, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
++    id: `b${i}`, name: longBh && i === 1 ? "BH-5B NCT2-01 (hố bổ sung phía Đông)" : longBh && i === 2 ? "BH-5BNCT2-01-EXTRA-LONGNAME" : `HK${i + 1}`, startDate: "2026-12-0" + (1 + (i % 8)), endDate: i % 2 ? "2026-12-1" + (i % 5) : undefined, waterLevel: i % 3 ? "-" + (1.5 + i * 0.4).toFixed(1) : undefined, team: i % 2 ? "Đội khoan A" : "Đội khoan B", contractVolume: 30 - (i % 3) * 5, note: i === 0 ? "Gặp nước ngầm" : longBh && i === 1 ? "Stopped due to the dog attack on site, wait for client instruction before resuming work next week" : longBh && i === 2 ? "Tạm dừng do mưa lớn, chờ xác nhận của chủ đầu tư rồi tiếp tục khoan vào tuần sau" : undefined, coordN: (1209772.92 + i).toFixed(2), coordE: (463967.98 - i).toFixed(2), elevation: (40 + i / 10).toFixed(2), actualN: (1209772.95 + i).toFixed(2), actualE: (463967.9 - i).toFixed(2), soilM: 12 + i, rockM: 3,
+     dailyLog: (i % 4 === 0 ? { "2026-12-05": 10, "2026-12-04": 20 } : i % 4 === 1 ? { "2026-12-05": 12 } : {}) as Record<string, number>,
+   }));
+   const names = ["benchmark_place", "benchmark_bury", "benchmark_check", "leveling", "rtk", "underground", "drone"] as const;
+diff --git a/src/modules/daily-report/ReportDocument.tsx b/src/modules/daily-report/ReportDocument.tsx
+index 85c7ecd..adb9c8f 100644
+--- a/src/modules/daily-report/ReportDocument.tsx
++++ b/src/modules/daily-report/ReportDocument.tsx
+@@ -4,6 +4,7 @@ import type { TranslationKey } from "@/i18n";
+ import { companyDisplayName, type ReportLang } from "./reportLang";
+ import { displayDate } from "@/core/dates";
+ import { geoColWidths } from "./geoCols";
++import { BH_COL_WIDTHS, BH_LABEL_MAX_LINES, BH_NOTE_MAX_LINES, bhRowUnits } from "./bhRows";
+ import { resolveCaption } from "./layoutCaption";
+ import { footerLabel } from "@/core/brand";
+ import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
+@@ -24,6 +25,12 @@ const dash = (n: number) => (n ? fmt(n) : "-");
+ // Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
+ const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
+ 
++/** Ô văn bản được xuống dòng, tối đa `lines` dòng (quá thì cắt bằng …); ký tự dài không có khoảng trắng vẫn bẻ dòng. */
++const wrapCell = (lines: number, extra: React.CSSProperties = {}): React.CSSProperties => ({
++  overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines,
++  maxHeight: `${lines * 1.25 * 9 * 0.3528 + 1.3}mm`, lineHeight: 1.25, ...extra,
++});
++
+ export interface FlowData { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[]; work: WorkRow[]; next: WorkRow[]; photos: ActivityPhoto[] }
+ export function buildFlow(d: ReportData): FlowData {
+   const geo = d.rows.filter((r) => r.kind === "soil");
+@@ -40,7 +47,7 @@ export function buildFlow(d: ReportData): FlowData {
+     return f;
+   };
+   const sections: Record<ReportSectionId, FlowItem[]> = {
+-    progress: [...table("geo", geo.length), ...table("bh", bh.length), ...table("topo", topo.length)],
++    progress: [...table("geo", geo.length), ...table("bh", bh.length, (i) => bhRowUnits(bh[i])), ...table("topo", topo.length)],
+     plan: d.config.showPlan === false ? [] : [{ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) }],
+     layout: d.config.layoutImage ? [{ t: "block", name: "layout", units: (LAYOUT_OVERHEAD_MM + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (LAYOUT_OVERHEAD_MM + LAYOUT_MIN_MM) / MM_PER_UNIT }] : [],
+     work: table("work", work.length, (i) => workRowUnits(work[i])),
+@@ -223,7 +230,7 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
+     <>
+       {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
+       <table className="rpt-tbl rpt-fixed rpt-bh">
+-        <colgroup>{[3.5, 10, 11, 7, 7, 7, 7.5, 9.5, 9.5, 7.5, 20.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
++        <colgroup>{BH_COL_WIDTHS.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+         <thead><tr>
+           <th>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
+           <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.startDate")}</th><th>{t("rp.col.endDate")}</th><th>{t("rp.col.waterM")}</th><th>{t("rp.col.note")}</th>
+@@ -237,12 +244,12 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
+           const r = rows[p.item.index];
+           return (
+             <tr key={k}>
+-              <td className="ctr">{p.item.index + 1}</td><td style={clip(22, { fontWeight: 700 })}>{r.label}</td><td style={clip(24)}>{r.assignee}</td>
++              <td className="ctr">{p.item.index + 1}</td><td><div style={wrapCell(BH_LABEL_MAX_LINES, { fontWeight: 700 })}>{r.label}</div></td><td><div style={wrapCell(BH_LABEL_MAX_LINES)}>{r.assignee}</div></td>
+               <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
+               <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
+               <td className="num">{dash(r.extra)}</td>
+               <td className="num dt">{r.startDate ? displayDate(r.startDate) : ""}</td><td className="num dt">{r.endDate ? displayDate(r.endDate) : ""}</td><td className="num">{r.waterLevel || ""}</td>
+-              <td style={clip(40)}>{r.note || ""}</td>
++              <td><div style={wrapCell(BH_NOTE_MAX_LINES)}>{r.note || ""}</div></td>
+             </tr>
+           );
+         })}</tbody>
+diff --git a/src/modules/daily-report/bhRows.test.ts b/src/modules/daily-report/bhRows.test.ts
+new file mode 100644
+index 0000000..15b8cc5
+--- /dev/null
++++ b/src/modules/daily-report/bhRows.test.ts
+@@ -0,0 +1,17 @@
++import { describe, expect, it } from "vitest";
++import { BH_COL_WIDTHS, bhLabelLines, bhNoteLines, bhRowUnits } from "./bhRows";
++
++describe("bảng 2: xuống dòng có giới hạn", () => {
++  it("tổng độ rộng cột = 100%", () => { expect(Math.round(BH_COL_WIDTHS.reduce((a, b) => a + b, 0) * 100) / 100).toBe(100); });
++  it("tên/ghi chú ngắn: 1 dòng = 1 đơn vị", () => { expect(bhRowUnits({ label: "BH-1A", note: "ND" })).toBe(1); });
++  it("tên và ghi chú dài đều tối đa 3 dòng", () => {
++    expect(bhLabelLines("BH-5B NCT2-01")).toBe(2);
++    expect(bhLabelLines("x".repeat(200))).toBe(3);
++    expect(bhNoteLines("y".repeat(300))).toBe(3);
++    expect(bhNoteLines("a\nb")).toBe(2);
++  });
++  it("hàng cao hơn khi xuống dòng nhưng không phình quá 3 dòng", () => {
++    const two = bhRowUnits({ label: "x".repeat(15) }), three = bhRowUnits({ label: "A", note: "z".repeat(500) });
++    expect(two).toBeGreaterThan(1.5); expect(three).toBeGreaterThan(two); expect(three).toBeLessThan(3);
++  });
++});
+diff --git a/src/modules/daily-report/bhRows.ts b/src/modules/daily-report/bhRows.ts
+new file mode 100644
+index 0000000..b11ea47
+--- /dev/null
++++ b/src/modules/daily-report/bhRows.ts
+@@ -0,0 +1,22 @@
++/**
++ * Bảng 2 (tổng hợp theo hố khoan): tên hố khoan và ghi chú dài thì xuống dòng, nhưng giới hạn số dòng để bảng không phình to
++ * (tên và ghi chú tối đa 3 dòng, quá thì cắt bằng "…"). Số dòng ước tính theo số ký tự/dòng đã hiệu chỉnh.
++ */
++export const BH_COL_WIDTHS = [3.5, 11, 12, 6.5, 6, 6, 7, 10.5, 10.5, 7, 20];
++export const BH_LABEL_MAX_LINES = 3;
++export const BH_NOTE_MAX_LINES = 3;
++const LABEL_CPL = 10;  // ký tự đậm / dòng ở cột Hố khoan (an toàn: ước thừa dòng còn hơn thiếu)
++const NOTE_CPL = 20;   // ký tự / dòng ở cột Ghi chú
++/** Một dòng chữ 9pt cao ≈ 4mm (line-height 1.25), ô có đệm ≈ 1.1mm; dòng bảng chuẩn 5.2mm = 1 đơn vị. */
++const LINE_MM = 4, PAD_MM = 1.2, UNIT_MM = 5.2;
++
++const lines = (text: string, cpl: number, max: number) =>
++  Math.min(max, (text ?? "").split(/\r?\n/).reduce((a, l) => a + Math.max(1, Math.ceil(l.trim().length / cpl)), 0) || 1);
++
++export const bhLabelLines = (label: string) => lines(label, LABEL_CPL, BH_LABEL_MAX_LINES);
++export const bhNoteLines = (note: string) => lines(note, NOTE_CPL, BH_NOTE_MAX_LINES);
++/** Số đơn vị dòng của một hàng bảng 2 (>= 1). */
++export function bhRowUnits(r: { label: string; assignee?: string; note?: string }): number {
++  const n = Math.max(bhLabelLines(r.label), bhLabelLines(r.assignee ?? ""), bhNoteLines(r.note ?? ""));
++  return n <= 1 ? 1 : Math.round(((n * LINE_MM + PAD_MM) / UNIT_MM) * 100) / 100;
++}
+diff --git a/src/modules/daily-report/paginate.test.ts b/src/modules/daily-report/paginate.test.ts
+index 0a2bcd0..84011d1 100644
+--- a/src/modules/daily-report/paginate.test.ts
++++ b/src/modules/daily-report/paginate.test.ts
+@@ -54,7 +54,7 @@ describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
+   it("tiêu đề geo cao hơn topo/bh", async () => {
+     const m = await import("./paginate");
+     expect(m.headUnits("geo")).toBeGreaterThan(m.headUnits("topo"));
+-    expect(m.headUnits("bh")).toBe(m.headUnits("topo"));
++    expect(m.headUnits("bh")).toBeGreaterThan(m.headUnits("topo"));
+     expect(m.contUnits("geo")).toBeGreaterThan(m.contUnits("bh"));
+   });
+   it("bảng bh được chia trang như bảng khác", () => {
+diff --git a/src/modules/daily-report/paginate.ts b/src/modules/daily-report/paginate.ts
+index 3119765..1f60128 100644
+--- a/src/modules/daily-report/paginate.ts
++++ b/src/modules/daily-report/paginate.ts
+@@ -25,8 +25,11 @@ export const ROW_UNITS = 1;
+ export const GEO_HEAD_EXTRA = 2.2;
+ /** Bảng ảnh chỉ có thanh tiêu đề mục (không có hàng tiêu đề cột). */
+ export const PHOTO_HEAD_UNITS = 1.8;
+-export const headUnits = (table: TableKind) => table === "photo" ? PHOTO_HEAD_UNITS : HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
+-export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
++/** Bảng 2 (theo hố khoan): tiêu đề cột 3 dòng chữ (11 cột hẹp) nên cao hơn bảng thường — đo thực: 13.6mm (2.6 đơn vị) so với ~8mm. */
++export const BH_HEAD_EXTRA = 1.4;
++export const BH_CONT_EXTRA = 0.6;
++export const headUnits = (table: TableKind) => table === "photo" ? PHOTO_HEAD_UNITS : HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : table === "bh" ? BH_HEAD_EXTRA : 0);
++export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : table === "bh" ? BH_CONT_EXTRA : 0);
+ 
+ /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
+ export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }

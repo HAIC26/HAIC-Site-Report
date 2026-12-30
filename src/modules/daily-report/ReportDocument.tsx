@@ -4,6 +4,7 @@ import type { TranslationKey } from "@/i18n";
 import { companyDisplayName, type ReportLang } from "./reportLang";
 import { displayDate } from "@/core/dates";
 import { geoColWidths } from "./geoCols";
+import { BH_COL_WIDTHS, BH_LABEL_MAX_LINES, BH_NOTE_MAX_LINES, bhRowUnits } from "./bhRows";
 import { resolveCaption } from "./layoutCaption";
 import { footerLabel } from "@/core/brand";
 import { normalizeOrder, PHOTO_CELL_MM, PHOTO_IMG_MM, PHOTO_ROW_UNITS, cleanRows, locationSpans, nextDayKey, rowMinutes, totalMinutes, workRowUnits } from "./activity";
@@ -24,6 +25,12 @@ const dash = (n: number) => (n ? fmt(n) : "-");
 // Ô văn bản luôn nằm trên MỘT dòng (cắt bằng dấu …) để chiều cao dòng cố định -> chia trang chính xác.
 const clip = (mm: number, extra: React.CSSProperties = {}): React.CSSProperties => ({ whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: `${mm}mm`, ...extra });
 
+/** Ô văn bản được xuống dòng, tối đa `lines` dòng (quá thì cắt bằng …); ký tự dài không có khoảng trắng vẫn bẻ dòng. */
+const wrapCell = (lines: number, extra: React.CSSProperties = {}): React.CSSProperties => ({
+  overflowWrap: "anywhere", wordBreak: "break-word", overflow: "hidden", display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: lines,
+  maxHeight: `${lines * 1.25 * 9 * 0.3528 + 1.3}mm`, lineHeight: 1.25, ...extra,
+});
+
 export interface FlowData { flow: FlowItem[]; geo: ProgressRow[]; topo: ProgressRow[]; bh: ProgressRow[]; work: WorkRow[]; next: WorkRow[]; photos: ActivityPhoto[] }
 export function buildFlow(d: ReportData): FlowData {
   const geo = d.rows.filter((r) => r.kind === "soil");
@@ -40,7 +47,7 @@ export function buildFlow(d: ReportData): FlowData {
     return f;
   };
   const sections: Record<ReportSectionId, FlowItem[]> = {
-    progress: [...table("geo", geo.length), ...table("bh", bh.length), ...table("topo", topo.length)],
+    progress: [...table("geo", geo.length), ...table("bh", bh.length, (i) => bhRowUnits(bh[i])), ...table("topo", topo.length)],
     plan: d.config.showPlan === false ? [] : [{ t: "block", name: "plan", units: textUnits(d.plan || d.t("rp.noNextPlan")) }],
     layout: d.config.layoutImage ? [{ t: "block", name: "layout", units: (LAYOUT_OVERHEAD_MM + (d.config.layoutHeightMm ?? 150)) / MM_PER_UNIT, minUnits: (LAYOUT_OVERHEAD_MM + LAYOUT_MIN_MM) / MM_PER_UNIT }] : [],
     work: table("work", work.length, (i) => workRowUnits(work[i])),
@@ -223,7 +230,7 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
     <>
       {!cont && <div className="rpt-sec">{t("rp.sectionBh")}</div>}
       <table className="rpt-tbl rpt-fixed rpt-bh">
-        <colgroup>{[3.5, 10, 11, 7, 7, 7, 7.5, 9.5, 9.5, 7.5, 20.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+        <colgroup>{BH_COL_WIDTHS.map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
         <thead><tr>
           <th>{t("rp.col.no")}</th><th>{t("rp.col.borehole")}</th><th>{t("rp.col.team")}</th><th>{t("rp.col.totalM")}</th>
           <th>{t("rp.col.soilM")}</th><th>{t("rp.col.rockM")}</th><th>{t("rp.col.extraM")}</th><th>{t("rp.col.startDate")}</th><th>{t("rp.col.endDate")}</th><th>{t("rp.col.waterM")}</th><th>{t("rp.col.note")}</th>
@@ -237,12 +244,12 @@ function BhTable({ d, rows, items, cont }: { d: ReportData; rows: ProgressRow[];
           const r = rows[p.item.index];
           return (
             <tr key={k}>
-              <td className="ctr">{p.item.index + 1}</td><td style={clip(22, { fontWeight: 700 })}>{r.label}</td><td style={clip(24)}>{r.assignee}</td>
+              <td className="ctr">{p.item.index + 1}</td><td><div style={wrapCell(BH_LABEL_MAX_LINES, { fontWeight: 700 })}>{r.label}</div></td><td><div style={wrapCell(BH_LABEL_MAX_LINES)}>{r.assignee}</div></td>
               <td className="num" style={{ fontWeight: 700 }}>{dash(r.total)}</td>
               <td className="num">{r.soilM != null ? fmt(r.soilM) : ""}</td><td className="num">{r.rockM != null ? fmt(r.rockM) : ""}</td>
               <td className="num">{dash(r.extra)}</td>
               <td className="num dt">{r.startDate ? displayDate(r.startDate) : ""}</td><td className="num dt">{r.endDate ? displayDate(r.endDate) : ""}</td><td className="num">{r.waterLevel || ""}</td>
-              <td style={clip(40)}>{r.note || ""}</td>
+              <td><div style={wrapCell(BH_NOTE_MAX_LINES)}>{r.note || ""}</div></td>
             </tr>
           );
         })}</tbody>

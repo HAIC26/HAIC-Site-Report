@@ -54,7 +54,7 @@ describe("bảng địa chất tiêu đề 3 hàng + bảng 2", () => {
   it("tiêu đề geo cao hơn topo/bh", async () => {
     const m = await import("./paginate");
     expect(m.headUnits("geo")).toBeGreaterThan(m.headUnits("topo"));
-    expect(m.headUnits("bh")).toBe(m.headUnits("topo"));
+    expect(m.headUnits("bh")).toBeGreaterThan(m.headUnits("topo"));
     expect(m.contUnits("geo")).toBeGreaterThan(m.contUnits("bh"));
   });
   it("bảng bh được chia trang như bảng khác", () => {

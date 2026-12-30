@@ -25,8 +25,11 @@ export const ROW_UNITS = 1;
 export const GEO_HEAD_EXTRA = 2.2;
 /** Bảng ảnh chỉ có thanh tiêu đề mục (không có hàng tiêu đề cột). */
 export const PHOTO_HEAD_UNITS = 1.8;
-export const headUnits = (table: TableKind) => table === "photo" ? PHOTO_HEAD_UNITS : HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
-export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : 0);
+/** Bảng 2 (theo hố khoan): tiêu đề cột 3 dòng chữ (11 cột hẹp) nên cao hơn bảng thường — đo thực: 13.6mm (2.6 đơn vị) so với ~8mm. */
+export const BH_HEAD_EXTRA = 1.4;
+export const BH_CONT_EXTRA = 0.6;
+export const headUnits = (table: TableKind) => table === "photo" ? PHOTO_HEAD_UNITS : HEAD_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : table === "bh" ? BH_HEAD_EXTRA : 0);
+export const contUnits = (table: TableKind) => table === "photo" ? 0.2 : CONT_UNITS + (table === "geo" ? GEO_HEAD_EXTRA : table === "bh" ? BH_CONT_EXTRA : 0);
 
 /** fitUnits: khối "layout" bị thu nhỏ để lọt vào chỗ còn trống của trang (đơn vị dòng). */
 export interface PageItem { item: FlowItem; continued?: boolean; fitUnits?: number }
