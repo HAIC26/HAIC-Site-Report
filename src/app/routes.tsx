@@ -13,6 +13,7 @@ const DrillingLogPage = lazy(() => import("@/modules/drilling-log/DrillingLogPag
 const EquipmentPage = lazy(() => import("@/modules/equipment/EquipmentPage"));
 const DrillingTeamPage = lazy(() => import("@/modules/drilling-team/DrillingTeamPage"));
 const MaterialsPage = lazy(() => import("@/modules/materials/MaterialsPage"));
+const GuidePage = lazy(() => import("@/modules/guide/GuidePage"));
 
 export function AppRoutes() {
   return (
@@ -26,6 +27,7 @@ export function AppRoutes() {
         <Route path="/equipment" element={<EquipmentPage />} />
         <Route path="/drilling-team" element={<DrillingTeamPage />} />
         <Route path="/materials" element={<MaterialsPage />} />
+        <Route path="/guide" element={<GuidePage />} />
         <Route path="/activity" element={<ActivityPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

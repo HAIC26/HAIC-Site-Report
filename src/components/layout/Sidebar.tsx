@@ -1,5 +1,5 @@
 import { NavLink } from "react-router-dom";
-import { Coins, Drill, FileText, FolderKanban, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Package, Settings, Tags, X, type LucideIcon } from "lucide-react";
+import { BookOpen, Coins, Drill, FileText, FolderKanban, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Package, Settings, Tags, X, type LucideIcon } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import type { TranslationKey } from "@/i18n";
 
@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: "/equipment", key: "nav.equipment", icon: Package },
   { to: "/drilling-team", key: "nav.drillingTeam", icon: Coins },
   { to: "/materials", key: "nav.materials", icon: Tags },
+  { to: "/guide", key: "nav.guide", icon: BookOpen },
   { to: "/activity", key: "nav.activityLog", icon: History },
   { to: "/settings", key: "nav.settings", icon: Settings },
 ];

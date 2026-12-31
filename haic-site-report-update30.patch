@@ -1,0 +1,1381 @@
+diff --git a/docs/GUIDE_MODULE.md b/docs/GUIDE_MODULE.md
+new file mode 100644
+index 0000000..dee353a
+--- /dev/null
++++ b/docs/GUIDE_MODULE.md
+@@ -0,0 +1,69 @@
++# Module: Hướng dẫn lấy mẫu & ghi nhật ký hố khoan (Borehole Sampling & Logging Guide)
++
++Đường dẫn trong app: **/guide** (menu "Hướng dẫn lấy mẫu"). Module thêm vào app hiện tại, dùng chung đăng nhập, danh sách dự án, vai trò, ngôn ngữ và theme sẵn có.
++
++## Phạm vi theo đợt
++| Đợt | Nội dung | Trạng thái |
++|---|---|---|
++| 1 | Cấu trúc dữ liệu, Firestore Rules, chọn dự án, xem hướng dẫn, mục lục, 3 chế độ EN / VI / EN+VI, tìm kiếm, tạo từ mẫu, xuất bản, lưu trữ | **Xong (tài liệu này)** |
++| 2 | Trình soạn thảo cho Admin (mục, kéo thả, bảng, ảnh nén, phụ lục), tạo phiên bản mới, lịch sử chỉnh sửa | Chưa làm |
++| 3 | In / PDF (cả hướng dẫn, từng mục), kiểm thử cuối | Chưa làm |
++
++## Quyền (dùng đúng 2 vai trò hiện có)
++- **admin**: tạo từ mẫu, xuất bản, lưu trữ, xem bản nháp và mục ẩn, xem điểm cần xem xét (quyền `guide.manage` trong `core/permissions.ts`).
++- **engineer**: chỉ xem hướng dẫn đã xuất bản (và các phiên bản cũ) của dự án; không ghi được.
++- Bảo mật nằm ở **Firestore Rules** (`firebase/firestore.rules`, khối `match /guides/{guideId}`), không chỉ ẩn nút:
++  - Chỉ admin tạo/sửa/xóa guides, versions, sections; có kiểm tra trường được phép, trạng thái hợp lệ, `updatedBy.uid` = người đang đăng nhập, `html` tối đa 800 000 ký tự.
++  - Người dùng thường chỉ đọc khi `hasPublished == true`; chỉ đọc phiên bản `published/archived` và mục có `published == true`. Bản nháp chỉ admin thấy.
++  - Khi hướng dẫn bị lưu trữ (`hasPublished = false`), người dùng thường không đọc được gì, kể cả đọc thẳng đường dẫn.
++- Quyền đọc theo dự án: app hiện cho mọi tài khoản `active` đọc mọi dự án, nên module theo đúng quy tắc đó.
++
++## Cấu trúc Firestore (nằm dưới dự án có sẵn, không tạo bộ sưu tập dự án mới)
++```
++projects/{pid}/guides/borehole-guide                        id cố định: mỗi dự án đúng 1 hướng dẫn, không tạo trùng
++   title{en,vi}, hasPublished, archived, publishedVersionId, latestVersionId, createdBy/At, updatedBy/At
++projects/{pid}/guides/borehole-guide/versions/{vid}         v1, v2...
++   versionNumber, status(draft|published|archived), changeSummary, toc[], intro, footer,
++   reviewFlags[], reviewNote, createdBy/At, updatedBy/At, publishedBy/At
++projects/{pid}/guides/borehole-guide/versions/{vid}/sections/{sid}   s0..s9, apA..apF
++   html (khối song ngữ class="en" / class="vi"), published, updatedBy/At
++```
++- Tên dự án, địa điểm không được lưu lại trong hướng dẫn. Nội dung dùng token `{{project}}` và được thay bằng tên dự án thật khi hiển thị.
++- Mục lục nằm trong tài liệu phiên bản; nội dung từng mục chỉ tải khi mở mục đó (16 mục, mỗi lần mở 1 đọc, có bộ nhớ đệm trong phiên). Tìm kiếm tải cả phiên bản một lần rồi dùng lại.
++- Không dùng listener realtime: đọc một lần khi mở trang hoặc sau khi thao tác.
++- Chưa cần chỉ mục (index) mới: truy vấn chỉ có một điều kiện lọc, sắp xếp ở phía client.
++
++## Lưu ảnh / sơ đồ
++Không dùng Firebase Storage. Các sơ đồ trong mẫu là **SVG nội tuyến** nằm trong HTML. Ảnh Admin tải lên ở đợt 2 sẽ được nén và lưu thành tài liệu riêng trong Firestore (giống cách app đang lưu ảnh), chỉ tải khi mở mục chứa ảnh.
++
++## Nội dung mẫu và điểm cần Admin xem xét
++- Nội dung ban đầu chuyển nguyên văn từ file Techo (16 mục: 0–9 và phụ lục A–F, bảng, công thức, ký hiệu, sơ đồ SVG, cảnh báo). Chỉ thay tên dự án bằng token `{{project}}`. Không sửa số liệu kỹ thuật.
++- Các điểm nghi vấn được **ghi lại để Admin xem xét, không tự sửa** (hiện ở đầu mục liên quan, chỉ Admin thấy):
++  1. Mục 1: hiệp 1 và 2 dài 1 m nhưng bảng ghi 0–20 m dùng hiệp 2 m.
++  2. Phụ lục A: đoạn 3 ghi "mảnh <100 mm" nhưng dài 130 mm (kết quả RQD không đổi).
++  3. Phụ lục B: các khoảng phân loại N trùng ở giá trị biên.
++  4. Phụ lục C: sơ đồ ghi N1/N2 nhưng bước 3 ghi N = N₂ + N₃; cần đối chiếu câu chữ tiêu chí dừng với ASTM D1586.
++- Rà soát tự động chỉ gồm Mục 1 và Phụ lục A–C; các mục còn lại chưa được rà soát.
++
++## Bảo mật nội dung hiển thị
++HTML luôn được làm sạch bằng DOMPurify trước khi hiển thị (giữ HTML + SVG, chặn script, sự kiện on*, iframe, form, liên kết `javascript:`).
++
++## Triển khai
++1. `npm install` (thêm thư viện `dompurify`).
++2. Dán lại **toàn bộ** `firebase/firestore.rules` vào Firebase Console, Firestore, Rules, Publish.
++3. `npm run build` rồi triển khai GitHub Pages như hiện tại. Không cần cấu hình Firebase khác.
++4. Dùng thử: đăng nhập admin, vào menu "Hướng dẫn lấy mẫu", chọn dự án, bấm "Tạo hướng dẫn từ mẫu", rồi "Xuất bản".
++
++## Kiểm tra bắt buộc sau khi dán Rules (chưa chạy được bằng Firebase Emulator)
++| # | Tình huống | Kết quả mong đợi |
++|---|---|---|
++| 1 | Admin tạo hướng dẫn từ mẫu | Thành công, trạng thái Bản nháp v1.0 |
++| 2 | Admin xuất bản | Thành công, người dùng thường thấy hướng dẫn |
++| 3 | Engineer mở khi chưa xuất bản | Trang báo "chưa có hướng dẫn được xuất bản" |
++| 4 | Engineer ghi thẳng vào guides/versions/sections (Console hoặc SDK) | Bị từ chối |
++| 5 | Engineer đọc bản nháp / mục có `published == false` | Bị từ chối |
++| 6 | Admin lưu trữ hướng dẫn, engineer mở lại | Không thấy |
++| 7 | Tạo lần 2 cho cùng dự án | Báo đã tồn tại (id cố định) |
++| 8 | Xóa dự án | Xóa luôn guides/versions/sections của dự án đó |
++| 9 | Đổi EN / VI / EN+VI | Nội dung và tiêu đề mục đổi ngay; thiếu ngôn ngữ thì có thông báo |
++| 10 | Theme sáng / tối / theme cá nhân | Hướng dẫn đổi màu theo theme; sơ đồ dạng "tấm giấy" giữ nền kem |
+diff --git a/firebase/firestore.rules b/firebase/firestore.rules
+index 12c11bd..52ec6eb 100644
+--- a/firebase/firestore.rules
++++ b/firebase/firestore.rules
+@@ -96,6 +96,42 @@ service cloud.firestore {
+       match /consumables/{id}       { allow read: if isActive(); allow write: if canEdit(); }
+       match /drillTeamPayments/{id} { allow read: if isActive(); allow write: if canEdit(); }
+ 
++      // ---------- Hướng dẫn lấy mẫu & ghi nhật ký hố khoan (module guide) ----------
++      // Chỉ ADMIN được tạo/sửa/xóa. Người dùng đang hoạt động chỉ ĐỌC được khi hướng dẫn còn xuất bản (hasPublished == true)
++      // và chỉ đọc bản đã xuất bản/lưu trữ; bản nháp chỉ admin thấy.
++      match /guides/{guideId} {
++        function guideLive() { return get(/databases/$(database)/documents/projects/$(projectId)/guides/$(guideId)).data.hasPublished == true; }
++
++        allow read: if isAdmin() || (isActive() && resource != null && resource.data.hasPublished == true);
++        allow create, update: if isAdmin()
++          && guideId == 'borehole-guide'
++          && request.resource.data.keys().hasOnly(['title', 'hasPublished', 'archived', 'publishedVersionId', 'latestVersionId', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
++          && request.resource.data.title is map
++          && request.resource.data.hasPublished is bool
++          && request.resource.data.updatedBy.uid == request.auth.uid;
++        allow delete: if isAdmin();
++
++        match /versions/{versionId} {
++          allow read: if isAdmin() || (isActive() && resource.data.status in ['published', 'archived'] && guideLive());
++          allow create, update: if isAdmin()
++            && request.resource.data.keys().hasOnly(['versionNumber', 'status', 'changeSummary', 'toc', 'intro', 'footer', 'reviewFlags', 'reviewNote', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'publishedBy', 'publishedAt'])
++            && request.resource.data.status in ['draft', 'published', 'archived']
++            && request.resource.data.versionNumber is string && request.resource.data.versionNumber.size() <= 20
++            && request.resource.data.toc is list && request.resource.data.toc.size() <= 100
++            && request.resource.data.updatedBy.uid == request.auth.uid;
++          allow delete: if isAdmin();
++
++          match /sections/{sectionId} {
++            allow read: if isAdmin() || (isActive() && resource.data.published == true && guideLive());
++            allow create, update: if isAdmin()
++              && request.resource.data.keys().hasOnly(['html', 'published', 'updatedBy', 'updatedAt'])
++              && request.resource.data.html is string && request.resource.data.html.size() <= 800000
++              && request.resource.data.published is bool;
++            allow delete: if isAdmin();
++          }
++        }
++      }
++
+       // Nhật ký: chỉ thêm; uid phải là người đang đăng nhập; thời gian do server đặt.
+       match /activity/{id} {
+         allow read:   if isActive();
+diff --git a/package-lock.json b/package-lock.json
+index 8c08f4c..2b8586e 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -8,6 +8,7 @@
+       "name": "haic-site-report",
+       "version": "0.2.0",
+       "dependencies": {
++        "dompurify": "^3.2.6",
+         "firebase": "^10.14.1",
+         "html-to-image": "^1.11.13",
+         "jspdf": "^2.5.2",
+@@ -1938,6 +1939,13 @@
+         "@types/react": "^18.0.0"
+       }
+     },
++    "node_modules/@types/trusted-types": {
++      "version": "2.0.7",
++      "resolved": "https://registry.npmjs.org/@types/trusted-types/-/trusted-types-2.0.7.tgz",
++      "integrity": "sha512-ScaPdn1dQczgbl0QFTeTOmVHFULt394XJgOQNoyVhZ6r2vLnMLJfBPd53SB52T/3G36VI1/g2MZaX0cwDuXsfw==",
++      "license": "MIT",
++      "optional": true
++    },
+     "node_modules/@vitejs/plugin-react": {
+       "version": "4.7.0",
+       "resolved": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-4.7.0.tgz",
+@@ -2528,11 +2536,13 @@
+       "license": "MIT"
+     },
+     "node_modules/dompurify": {
+-      "version": "2.5.9",
+-      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-2.5.9.tgz",
+-      "integrity": "sha512-i6mvVmWN4xo9LrhCOZrDgSs9noW6nOahbrmzjRbPF36YPyj5Ue5lgok0MHDWkG7xzpWFO2OYttXdzM7rJxHvNA==",
++      "version": "3.2.6",
++      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.2.6.tgz",
++      "integrity": "sha512-/2GogDQlohXPZe6D6NOgQvXLPSYBqIWMnZ8zzOhn09REE4eyAzb+Hed3jhoM9OkuaJ8P6ZGTTVWQKAi8ieIzfQ==",
+       "license": "(MPL-2.0 OR Apache-2.0)",
+-      "optional": true
++      "optionalDependencies": {
++        "@types/trusted-types": "^2.0.7"
++      }
+     },
+     "node_modules/electron-to-chromium": {
+       "version": "1.5.501",
+@@ -3008,6 +3018,13 @@
+         "html2canvas": "^1.0.0-rc.5"
+       }
+     },
++    "node_modules/jspdf/node_modules/dompurify": {
++      "version": "2.5.9",
++      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-2.5.9.tgz",
++      "integrity": "sha512-i6mvVmWN4xo9LrhCOZrDgSs9noW6nOahbrmzjRbPF36YPyj5Ue5lgok0MHDWkG7xzpWFO2OYttXdzM7rJxHvNA==",
++      "license": "(MPL-2.0 OR Apache-2.0)",
++      "optional": true
++    },
+     "node_modules/lilconfig": {
+       "version": "3.1.5",
+       "resolved": "https://registry.npmjs.org/lilconfig/-/lilconfig-3.1.5.tgz",
+diff --git a/package.json b/package.json
+index f53ebc4..41d9a9f 100644
+--- a/package.json
++++ b/package.json
+@@ -11,6 +11,7 @@
+     "test": "vitest run"
+   },
+   "dependencies": {
++    "dompurify": "^3.2.6",
+     "firebase": "^10.14.1",
+     "html-to-image": "^1.11.13",
+     "jspdf": "^2.5.2",
+diff --git a/src/app/routes.tsx b/src/app/routes.tsx
+index 890d4b3..017007d 100644
+--- a/src/app/routes.tsx
++++ b/src/app/routes.tsx
+@@ -13,6 +13,7 @@ const DrillingLogPage = lazy(() => import("@/modules/drilling-log/DrillingLogPag
+ const EquipmentPage = lazy(() => import("@/modules/equipment/EquipmentPage"));
+ const DrillingTeamPage = lazy(() => import("@/modules/drilling-team/DrillingTeamPage"));
+ const MaterialsPage = lazy(() => import("@/modules/materials/MaterialsPage"));
++const GuidePage = lazy(() => import("@/modules/guide/GuidePage"));
+ 
+ export function AppRoutes() {
+   return (
+@@ -26,6 +27,7 @@ export function AppRoutes() {
+         <Route path="/equipment" element={<EquipmentPage />} />
+         <Route path="/drilling-team" element={<DrillingTeamPage />} />
+         <Route path="/materials" element={<MaterialsPage />} />
++        <Route path="/guide" element={<GuidePage />} />
+         <Route path="/activity" element={<ActivityPage />} />
+         <Route path="/settings" element={<SettingsPage />} />
+         <Route path="*" element={<Navigate to="/dashboard" replace />} />
+diff --git a/src/components/layout/Sidebar.tsx b/src/components/layout/Sidebar.tsx
+index 036f916..f9a26a5 100644
+--- a/src/components/layout/Sidebar.tsx
++++ b/src/components/layout/Sidebar.tsx
+@@ -1,5 +1,5 @@
+ import { NavLink } from "react-router-dom";
+-import { Coins, Drill, FileText, FolderKanban, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Package, Settings, Tags, X, type LucideIcon } from "lucide-react";
++import { BookOpen, Coins, Drill, FileText, FolderKanban, History, LayoutDashboard, PanelLeftClose, PanelLeftOpen, Package, Settings, Tags, X, type LucideIcon } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import type { TranslationKey } from "@/i18n";
+ 
+@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
+   { to: "/equipment", key: "nav.equipment", icon: Package },
+   { to: "/drilling-team", key: "nav.drillingTeam", icon: Coins },
+   { to: "/materials", key: "nav.materials", icon: Tags },
++  { to: "/guide", key: "nav.guide", icon: BookOpen },
+   { to: "/activity", key: "nav.activityLog", icon: History },
+   { to: "/settings", key: "nav.settings", icon: Settings },
+ ];
+diff --git a/src/core/activity.ts b/src/core/activity.ts
+index a80de0a..97cb957 100644
+--- a/src/core/activity.ts
++++ b/src/core/activity.ts
+@@ -3,7 +3,7 @@ import { db } from "@/lib/firebase";
+ 
+ export type ActionCode = "created" | "updated" | "deleted" | "approved" | "rejected" | "imported";
+ export type EntityType = "project" | "borehole" | "surveyItem" | "dailyQty" | "nextPlan" | "report" | "user" | "company"
+-  | "drillMachine" | "drillLog" | "checklist" | "equipmentLog" | "consumable" | "drillTeamPayment" | "material";
++  | "drillMachine" | "drillLog" | "checklist" | "equipmentLog" | "consumable" | "drillTeamPayment" | "material" | "guide";
+ 
+ export interface Actor { uid: string; name: string }
+ 
+diff --git a/src/core/permissions.ts b/src/core/permissions.ts
+index 10c27e8..0d8cc4b 100644
+--- a/src/core/permissions.ts
++++ b/src/core/permissions.ts
+@@ -4,11 +4,12 @@ export type Action =
+   | "project.create" | "project.edit" | "project.delete"
+   | "data.write"      // nhập/sửa hố khoan, hạng mục, khối lượng, báo cáo
+   | "users.manage"    // duyệt/từ chối/khóa tài khoản, đổi vai trò
+-  | "settings.company";
++  | "settings.company"
++  | "guide.manage";     // tạo/sửa/xuất bản/lưu trữ hướng dẫn lấy mẫu & ghi nhật ký (chỉ admin)
+ 
+ /** Ma trận quyền theo vai trò. Chỉ có 2 vai trò: Quản trị viên và Kỹ sư (đã bỏ "Người xem"). */
+ const MATRIX: Record<Role, Action[]> = {
+-  admin: ["project.create", "project.edit", "project.delete", "data.write", "users.manage", "settings.company"],
++  admin: ["project.create", "project.edit", "project.delete", "data.write", "users.manage", "settings.company", "guide.manage"],
+   engineer: ["project.create", "project.edit", "data.write", "settings.company"],
+ };
+ 
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 38df8f2..7da6fbb 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -10,6 +10,8 @@ import { useTheme } from "@/app/providers/ThemeProvider";
+ import { FeedbackProvider } from "@/app/providers/FeedbackProvider";
+ import { PersonalizationSection } from "@/modules/settings/PersonalizationSection";
+ import { normalizePrefs } from "@/theme/themes";
++import seed from "@/modules/guide/seed/techoSeed.json";
++import { GuideSectionBody } from "@/modules/guide/GuideSectionBody";
+ import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
+ import { buildRows } from "@/modules/projects/progress";
+ import { useT } from "@/app/providers/LanguageProvider";
+@@ -74,6 +76,13 @@ export function Harness({ mode }: { mode: string }) {
+     if (pdfT) th.setPdfTheme(pdfT as never);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
++  if (mode === "guide") {
++    const gm = (q.get("gm") ?? "both") as "en" | "vi" | "both", sec = q.get("sec") ?? "s1";
++    const it = seed.sections.find((x) => x.id === sec)!;
++    return <div className="mx-auto max-w-4xl p-4"><div className="card p-6">
++      <GuideSectionBody toc={{ id: it.id, kind: it.kind as "procedure" | "appendix", num: it.num, title: it.title, visible: true }} html={it.html} mode={gm} project={{ name: "Demo Project" }} term={q.get("term") ?? ""} missing={[]} t={t} />
++    </div></div>;
++  }
+   if (mode === "pz") return <FeedbackProvider><div className="mx-auto max-w-6xl p-4"><PersonalizationSection /></div></FeedbackProvider>;
+   if (mode === "report") {
+     const n = Number(new URLSearchParams(location.search).get("n") ?? 30);
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 51d52e4..b8a97b6 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -51,6 +51,61 @@ const en: Record<TranslationKey, string> = {
+   "nav.equipment": "Equipment Check In / Out",
+   "nav.drillingTeam": "Drilling Team Quantity",
+   "nav.materials": "Material Price List",
++  "nav.guide": "Sampling & Logging Guide",
++  "guide.title": "Borehole Sampling & Logging Guide",
++  "guide.step1": "Step 1 — Select project",
++  "guide.searchProject": "Search projects by name or location",
++  "guide.noProjectMatch": "No matching projects.",
++  "guide.changeProject": "Change project",
++  "guide.noProjects": "No projects yet. Create a project in the Projects module first.",
++  "guide.mode": "Display language",
++  "guide.modeEn": "EN",
++  "guide.modeBoth": "EN+VI",
++  "guide.modeVi": "VI",
++  "guide.status.draft": "Draft",
++  "guide.status.published": "Published",
++  "guide.status.archived": "Archived",
++  "guide.version": "Version",
++  "guide.published": "Published",
++  "guide.updated": "Updated",
++  "guide.by": "by",
++  "guide.toc": "Contents",
++  "guide.overview": "Overview",
++  "guide.procedure": "PROCEDURE",
++  "guide.reference": "REFERENCE SHEETS",
++  "guide.hiddenSection": "(hidden from users)",
++  "guide.search": "Search this guide",
++  "guide.searching": "Loading content for search...",
++  "guide.noResults": "No results.",
++  "guide.results": "{n} matching sections",
++  "guide.matches": "{n} matches",
++  "guide.prev": "Previous section",
++  "guide.next": "Next section",
++  "guide.empty": "This project has no published guide yet.",
++  "guide.emptyAdmin": "This project has no guide yet. You can create one from the sampling & logging guide template (Techo reference content, editable later).",
++  "guide.createFromTemplate": "Create guide from template",
++  "guide.createConfirm": "Create draft guide v1.0 for project \"{name}\" from the template?",
++  "guide.created": "Draft guide v1.0 created.",
++  "guide.exists": "This project already has a guide.",
++  "guide.publish": "Publish",
++  "guide.publishTitle": "Publish version {v}",
++  "guide.changeSummary": "Change summary",
++  "guide.publishHint": "After publishing, users who can view this project will see this guide.",
++  "guide.published.ok": "Published.",
++  "guide.archive": "Archive guide",
++  "guide.archiveConfirm": "Archive the guide? Regular users will no longer see this guide for project \"{name}\".",
++  "guide.archived.ok": "Guide archived.",
++  "guide.archivedNotice": "This guide is archived — only Admins can see it. Publish it again to make it visible to users.",
++  "guide.draftNotice": "You are viewing a draft, visible to Admins only.",
++  "guide.oldVersionNotice": "You are viewing a previous version ({v}).",
++  "guide.review": "Technical points for Admin review",
++  "guide.reviewHint": "Original content is preserved and not auto-corrected. Visible to Admins only.",
++  "guide.missingLang": "This section has no {lang} content.",
++  "guide.missingTitle": "(no {lang} title)",
++  "guide.langEn": "English",
++  "guide.langVi": "Vietnamese",
++  "guide.loadError": "Could not load the guide content.",
++  "guide.footerDefault": "Field reference",
+   "nav.activityLog": "Activity Log",
+   "nav.settings": "Settings",
+   "nav.collapse": "Collapse menu",
+@@ -438,6 +493,7 @@ const en: Record<TranslationKey, string> = {
+   "entity.consumable": "Consumable",
+   "entity.drillTeamPayment": "Drill team quantity",
+   "entity.material": "Material",
++  "entity.guide": "Sampling guide",
+ 
+   "set.title": "Settings",
+   "set.profile": "Profile",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index b4040fd..a253f9c 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -51,6 +51,61 @@ const vi = {
+   "nav.equipment": "Xuất/Nhập thiết bị",
+   "nav.drillingTeam": "Khối lượng đội khoan",
+   "nav.materials": "Bảng giá vật tư",
++  "nav.guide": "Hướng dẫn lấy mẫu",
++  "guide.title": "Hướng dẫn lấy mẫu & ghi nhật ký hố khoan",
++  "guide.step1": "Bước 1 — Chọn dự án",
++  "guide.searchProject": "Tìm dự án theo tên hoặc địa điểm",
++  "guide.noProjectMatch": "Không có dự án khớp.",
++  "guide.changeProject": "Đổi dự án",
++  "guide.noProjects": "Chưa có dự án. Hãy tạo dự án ở mục Dự án trước.",
++  "guide.mode": "Ngôn ngữ hiển thị",
++  "guide.modeEn": "EN",
++  "guide.modeBoth": "EN+VI",
++  "guide.modeVi": "VI",
++  "guide.status.draft": "Bản nháp",
++  "guide.status.published": "Đã xuất bản",
++  "guide.status.archived": "Lưu trữ",
++  "guide.version": "Phiên bản",
++  "guide.published": "Xuất bản",
++  "guide.updated": "Cập nhật",
++  "guide.by": "bởi",
++  "guide.toc": "Mục lục",
++  "guide.overview": "Tổng quan",
++  "guide.procedure": "QUY TRÌNH",
++  "guide.reference": "PHỤ LỤC THAM CHIẾU",
++  "guide.hiddenSection": "(ẩn với người dùng)",
++  "guide.search": "Tìm trong hướng dẫn",
++  "guide.searching": "Đang tải nội dung để tìm kiếm...",
++  "guide.noResults": "Không có kết quả.",
++  "guide.results": "{n} mục khớp",
++  "guide.matches": "{n} lần",
++  "guide.prev": "Mục trước",
++  "guide.next": "Mục sau",
++  "guide.empty": "Dự án này chưa có hướng dẫn được xuất bản.",
++  "guide.emptyAdmin": "Dự án này chưa có hướng dẫn. Bạn có thể tạo từ mẫu hướng dẫn lấy mẫu & ghi nhật ký (nội dung mẫu Techo, có thể chỉnh sửa sau).",
++  "guide.createFromTemplate": "Tạo hướng dẫn từ mẫu",
++  "guide.createConfirm": "Tạo hướng dẫn bản nháp v1.0 cho dự án \"{name}\" từ nội dung mẫu?",
++  "guide.created": "Đã tạo hướng dẫn bản nháp v1.0.",
++  "guide.exists": "Dự án này đã có hướng dẫn.",
++  "guide.publish": "Xuất bản",
++  "guide.publishTitle": "Xuất bản phiên bản {v}",
++  "guide.changeSummary": "Tóm tắt thay đổi",
++  "guide.publishHint": "Sau khi xuất bản, người dùng có quyền xem dự án sẽ thấy hướng dẫn này.",
++  "guide.published.ok": "Đã xuất bản.",
++  "guide.archive": "Lưu trữ hướng dẫn",
++  "guide.archiveConfirm": "Lưu trữ hướng dẫn? Người dùng thường sẽ không còn thấy hướng dẫn này của dự án \"{name}\".",
++  "guide.archived.ok": "Đã lưu trữ hướng dẫn.",
++  "guide.archivedNotice": "Hướng dẫn đang được lưu trữ — chỉ Admin thấy. Xuất bản lại để người dùng xem được.",
++  "guide.draftNotice": "Bạn đang xem bản nháp, chỉ Admin thấy.",
++  "guide.oldVersionNotice": "Bạn đang xem phiên bản cũ ({v}).",
++  "guide.review": "Điểm kỹ thuật cần Admin xem xét",
++  "guide.reviewHint": "Nội dung gốc được giữ nguyên, không tự sửa. Chỉ Admin thấy mục này.",
++  "guide.missingLang": "Mục này chưa có nội dung {lang}.",
++  "guide.missingTitle": "(chưa có tiêu đề {lang})",
++  "guide.langEn": "tiếng Anh",
++  "guide.langVi": "tiếng Việt",
++  "guide.loadError": "Không tải được nội dung hướng dẫn.",
++  "guide.footerDefault": "Tài liệu tham chiếu hiện trường",
+   "nav.activityLog": "Nhật ký",
+   "nav.settings": "Cài đặt",
+   "nav.collapse": "Thu gọn menu",
+@@ -448,6 +503,7 @@ const vi = {
+   "entity.consumable": "Vật tư tiêu hao",
+   "entity.drillTeamPayment": "Khối lượng đội khoan",
+   "entity.material": "Vật tư",
++  "entity.guide": "Hướng dẫn lấy mẫu",
+ 
+   // ---- Cài đặt ----
+   "set.title": "Cài đặt",
+diff --git a/src/modules/guide/GuideDoc.tsx b/src/modules/guide/GuideDoc.tsx
+new file mode 100644
+index 0000000..c9bfa22
+--- /dev/null
++++ b/src/modules/guide/GuideDoc.tsx
+@@ -0,0 +1,39 @@
++import { useEffect, useMemo, useRef } from "react";
++import "./guide.css";
++import { sanitizeGuideHtml } from "./sanitize";
++import { fillTokens, fold } from "./logic";
++import type { GuideMode } from "./types";
++
++/** Tô sáng mọi chỗ khớp (không phân biệt hoa/thường/dấu) trong các nút văn bản; bỏ qua SVG. */
++function highlight(root: HTMLElement, term: string) {
++  root.querySelectorAll("mark.g-hit").forEach((m) => m.replaceWith(document.createTextNode(m.textContent ?? "")));
++  root.normalize();
++  const q = fold(term.trim());
++  if (q.length < 2) return;
++  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
++    acceptNode: (n) => (n.parentElement?.closest("svg, script, style") ? NodeFilter.FILTER_REJECT : fold(n.nodeValue ?? "").includes(q) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT),
++  });
++  const nodes: Text[] = [];
++  while (walker.nextNode()) nodes.push(walker.currentNode as Text);
++  for (const node of nodes) {
++    const text = node.nodeValue ?? "", f = fold(text);
++    const frag = document.createDocumentFragment();
++    let last = 0;
++    for (let i = f.indexOf(q); i >= 0; i = f.indexOf(q, last)) {
++      if (i > last) frag.append(text.slice(last, i));
++      const m = document.createElement("mark"); m.className = "g-hit"; m.textContent = text.slice(i, i + q.length); frag.append(m);
++      last = i + q.length;
++    }
++    frag.append(text.slice(last));
++    node.replaceWith(frag);
++  }
++  root.querySelector("mark.g-hit")?.scrollIntoView({ block: "center", behavior: "smooth" });
++}
++
++/** Hiển thị HTML hướng dẫn đã làm sạch; `mode` điều khiển ẩn/hiện khối EN / VI bằng CSS (không cần tải lại). */
++export function GuideDoc({ html, mode, project, term, className = "" }: { html: string; mode: GuideMode; project: { name: string }; term?: string; className?: string }) {
++  const safe = useMemo(() => sanitizeGuideHtml(fillTokens(html, project)), [html, project.name]);
++  const ref = useRef<HTMLDivElement>(null);
++  useEffect(() => { if (ref.current) highlight(ref.current, term ?? ""); }, [safe, term, mode]);
++  return <div className={`guide-doc mode-${mode} ${className}`}><div ref={ref} dangerouslySetInnerHTML={{ __html: safe }} /></div>;
++}
+diff --git a/src/modules/guide/GuidePage.tsx b/src/modules/guide/GuidePage.tsx
+new file mode 100644
+index 0000000..390d848
+--- /dev/null
++++ b/src/modules/guide/GuidePage.tsx
+@@ -0,0 +1,309 @@
++import { useCallback, useEffect, useMemo, useState } from "react";
++import { AlertTriangle, ChevronLeft, ChevronRight, FolderKanban, Search, X } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { useAuth } from "@/app/providers/AuthProvider";
++import { useFeedback } from "@/app/providers/FeedbackProvider";
++import { useProjects } from "@/app/providers/ProjectProvider";
++import { can } from "@/core/permissions";
++import { errorMessage } from "@/core/errors";
++import { EmptyState, ErrorState, LoadingState, PageHeader } from "@/components/ui/Display";
++import { Select, TextInput } from "@/components/ui/Form";
++import { Modal } from "@/components/ui/Modal";
++import type { TranslationKey } from "@/i18n";
++import { GuideDoc } from "./GuideDoc";
++import { GuideSectionBody, Notice } from "./GuideSectionBody";
++import * as data from "./data";
++import { defaultMode, missingLangs, searchGuide, titleFor, visibleToc, type SearchHit } from "./logic";
++import type { Guide, GuideMode, GuideSection, GuideVersion, TocItem } from "./types";
++
++const MODE_KEY = "haic_guide_mode";
++const MODES: { id: GuideMode; key: TranslationKey }[] = [{ id: "en", key: "guide.modeEn" }, { id: "both", key: "guide.modeBoth" }, { id: "vi", key: "guide.modeVi" }];
++const INTRO = "intro";
++
++export default function GuidePage() {
++  const { t, lang } = useT();
++  const { profile } = useAuth();
++  const { toast, confirm } = useFeedback();
++  const { projects, loading: projectsLoading, selectedId, selected, select } = useProjects();
++  const isAdmin = can(profile?.role, "guide.manage");
++  const actor = { uid: profile!.uid, name: profile!.name };
++
++  const [mode, setModeState] = useState<GuideMode>(() => {
++    try { const v = localStorage.getItem(MODE_KEY); if (v === "en" || v === "vi" || v === "both") return v; } catch { /* không có localStorage */ }
++    return defaultMode(lang);
++  });
++  const setMode = (m: GuideMode) => { setModeState(m); try { localStorage.setItem(MODE_KEY, m); } catch { /* bỏ qua */ } };
++
++  // ---- Bước 1: chọn dự án (danh sách lấy từ module Dự án có sẵn) ----
++  const [picking, setPicking] = useState(false);
++  const [pq, setPq] = useState("");
++  const matches = useMemo(() => {
++    const q = pq.trim().toLowerCase();
++    return projects.filter((p) => !q || `${p.name} ${p.location ?? ""}`.toLowerCase().includes(q));
++  }, [projects, pq]);
++
++  // ---- Hướng dẫn của dự án đang chọn ----
++  const [guide, setGuide] = useState<Guide | null | undefined>(undefined);   // undefined = đang tải
++  const [versions, setVersions] = useState<GuideVersion[]>([]);
++  const [versionId, setVersionId] = useState<string | null>(null);
++  const [loadErr, setLoadErr] = useState(false);
++  const [tick, setTick] = useState(0);
++  const reload = useCallback(() => setTick((n) => n + 1), []);
++
++  useEffect(() => {
++    if (!selectedId) { setGuide(null); setVersions([]); return; }
++    let live = true;
++    setGuide(undefined); setLoadErr(false);
++    (async () => {
++      try {
++        const g = await data.loadGuide(selectedId);
++        const vs = g ? await data.loadVersions(selectedId, isAdmin) : [];
++        if (!live) return;
++        setGuide(g); setVersions(vs);
++        setVersionId((cur) => (cur && vs.some((v) => v.id === cur) ? cur : (vs.find((v) => v.id === g?.publishedVersionId) ?? vs[0])?.id ?? null));
++        setSectionId(INTRO);
++      } catch (e) { console.warn(e); if (live) { setLoadErr(true); setGuide(null); } }
++    })();
++    return () => { live = false; };
++  }, [selectedId, isAdmin, tick]);
++
++  const version = versions.find((v) => v.id === versionId) ?? null;
++  const toc: TocItem[] = useMemo(() => (version ? visibleToc(version.toc, isAdmin) : []), [version, isAdmin]);
++
++  // ---- Mục đang xem (tải riêng từng mục) ----
++  const [sectionId, setSectionId] = useState<string>(INTRO);
++  const [section, setSection] = useState<GuideSection | null>(null);
++  const [secLoading, setSecLoading] = useState(false);
++  const [secErr, setSecErr] = useState(false);
++  useEffect(() => {
++    if (!selectedId || !version || sectionId === INTRO) { setSection(null); setSecErr(false); return; }
++    let live = true; setSecLoading(true); setSecErr(false);
++    data.loadSection(selectedId, version.id, sectionId, isAdmin)
++      .then((s) => { if (live) setSection(s); })
++      .catch((e) => { console.warn(e); if (live) setSecErr(true); })
++      .finally(() => { if (live) setSecLoading(false); });
++    return () => { live = false; };
++  }, [selectedId, version?.id, sectionId, isAdmin]);
++
++  // ---- Tìm kiếm trong hướng dẫn ----
++  const [q, setQ] = useState("");
++  const [term, setTerm] = useState("");           // từ khóa đang tô sáng trong mục
++  const [hits, setHits] = useState<SearchHit[] | null>(null);
++  const [searching, setSearching] = useState(false);
++  useEffect(() => {
++    if (!selectedId || !version || q.trim().length < 2) { setHits(null); setSearching(false); return; }
++    let live = true; setSearching(true);
++    const h = setTimeout(async () => {
++      try {
++        const all = await data.loadAllSections(selectedId, version.id, isAdmin);
++        if (live) setHits(searchGuide(q, toc, all));
++      } catch (e) { console.warn(e); if (live) toast("error", t("guide.loadError")); }
++      finally { if (live) setSearching(false); }
++    }, 300);
++    return () => { live = false; clearTimeout(h); };
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [q, selectedId, version?.id, toc]);
++  const openHit = (id: string) => { setTerm(q); setSectionId(id); window.scrollTo({ top: 0 }); };
++  const go = (id: string) => { setTerm(""); setSectionId(id); window.scrollTo({ top: 0 }); };
++
++  // ---- Hành động của Admin ----
++  const guard = async (fn: () => Promise<void>) => { try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } };
++  const create = async () => {
++    if (!selected || !(await confirm({ message: t("guide.createConfirm", { name: selected.name }), confirmLabel: t("guide.createFromTemplate") }))) return;
++    await guard(async () => {
++      try { await data.createGuideFromTemplate(selected.id, selected.name, actor); toast("success", t("guide.created")); reload(); }
++      catch (e) { if ((e as Error).message === "guide-exists") { toast("error", t("guide.exists")); reload(); } else throw e; }
++    });
++  };
++  const [pub, setPub] = useState<{ summary: string } | null>(null);
++  const doPublish = async () => {
++    if (!selected || !guide || !version || !pub) return;
++    await guard(async () => { await data.publishVersion(selected.id, guide, version, pub.summary, actor, selected.name); setPub(null); toast("success", t("guide.published.ok")); reload(); });
++  };
++  const archive = async () => {
++    if (!selected || !(await confirm({ message: t("guide.archiveConfirm", { name: selected.name }), danger: true, confirmLabel: t("guide.archive") }))) return;
++    await guard(async () => { await data.archiveGuide(selected.id, actor, selected.name); toast("success", t("guide.archived.ok")); reload(); });
++  };
++
++  const fmt = (ts?: { toDate?: () => Date } | null) => (ts?.toDate ? ts.toDate().toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB") : "—");
++  const idx = toc.findIndex((i) => i.id === sectionId);
++  const prev = sectionId === INTRO ? null : idx > 0 ? toc[idx - 1].id : INTRO;
++  const next = sectionId === INTRO ? toc[0]?.id ?? null : idx >= 0 && idx < toc.length - 1 ? toc[idx + 1].id : null;
++  const cur = toc[idx];
++  const flags = (version?.reviewFlags ?? []).filter((f) => isAdmin && (sectionId === INTRO || f.sectionId === sectionId));
++  const langName = (l: "en" | "vi") => t(l === "en" ? "guide.langEn" : "guide.langVi");
++
++  const tocGroup = (kind: TocItem["kind"], label: TranslationKey) => {
++    const items = toc.filter((i) => i.kind === kind);
++    if (!items.length) return null;
++    return (
++      <div key={kind}>
++        <div className="mb-1 mt-3 font-mono text-[11px] tracking-widest text-muted">{t(label)}</div>
++        {items.map((i) => (
++          <button key={i.id} onClick={() => go(i.id)} aria-current={sectionId === i.id ? "true" : undefined}
++            className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm ${sectionId === i.id ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>
++            <span className="w-4 shrink-0 font-mono text-accent">{i.num}</span>
++            <span className="min-w-0">
++              <span className="block">{titleFor(i.title, mode === "both" ? "en" : mode) || titleFor(i.title, mode === "en" ? "vi" : "en")}{!i.visible && <span className="ml-1 text-xs text-muted">{t("guide.hiddenSection")}</span>}</span>
++              {mode === "both" && i.title.vi && <span className="block text-xs italic text-muted">{i.title.vi}</span>}
++            </span>
++          </button>
++        ))}
++      </div>
++    );
++  };
++
++  return (
++    <div className="flex flex-col gap-4">
++      <PageHeader title={t("guide.title")} actions={
++        <div className="inline-flex overflow-hidden rounded-md border border-line" role="group" aria-label={t("guide.mode")}>
++          {MODES.map((m) => (
++            <button key={m.id} onClick={() => setMode(m.id)} aria-pressed={mode === m.id}
++              className={`px-3 py-1.5 font-mono text-xs ${mode === m.id ? "bg-accent text-white" : "text-fg hover:bg-hover"}`}>{t(m.key)}</button>
++          ))}
++        </div>} />
++
++      {/* Bước 1: dự án */}
++      <div className="card p-3">
++        <div className="flex flex-wrap items-center justify-between gap-2">
++          <div className="flex min-w-0 items-center gap-2">
++            <FolderKanban size={18} className="shrink-0 text-accent" />
++            <div className="min-w-0">
++              <div className="truncate font-semibold text-fg">{selected?.name ?? t("guide.step1")}</div>
++              {selected?.location && <div className="truncate text-xs text-muted">{selected.location}</div>}
++            </div>
++          </div>
++          <button className="btn btn-secondary btn-sm" onClick={() => setPicking((v) => !v)}>{picking ? t("common.close") : t("guide.changeProject")}</button>
++        </div>
++        {picking && (
++          <div className="mt-3 flex flex-col gap-2">
++            <TextInput aria-label={t("guide.searchProject")} placeholder={t("guide.searchProject")} value={pq} onChange={(e) => setPq(e.target.value)} />
++            <div className="max-h-56 overflow-y-auto rounded-md border border-line">
++              {matches.length === 0 && <div className="p-3 text-sm text-muted">{t("guide.noProjectMatch")}</div>}
++              {matches.map((p) => (
++                <button key={p.id} onClick={() => { select(p.id); setPicking(false); setPq(""); }}
++                  className={`block w-full border-b border-line px-3 py-2 text-left text-sm last:border-b-0 hover:bg-hover ${p.id === selectedId ? "bg-accent-soft" : ""}`}>
++                  <div className="font-medium text-fg">{p.name}</div>
++                  {p.location && <div className="text-xs text-muted">{p.location}</div>}
++                </button>
++              ))}
++            </div>
++          </div>
++        )}
++      </div>
++
++      {projectsLoading || guide === undefined ? <LoadingState /> :
++        !projects.length ? <EmptyState text={t("guide.noProjects")} /> :
++        loadErr ? <ErrorState text={t("guide.loadError")} onRetry={reload} /> :
++        !guide || !version ? (
++          <EmptyState text={isAdmin ? t("guide.emptyAdmin") : t("guide.empty")}
++            action={isAdmin && selected && !guide ? <button className="btn btn-primary" onClick={create}>{t("guide.createFromTemplate")}</button> : undefined} />
++        ) : (
++          <>
++            {/* Thông tin hướng dẫn */}
++            <div className="card flex flex-wrap items-center justify-between gap-3 p-3">
++              <div className="min-w-0">
++                <div className="font-serif text-lg font-semibold text-fg">{titleFor(guide.title, mode)}</div>
++                <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
++                  <span className={`badge ${version.status === "published" ? "badge-success" : version.status === "draft" ? "badge-warning" : "badge-muted"}`}>{t(`guide.status.${version.status}` as TranslationKey)}</span>
++                  <span>{t("guide.version")} <b className="font-mono text-fg">{version.versionNumber}</b></span>
++                  {version.publishedAt && <span>{t("guide.published")}: {fmt(version.publishedAt)}{version.publishedBy ? ` ${t("guide.by")} ${version.publishedBy.name}` : ""}</span>}
++                  <span>{t("guide.updated")}: {fmt(version.updatedAt ?? version.createdAt)}{version.updatedBy ? ` ${t("guide.by")} ${version.updatedBy.name}` : ""}</span>
++                </div>
++                {version.changeSummary && <div className="mt-1 text-xs text-muted">{version.changeSummary}</div>}
++              </div>
++              <div className="flex flex-wrap items-end gap-2">
++                {versions.length > 1 && (
++                  <Select label={t("guide.version")} value={version.id} onChange={(e) => { setVersionId(e.target.value); setSectionId(INTRO); }}>
++                    {versions.map((v) => <option key={v.id} value={v.id}>{v.versionNumber} · {t(`guide.status.${v.status}` as TranslationKey)}</option>)}
++                  </Select>
++                )}
++                {isAdmin && version.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setPub({ summary: version.changeSummary })}>{t("guide.publish")}</button>}
++                {isAdmin && guide.hasPublished && <button className="btn btn-danger btn-sm" onClick={archive}>{t("guide.archive")}</button>}
++              </div>
++            </div>
++
++            {isAdmin && guide.archived && <Notice>{t("guide.archivedNotice")}</Notice>}
++            {isAdmin && !guide.archived && version.status === "draft" && <Notice>{t("guide.draftNotice")}</Notice>}
++            {version.status === "archived" && <Notice>{t("guide.oldVersionNotice", { v: version.versionNumber })}</Notice>}
++
++            <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
++              {/* Mục lục + tìm kiếm */}
++              <aside className="card flex flex-col gap-2 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
++                <div className="relative">
++                  <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
++                  <input className="ctl !pl-8 !pr-8" aria-label={t("guide.search")} placeholder={t("guide.search")} value={q} onChange={(e) => setQ(e.target.value)} />
++                  {q && <button className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1 text-muted" aria-label={t("common.close")} onClick={() => { setQ(""); setTerm(""); }}><X size={14} /></button>}
++                </div>
++                {q.trim().length >= 2 ? (
++                  <div>
++                    {searching ? <div className="p-2 text-sm text-muted">{t("guide.searching")}</div> :
++                      hits && hits.length === 0 ? <div className="p-2 text-sm text-muted">{t("guide.noResults")}</div> :
++                      hits && <>
++                        <div className="px-2 pb-1 text-xs text-muted">{t("guide.results", { n: hits.length })}</div>
++                        {hits.map((h) => {
++                          const it = toc.find((x) => x.id === h.sectionId)!;
++                          return (
++                            <button key={h.sectionId} onClick={() => openHit(h.sectionId)} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-hover">
++                              <div className="flex items-center justify-between gap-2 text-sm font-medium text-fg"><span><span className="font-mono text-accent">{it.num}</span> {titleFor(it.title, mode === "both" ? "en" : mode) || it.title.en || it.title.vi}</span><span className="shrink-0 text-xs text-muted">{t("guide.matches", { n: h.count })}</span></div>
++                              <div className="mt-0.5 line-clamp-2 text-xs text-muted">{h.snippet}</div>
++                            </button>
++                          );
++                        })}
++                      </>}
++                  </div>
++                ) : (
++                  <nav aria-label={t("guide.toc")}>
++                    <button onClick={() => go(INTRO)} aria-current={sectionId === INTRO ? "true" : undefined}
++                      className={`flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${sectionId === INTRO ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>{t("guide.overview")}</button>
++                    {tocGroup("procedure", "guide.procedure")}
++                    {tocGroup("appendix", "guide.reference")}
++                  </nav>
++                )}
++              </aside>
++
++              {/* Nội dung */}
++              <main className="card min-w-0 p-4 sm:p-6">
++                {flags.length > 0 && (
++                  <div className="mb-4 rounded-md border border-warning p-3 text-sm" style={{ background: "color-mix(in srgb, var(--c-warning) 10%, transparent)" }}>
++                    <div className="flex items-center gap-2 font-semibold text-fg"><AlertTriangle size={16} className="text-warning" /> {t("guide.review")}</div>
++                    <p className="mt-1 text-xs text-muted">{t("guide.reviewHint")}</p>
++                    <ul className="mt-2 list-disc space-y-1 pl-5">
++                      {flags.map((f) => {
++                        const it = version.toc.find((x) => x.id === f.sectionId);
++                        return <li key={f.sectionId}>{sectionId === INTRO && it && <b className="mr-1 font-mono">{it.num}:</b>}{titleFor(f.note, mode)}</li>;
++                      })}
++                    </ul>
++                    {sectionId === INTRO && version.reviewNote && <p className="mt-2 text-xs italic text-muted">{titleFor(version.reviewNote, mode)}</p>}
++                  </div>
++                )}
++
++                {sectionId === INTRO ? (
++                  <GuideDoc html={version.intro} mode={mode} project={selected ?? { name: "" }} />
++                ) : secLoading ? <LoadingState /> : secErr ? <ErrorState text={t("guide.loadError")} onRetry={() => setSectionId((s) => s)} /> : section && cur ? (
++                  <section className="guide-doc" style={{ display: "block" }}>
++                    <GuideSectionBody toc={cur} html={section.html} mode={mode} project={selected ?? { name: "" }} term={term} missing={missingLangs(section.html, mode).map(langName)} t={t} />
++                  </section>
++                ) : <EmptyState text={t("guide.empty")} />}
++
++                <GuideDoc html={version.footer} mode={mode} project={selected ?? { name: "" }} className="mt-6" />
++
++                <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
++                  <button className="btn btn-secondary btn-sm" disabled={!prev} onClick={() => prev && go(prev)}><ChevronLeft size={15} /> {t("guide.prev")}</button>
++                  <button className="btn btn-secondary btn-sm" disabled={!next} onClick={() => next && go(next)}>{t("guide.next")} <ChevronRight size={15} /></button>
++                </div>
++              </main>
++            </div>
++          </>
++        )}
++
++      {pub && version && (
++        <Modal title={t("guide.publishTitle", { v: version.versionNumber })} onClose={() => setPub(null)}
++          footer={<><button className="btn btn-secondary" onClick={() => setPub(null)}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={doPublish}>{t("guide.publish")}</button></>}>
++          <p className="mb-3 text-sm text-muted">{t("guide.publishHint")}</p>
++          <TextInput label={t("guide.changeSummary")} value={pub.summary} maxLength={300} onChange={(e) => setPub({ summary: e.target.value })} />
++        </Modal>
++      )}
++    </div>
++  );
++}
+diff --git a/src/modules/guide/GuideSectionBody.tsx b/src/modules/guide/GuideSectionBody.tsx
+new file mode 100644
+index 0000000..4112b94
+--- /dev/null
++++ b/src/modules/guide/GuideSectionBody.tsx
+@@ -0,0 +1,25 @@
++import type { ReactNode } from "react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { GuideDoc } from "./GuideDoc";
++import type { GuideMode, TocItem } from "./types";
++
++export function Notice({ children }: { children: ReactNode }) {
++  return <div className="rounded-md border border-line bg-bg-2 px-3 py-2 text-sm text-muted">{children}</div>;
++}
++
++/** Tiêu đề mục (số + EN/VI) rồi nội dung; cảnh báo rõ khi thiếu nội dung của ngôn ngữ đang xem. */
++export function GuideSectionBody({ toc, html, mode, project, term, missing, t }: { toc: TocItem; html: string; mode: GuideMode; project: { name: string }; term: string; missing: string[]; t: ReturnType<typeof useT>["t"] }) {
++  const titleLangs: ("en" | "vi")[] = mode === "both" ? ["en", "vi"] : [mode];
++  return (
++    <div className={`guide-doc mode-${mode}`}>
++      <div className="step-head">
++        <span className="badge">{toc.num}</span>
++        <div>
++          <h2>{titleLangs.map((l) => (toc.title[l] ? <span key={l} style={{ display: "block", fontStyle: l === "vi" && mode === "both" ? "italic" : "normal", fontSize: l === "vi" && mode === "both" ? ".85em" : undefined, opacity: l === "vi" && mode === "both" ? 0.8 : 1 }}>{toc.title[l]}</span> : <span key={l} className="text-muted" style={{ display: "block", fontSize: ".8em" }}>{t("guide.missingTitle", { lang: l.toUpperCase() })}</span>))}</h2>
++        </div>
++      </div>
++      {missing.length > 0 && <Notice>{t("guide.missingLang", { lang: missing.join(", ") })}</Notice>}
++      <GuideDoc html={html} mode={mode} project={project} term={term} />
++    </div>
++  );
++}
+diff --git a/src/modules/guide/data.ts b/src/modules/guide/data.ts
+new file mode 100644
+index 0000000..d7509b1
+--- /dev/null
++++ b/src/modules/guide/data.ts
+@@ -0,0 +1,142 @@
++import { collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
++import { db } from "@/lib/firebase";
++import { logActivity, type Actor } from "@/core/activity";
++import { nextVersionNumber } from "./logic";
++import type { Guide, GuideSection, GuideVersion } from "./types";
++
++/**
++ * Cấu trúc (nằm dưới dự án CÓ SẴN, không tạo bộ sưu tập dự án thứ hai):
++ *   projects/{pid}/guides/borehole-guide                       thông tin chung + cờ hasPublished
++ *   projects/{pid}/guides/borehole-guide/versions/{vid}        mục lục, phần đầu/chân, trạng thái, người/ngày
++ *   projects/{pid}/guides/borehole-guide/versions/{vid}/sections/{sid}   HTML từng mục (tải khi mở mục đó)
++ * Mỗi dự án đúng MỘT hướng dẫn (id cố định) nên không thể tạo trùng.
++ */
++export const GUIDE_ID = "borehole-guide";
++const guideRef = (pid: string) => doc(db, "projects", pid, "guides", GUIDE_ID);
++const versionsCol = (pid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "versions");
++const sectionsCol = (pid: string, vid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "versions", vid, "sections");
++
++const isDenied = (e: unknown) => (e as { code?: string })?.code === "permission-denied";
++const who = (a: Actor) => ({ uid: a.uid, name: a.name });
++
++// ---- Bộ nhớ đệm trong phiên: không đọc lại cùng một mục nhiều lần ----
++const sectionCache = new Map<string, GuideSection>();
++const allLoaded = new Set<string>();
++const key = (pid: string, vid: string, sid: string) => `${pid}/${vid}/${sid}`;
++export function clearGuideCache(pid?: string) {
++  for (const k of [...sectionCache.keys()]) if (!pid || k.startsWith(`${pid}/`)) sectionCache.delete(k);
++  for (const k of [...allLoaded]) if (!pid || k.startsWith(`${pid}/`)) allLoaded.delete(k);
++}
++
++/**
++ * Hướng dẫn của dự án. Người dùng thường: nếu chưa có bản xuất bản, Rules trả permission-denied -> coi như "chưa có".
++ */
++export async function loadGuide(pid: string): Promise<Guide | null> {
++  try {
++    const s = await getDoc(guideRef(pid));
++    return s.exists() ? ({ id: s.id, ...(s.data() as Omit<Guide, "id">) }) : null;
++  } catch (e) { if (isDenied(e)) return null; throw e; }
++}
++
++/** Các phiên bản. Admin: tất cả. Người dùng thường: chỉ bản đã xuất bản/lưu trữ (Rules bắt buộc có điều kiện lọc này). */
++export async function loadVersions(pid: string, isAdmin: boolean): Promise<GuideVersion[]> {
++  const q = isAdmin ? query(versionsCol(pid)) : query(versionsCol(pid), where("status", "in", ["published", "archived"]));
++  try {
++    const snap = await getDocs(q);
++    const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<GuideVersion, "id">) }));
++    return list.sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
++  } catch (e) { if (isDenied(e)) return []; throw e; }
++}
++
++export async function loadSection(pid: string, vid: string, sid: string, isAdmin: boolean): Promise<GuideSection | null> {
++  const k = key(pid, vid, sid);
++  const hit = sectionCache.get(k);
++  if (hit) return hit;
++  const s = await getDoc(doc(sectionsCol(pid, vid), sid));
++  if (!s.exists()) return null;
++  const v = { id: s.id, ...(s.data() as Omit<GuideSection, "id">) };
++  if (!isAdmin && !v.published) return null;
++  sectionCache.set(k, v);
++  return v;
++}
++
++/** Tải mọi mục của một phiên bản (chỉ dùng khi tìm kiếm). Người dùng thường phải lọc published == true theo Rules. */
++export async function loadAllSections(pid: string, vid: string, isAdmin: boolean): Promise<Record<string, GuideSection>> {
++  const base = `${pid}/${vid}`;
++  if (!allLoaded.has(base)) {
++    const q = isAdmin ? query(sectionsCol(pid, vid)) : query(sectionsCol(pid, vid), where("published", "==", true));
++    const snap = await getDocs(q);
++    snap.docs.forEach((d) => sectionCache.set(key(pid, vid, d.id), { id: d.id, ...(d.data() as Omit<GuideSection, "id">) }));
++    allLoaded.add(base);
++  }
++  const out: Record<string, GuideSection> = {};
++  for (const [k, v] of sectionCache) if (k.startsWith(`${base}/`)) out[v.id] = v;
++  return out;
++}
++
++/** Admin: tạo hướng dẫn bản nháp v1.0 từ nội dung mẫu Techo (nạp theo yêu cầu, không nằm trong gói chính). */
++export async function createGuideFromTemplate(pid: string, projectName: string, actor: Actor): Promise<void> {
++  if ((await getDoc(guideRef(pid))).exists()) throw new Error("guide-exists");
++  const seed = (await import("./seed/techoSeed.json")).default as unknown as {
++    intro: string; footer: string; sections: { id: string; kind: "procedure" | "appendix"; num: string; title: { en: string; vi: string }; html: string }[];
++    reviewFlags: GuideVersion["reviewFlags"]; reviewNote: GuideVersion["reviewNote"];
++  };
++  const vid = "v1";
++  const batch = writeBatch(db);
++  batch.set(guideRef(pid), {
++    title: { en: "Borehole Sampling & Logging Guide", vi: "Hướng dẫn Lấy mẫu & Ghi nhật ký Hố khoan" },
++    hasPublished: false, archived: false, latestVersionId: vid,
++    createdBy: who(actor), createdAt: serverTimestamp(), updatedBy: who(actor), updatedAt: serverTimestamp(),
++  });
++  batch.set(doc(versionsCol(pid), vid), {
++    versionNumber: "1.0", status: "draft", changeSummary: "Initial version from the Techo field guide template",
++    toc: seed.sections.map((s) => ({ id: s.id, kind: s.kind, num: s.num, title: s.title, visible: true })),
++    intro: seed.intro, footer: seed.footer, reviewFlags: seed.reviewFlags ?? [], reviewNote: seed.reviewNote ?? { en: "", vi: "" },
++    createdBy: who(actor), createdAt: serverTimestamp(), updatedBy: who(actor), updatedAt: serverTimestamp(),
++  });
++  for (const s of seed.sections) batch.set(doc(sectionsCol(pid, vid), s.id), { html: s.html, published: false, updatedBy: who(actor), updatedAt: serverTimestamp() });
++  await batch.commit();
++  clearGuideCache(pid);
++  await logActivity(pid, actor, "created", "guide", `${projectName} · v1.0`);
++}
++
++/** Admin: xuất bản một phiên bản (bản đã xuất bản trước đó chuyển sang "lưu trữ" nhưng vẫn xem được như phiên bản cũ). */
++export async function publishVersion(pid: string, guide: Guide, version: GuideVersion, summary: string, actor: Actor, projectName: string): Promise<void> {
++  const batch = writeBatch(db);
++  if (guide.publishedVersionId && guide.publishedVersionId !== version.id) {
++    batch.update(doc(versionsCol(pid), guide.publishedVersionId), { status: "archived", updatedBy: who(actor), updatedAt: serverTimestamp() });
++  }
++  for (const it of version.toc) batch.update(doc(sectionsCol(pid, version.id), it.id), { published: true });
++  batch.update(doc(versionsCol(pid), version.id), {
++    status: "published", changeSummary: summary.trim() || version.changeSummary,
++    publishedBy: who(actor), publishedAt: serverTimestamp(), updatedBy: who(actor), updatedAt: serverTimestamp(),
++  });
++  batch.update(guideRef(pid), { hasPublished: true, archived: false, publishedVersionId: version.id, updatedBy: who(actor), updatedAt: serverTimestamp() });
++  await batch.commit();
++  clearGuideCache(pid);
++  await logActivity(pid, actor, "updated", "guide", `${projectName} · v${version.versionNumber} published`);
++}
++
++/** Admin: lưu trữ cả hướng dẫn — người dùng thường không còn thấy (Rules chặn đọc khi hasPublished = false). */
++export async function archiveGuide(pid: string, actor: Actor, projectName: string): Promise<void> {
++  await writeBatch(db).update(guideRef(pid), { hasPublished: false, archived: true, updatedBy: who(actor), updatedAt: serverTimestamp() }).commit();
++  clearGuideCache(pid);
++  await logActivity(pid, actor, "updated", "guide", `${projectName} · archived`);
++}
++
++/** Dùng khi xóa dự án: xóa toàn bộ guides/versions/sections của dự án đó. */
++export async function deleteGuideTree(pid: string): Promise<void> {
++  const del = async (refs: { ref: import("firebase/firestore").DocumentReference }[]) => {
++    for (let i = 0; i < refs.length; i += 400) { const b = writeBatch(db); refs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
++  };
++  const guides = await getDocs(collection(db, "projects", pid, "guides"));
++  for (const g of guides.docs) {
++    const versions = await getDocs(collection(g.ref, "versions"));
++    for (const v of versions.docs) await del((await getDocs(collection(v.ref, "sections"))).docs);
++    await del(versions.docs);
++  }
++  await del(guides.docs);
++  clearGuideCache(pid);
++}
++
++export { nextVersionNumber };
+diff --git a/src/modules/guide/guide.css b/src/modules/guide/guide.css
+new file mode 100644
+index 0000000..6ae83a3
+--- /dev/null
++++ b/src/modules/guide/guide.css
+@@ -0,0 +1,154 @@
++/* Hướng dẫn lấy mẫu & ghi nhật ký — CSS có phạm vi .guide-doc (chuyển từ bản mẫu Techo).
++   Màu nền/chữ/viền lấy từ token của app nên đổi theo theme sáng/tối cá nhân; màu ngữ nghĩa (đất/đá/cảnh báo) và "tấm giấy" tham chiếu giữ cố định. */
++.guide-doc{
++  --bg:var(--c-bg); --bg-panel:var(--c-card); --bg-panel2:var(--c-bg-2);
++  --bg-raised:color-mix(in srgb, var(--c-text) 9%, var(--c-card));
++  --border:var(--c-border); --border-soft:var(--c-border);
++  --text:var(--c-text); --text-dim:var(--c-text-2); --text-faint:var(--c-text-2);
++  --rock:#cf9350; --rock-dim:#7a5c33; --soil:#83a077; --soil-dim:#4d5f47; --warn:#c15a41; --warn-dim:#8a4535; --info:#5f8ba1; --info-dim:#3c4e58;
++  --serif:'Spectral', Georgia, 'Times New Roman', serif; --sans:inherit; --mono:ui-monospace, 'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, monospace;
++  --plate-bg:#f2eee2; --plate-line:#ddd6c2; --plate-ink:#2a281f; --plate-navy:#274a63; --plate-red:#a8452c; --plate-green:#4f6f4a;
++  color:var(--text); line-height:1.6; font-size:15px;
++}
++.guide-doc *{box-sizing:border-box;}
++.guide-doc footer{border-top:1px solid var(--border-soft); padding:1.2rem 0 0; margin-top:2rem; color:var(--text-faint); font-size:.78rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;}
++.guide-doc mark.g-hit{background:color-mix(in srgb, var(--rock) 45%, transparent); color:inherit; border-radius:2px; padding:0 1px;}
++.guide-doc .plate mark.g-hit{color:#2a281f;}
++.guide-doc svg{max-width:100%; height:auto;}
++.guide-doc table{display:table;}
++.guide-wide{overflow-x:auto;}
++.guide-doc a{color:var(--info);}
++.guide-doc h1, .guide-doc h2, .guide-doc h3, .guide-doc h4{font-family:var(--serif); font-weight:600; margin:0 0 .4em;}
++.guide-doc .num{font-family:var(--mono); font-weight:500;}
++.guide-doc .en, .guide-doc .vi{display:block;}
++.guide-doc .inline-en, .guide-doc .inline-vi{display:inline;}
++.guide-doc.mode-en .vi, .guide-doc.mode-en .inline-vi{display:none !important;}
++.guide-doc.mode-vi .en, .guide-doc.mode-vi .inline-en{display:none !important;}
++.guide-doc .vi{color:var(--text-dim); font-style:italic;}
++.guide-doc .vi-inline{display:inline; font-style:normal;}
++.guide-doc .vi-inline::before{content:" / "; font-style:normal;}
++.guide-doc.mode-vi .vi-inline::before{content:"";}
++.guide-doc .plate .vi-inline{color:#5b5748;}
++.guide-doc .mode-both .pair{margin-bottom:.15rem;}
++.guide-doc .pair .vi{margin-top:.15rem;}
++.guide-doc .plate .vi{color:#5b5748;}
++.guide-doc .hero{padding:1.6rem 0 2.4rem; border-bottom:1px solid var(--border-soft); margin-bottom:2.2rem;}
++.guide-doc .kicker{font-family:var(--mono); font-size:.72rem; letter-spacing:.14em; color:var(--rock); margin-bottom:.6rem;}
++.guide-doc .hero h1{font-size:2rem; color:var(--text); max-width:26ch;}
++.guide-doc .hero .sub{color:var(--text-dim); max-width:60ch; margin-top:.5rem;}
++.guide-doc .hero-strip{display:flex; gap:1.6rem; margin-top:1.4rem; flex-wrap:wrap;}
++.guide-doc .hero-strip .stat{border-left:2px solid var(--rock-dim); padding-left:.7rem;}
++.guide-doc .hero-strip .stat b{display:block; font-family:var(--mono); font-size:1rem; color:var(--rock);}
++.guide-doc .hero-strip .stat span{font-size:.72rem; color:var(--text-faint);}
++.guide-doc section.step{margin-bottom:2.8rem; scroll-margin-top:70px;}
++.guide-doc .step-head{display:flex; align-items:flex-start; gap:.9rem; margin-bottom:1rem;}
++.guide-doc .step-head .badge{font-family:var(--mono); font-size:.85rem; color:#14110c;
++    background:var(--rock); border-radius:6px; width:2rem; height:2rem;
++    display:flex; align-items:center; justify-content:center; flex:none; margin-top:.1rem;}
++.guide-doc section.step.alt .step-head .badge{background:var(--soil);}
++.guide-doc .step-head h2{font-size:1.3rem; color:var(--text);}
++.guide-doc .step-head .vi{font-size:.85rem; color:var(--text-faint); font-weight:400; font-family:var(--sans); font-style:normal; margin-top:.15rem;}
++.guide-doc .card{background:var(--bg-panel); border:1px solid var(--border-soft);
++    border-radius:10px; padding:1.1rem 1.3rem; margin-bottom:1rem;}
++.guide-doc .lbl{font-family:var(--mono); font-size:.65rem; letter-spacing:.1em; color:var(--text-faint); margin-bottom:.4rem; display:block;}
++.guide-doc ul.rules{margin:.3rem 0; padding-left:1.1rem;}
++.guide-doc ul.rules li{margin-bottom:.4rem;}
++.guide-doc .callout{border:1px solid var(--warn-dim); background:rgba(193,90,65,0.08);
++    border-radius:10px; padding:.9rem 1.2rem; margin:1rem 0;
++    display:flex; gap:.8rem; align-items:flex-start;}
++.guide-doc .callout .mark{color:var(--warn); font-family:var(--serif); font-weight:700; font-size:1.1rem; flex:none;}
++.guide-doc .callout.info{border-color:var(--info-dim); background:rgba(124,160,180,0.08);}
++.guide-doc .callout.info .mark{color:var(--info);}
++.guide-doc table{width:100%; border-collapse:collapse; font-size:.86rem;}
++.guide-doc th, .guide-doc td{text-align:left; padding:.5rem .6rem; border-bottom:1px solid var(--border-soft); vertical-align:top;}
++.guide-doc th{font-family:var(--mono); font-size:.64rem; letter-spacing:.06em; color:var(--text-faint); font-weight:500; text-transform:uppercase;}
++.guide-doc tr:last-child td{border-bottom:none;}
++.guide-doc td.num, .guide-doc th.num{font-family:var(--mono); color:var(--info); white-space:nowrap;}
++.guide-doc .grade-tag{font-family:var(--mono); font-weight:600; padding:.12rem .5rem; border-radius:5px; font-size:.78rem;}
++.guide-doc .plate{background-color:var(--plate-bg); color:var(--plate-ink);
++    background-image:linear-gradient(var(--plate-line) 1px, transparent 1px), linear-gradient(90deg, var(--plate-line) 1px, transparent 1px);
++    background-size:22px 22px;
++    border-radius:10px; border:1px solid #cfc7ac;
++    padding:1.4rem 1.6rem; margin:1rem 0 1.4rem;}
++.guide-doc .plate h4{color:var(--plate-navy); font-size:1.05rem; margin-bottom:.2rem;}
++.guide-doc .plate .plate-kicker{font-family:var(--mono); font-size:.62rem; letter-spacing:.1em; color:#867f68; display:flex; justify-content:space-between; margin-bottom:.6rem;}
++.guide-doc .plate table{font-size:.82rem;}
++.guide-doc .plate th{color:#7c745c; border-bottom:1px solid #c7bfa4;}
++.guide-doc .plate td{border-bottom:1px solid #e2dcc8; color:var(--plate-ink);}
++.guide-doc .plate td.num, .guide-doc .plate th.num{color:var(--plate-navy); font-family:var(--mono);}
++.guide-doc .plate .note-box{background:#e9e2cd; border:1px solid #cfc7ac; border-radius:8px; padding:.8rem 1rem; font-size:.82rem; margin:.7rem 0;}
++.guide-doc .plate .formula-box{background:#fbfaf4; border:1px solid #cfc7ac; border-radius:8px; padding:.9rem 1.1rem; font-family:var(--mono); font-size:.9rem;}
++.guide-doc .plate .result{font-size:1.3rem; font-weight:700;}
++.guide-doc .plate .result.tcr{color:var(--plate-red);}
++.guide-doc .plate .result.rqd{color:var(--plate-red);}
++.guide-doc .plate .check{color:var(--plate-green); font-weight:700;}
++.guide-doc .plate .cross{color:var(--plate-red); font-weight:700;}
++.guide-doc .sym-group{margin-bottom:1.1rem;}
++.guide-doc .sym-group h5{font-family:var(--serif); color:var(--plate-navy); font-size:.92rem; margin:0 0 .5rem; border-bottom:1px solid #c7bfa4; padding-bottom:.25rem;}
++.guide-doc .sym-cols{display:grid; grid-template-columns:1fr 1fr; gap:0 1.6rem;}
++.guide-doc .sym-list{display:flex; flex-direction:column; gap:.35rem;}
++.guide-doc .sym-row{display:flex; align-items:center; gap:.6rem;}
++.guide-doc .sym-row svg{flex:none; border-radius:2px;}
++.guide-doc .sym-row .lab{font-size:.8rem; line-height:1.25;}
++.guide-doc .sym-row .lab .vi{font-size:.72rem; margin-top:0;}
++.guide-doc .run-card{background:var(--bg-panel2); border:1px solid var(--border-soft); border-radius:10px; padding:.85rem 1rem; margin-bottom:.7rem;}
++.guide-doc .run-card .run-title{font-family:var(--mono); font-size:.78rem; color:var(--text-dim); margin-bottom:.6rem; display:flex; justify-content:space-between; flex-wrap:wrap; gap:.3rem;}
++.guide-doc .run-card .run-title b{color:var(--text);}
++.guide-doc .run-chips{display:flex; gap:.6rem; flex-wrap:wrap;}
++.guide-doc .chip{flex:1 1 150px; border-radius:8px; padding:.55rem .7rem; text-align:center;}
++.guide-doc .chip .rng{font-family:var(--mono); font-weight:700; font-size:.88rem; display:block;}
++.guide-doc .chip .tag{font-family:var(--mono); font-size:.62rem; letter-spacing:.08em; display:block; margin-top:.15rem;}
++.guide-doc .chip.run{background:var(--bg-raised); color:var(--text-dim);}
++.guide-doc .chip.sample{background:var(--soil); color:#14110c;}
++.guide-doc .chip.spt{background:var(--rock); color:#14110c;}
++.guide-doc .repeat-row{background:transparent; border:1px dashed var(--border); border-radius:8px; padding:.6rem 1rem; text-align:center; color:var(--text-faint); font-size:.8rem; margin-bottom:.7rem;}
++.guide-doc .core-diagram{display:flex; gap:1.4rem; align-items:stretch;}
++.guide-doc .core-col{width:70px; flex:none; display:flex; flex-direction:column; border:1px solid #9c9377; border-radius:4px; overflow:hidden; height:380px;}
++.guide-doc .core-col .seg{display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:.62rem; color:#fff; text-align:center; border-bottom:1px solid rgba(0,0,0,.25); padding:2px;}
++.guide-doc .core-col .seg.sound{background:#4a4335;}
++.guide-doc .core-col .seg.weak{background:repeating-linear-gradient(45deg,#8a7e5f,#8a7e5f 4px,#6a6047 4px,#6a6047 8px); color:#2a281f;}
++.guide-doc .core-void{height:16px; background:repeating-linear-gradient(45deg,#e3ddc7,#e3ddc7 4px,#cfc7ac 4px,#cfc7ac 8px); border:1px dashed #a8452c; border-top:none; width:70px; flex:none; display:flex; align-items:center; justify-content:center; font-size:.55rem; font-family:var(--mono); color:var(--plate-red);}
++.guide-doc .core-desc{flex:1; display:flex; flex-direction:column; gap:0;}
++.guide-doc .core-desc .drow{flex:1; display:flex; align-items:center; padding:.2rem 0; border-bottom:1px dashed #d8d1ba; font-size:.78rem;}
++.guide-doc .core-desc .drow:last-child{border-bottom:none;}
++.guide-doc .core-desc .drow b{color:var(--plate-navy); margin-right:.4em;}
++.guide-doc .scale-row{display:flex; align-items:center; gap:.7rem; padding:.35rem 0;}
++.guide-doc .scale-row .n{font-family:var(--mono); width:4.2rem; flex:none; font-size:.78rem; color:var(--plate-navy);}
++.guide-doc .scale-row .term{width:8.5rem; flex:none; font-weight:600; font-size:.82rem;}
++.guide-doc .scale-row .track{flex:1; background:#e2dcc8; border-radius:4px; height:12px; overflow:hidden;}
++.guide-doc .scale-row .fill{height:100%; background:var(--plate-green);}
++.guide-doc .spt-rig{display:flex; gap:1.6rem; align-items:flex-start; flex-wrap:wrap;}
++.guide-doc .rig-visual{width:160px; flex:none; display:flex; flex-direction:column; align-items:center;}
++.guide-doc .hammer{width:70px; padding:.5rem; background:var(--plate-navy); color:#fff; border-radius:8px 8px 4px 4px; text-align:center; font-family:var(--mono); font-size:.7rem; margin-bottom:.3rem;}
++.guide-doc .rod{width:8px; background:#8a8265; margin-bottom:.3rem;}
++.guide-doc .interval-stack{width:60px; border:1px solid #9c9377; border-radius:4px; overflow:hidden; display:flex; flex-direction:column;}
++.guide-doc .interval-stack .iv{height:44px; display:flex; align-items:center; justify-content:center; font-family:var(--mono); font-size:.6rem; text-align:center; border-bottom:1px solid #9c9377;}
++.guide-doc .interval-stack .iv:last-child{border-bottom:none;}
++.guide-doc .interval-stack .iv.seat{background:#d8d1ba; color:#6b6455;}
++.guide-doc .interval-stack .iv.count{background:#c78a4a; color:#2a2114; font-weight:700;}
++.guide-doc .rig-notes{flex:1; min-width:240px; display:flex; flex-direction:column; gap:.6rem;}
++.guide-doc .rig-note{display:flex; gap:.6rem; align-items:flex-start;}
++.guide-doc .rig-note .bnum{width:22px; height:22px; border-radius:50%; background:var(--plate-navy); color:#fff; font-family:var(--mono); font-size:.7rem; display:flex; align-items:center; justify-content:center; flex:none;}
++.guide-doc .criteria-grid{display:grid; grid-template-columns:1fr 1fr; gap:.7rem; margin-top:1rem;}
++.guide-doc .crit{border-radius:8px; padding:.7rem .9rem; font-size:.82rem;}
++.guide-doc .crit b{display:block; font-family:var(--mono); font-size:1rem; margin-top:.15rem;}
++.guide-doc .crit.c1{background:#dde7ec; border:1px solid #b7cbd4;}
++.guide-doc .crit.c2{background:#e5e2d4; border:1px solid #cac2a4;}
++.guide-doc .crit.c3{background:#e9ddc4; border:1px solid #d3c398;}
++.guide-doc .crit.c4{background:#f1d9d0; border:1px solid #dcb2a2;}
++.guide-doc .pillbox{display:flex; flex-wrap:wrap; gap:.4rem; margin:.5rem 0;}
++.guide-doc .pill{background:#e9e2cd; border:1px solid #cfc7ac; border-radius:20px; padding:.25rem .7rem; font-size:.76rem; color:#2a281f;}
++.guide-doc .photo-note{display:flex; gap:.9rem; align-items:flex-start; background:var(--bg-panel2); border:1px solid var(--border-soft); border-radius:10px; padding:.9rem 1.1rem;}
++.guide-doc .photo-note .icon{font-size:1.4rem; flex:none;}
++.guide-doc .eqline{display:flex; align-items:center; gap:.6rem; padding:.5rem 0; border-bottom:1px solid var(--border-soft);}
++.guide-doc .eqline:last-child{border-bottom:none;}
++.guide-doc .eqtag{font-family:var(--mono); font-size:.72rem; background:var(--bg-raised); border:1px solid var(--border); color:var(--rock); padding:.15rem .5rem; border-radius:5px; flex:none; min-width:3.6rem; text-align:center;}
++@media (max-width:880px){
++.guide-doc .sym-cols{grid-template-columns:1fr;}
++.guide-doc .core-diagram{flex-direction:column;}
++.guide-doc .core-col{width:100%; flex-direction:row; height:auto;}
++.guide-doc .core-col .seg{flex:none; width:auto; padding:.5rem;}
++.guide-doc .core-void{width:100%;}
++}
++/* Chữ Việt có dấu trong thẻ đơn cách (mono): dùng font thường để không vỡ dấu khi máy thiếu font mono tiếng Việt */
++.guide-doc .tag.vi, .guide-doc .run-title .vi, .guide-doc .chip .vi, .guide-doc .plate-kicker .vi, .guide-doc th .vi{font-family:var(--sans); letter-spacing:0;}
+diff --git a/src/modules/guide/logic.test.ts b/src/modules/guide/logic.test.ts
+new file mode 100644
+index 0000000..99cd1d1
+--- /dev/null
++++ b/src/modules/guide/logic.test.ts
+@@ -0,0 +1,58 @@
++import { describe, expect, it } from "vitest";
++import { defaultMode, escapeHtml, fillTokens, fold, hasLang, missingLangs, nextVersionNumber, plainText, searchGuide, titleFor, visibleToc } from "./logic";
++import type { TocItem } from "./types";
++import seed from "./seed/techoSeed.json";
++
++const toc: TocItem[] = [
++  { id: "a", kind: "procedure", num: "1", title: { en: "Sampling schedule", vi: "Quy cách lấy mẫu" }, visible: true },
++  { id: "b", kind: "appendix", num: "A", title: { en: "Core recovery", vi: "Độ thu hồi lõi" }, visible: false },
++];
++
++describe("guide logic", () => {
++  it("chế độ mặc định theo ngôn ngữ giao diện", () => { expect(defaultMode("en")).toBe("en"); expect(defaultMode("vi")).toBe("vi"); });
++  it("tiêu đề theo chế độ, thiếu thì không dịch bậy", () => {
++    const t = { en: "Soil", vi: "Đất" };
++    expect(titleFor(t, "en")).toBe("Soil"); expect(titleFor(t, "vi")).toBe("Đất"); expect(titleFor(t, "both")).toBe("Soil / Đất");
++    expect(titleFor({ en: "Soil", vi: "" }, "vi")).toBe("");
++  });
++  it("phát hiện thiếu ngôn ngữ", () => {
++    const h = '<p class="en">x</p><p class="vi">y</p>';
++    expect(missingLangs(h, "both")).toEqual([]);
++    expect(missingLangs('<p class="en">x</p>', "vi")).toEqual(["vi"]);
++    expect(hasLang('<span class="inline-vi">a</span>', "vi")).toBe(true);
++    expect(hasLang('<p class="envelope">x</p>', "en")).toBe(false);
++  });
++  it("token {{project}} được thay và escape", () => {
++    expect(fillTokens("A {{project}} B {{project}}", { name: '<b>X&Y</b>' })).toBe("A &lt;b&gt;X&amp;Y&lt;/b&gt; B &lt;b&gt;X&amp;Y&lt;/b&gt;");
++    expect(escapeHtml(`"'`)).toBe("&quot;&#39;");
++  });
++  it("plainText bỏ thẻ và SVG", () => { expect(plainText('<p>A &amp; B</p><svg><text>HIDE</text></svg><p>C</p>')).toBe("A & B C"); });
++  it("fold bỏ dấu, giữ độ dài", () => { const s = "Quy cách Đất ạ"; expect(fold(s)).toBe("quy cach dat a"); expect(fold(s).length).toBe(s.length); });
++  it("tìm kiếm không phân biệt dấu, cả hai ngôn ngữ, bỏ mục ẩn", () => {
++    const secs = { a: { id: "a", published: true, html: '<p class="en">Every sample is 0.5 m</p><p class="vi">Mọi mẫu đều dài 0.5 m</p>' }, b: { id: "b", published: true, html: "<p>mau</p>" } };
++    const r = searchGuide("mau", toc, secs);
++    expect(r.map((h) => h.sectionId)).toEqual(["a"]);
++    expect(r[0].count).toBeGreaterThan(0);
++    expect(searchGuide("x", toc, secs)).toEqual([]);
++  });
++  it("số phiên bản kế tiếp", () => { expect(nextVersionNumber([])).toBe("1.0"); expect(nextVersionNumber(["1.0", "2.0"])).toBe("3.0"); });
++  it("mục ẩn chỉ Admin thấy", () => { expect(visibleToc(toc, false)).toHaveLength(1); expect(visibleToc(toc, true)).toHaveLength(2); });
++});
++
++describe("nội dung mẫu Techo", () => {
++  const s = seed as { intro: string; footer: string; sections: { id: string; kind: string; num: string; title: { en: string; vi: string }; html: string }[]; reviewFlags: { sectionId: string }[] };
++  it("đủ 10 mục quy trình (0–9) và 6 phụ lục (A–F), có đủ tiêu đề EN + VI", () => {
++    expect(s.sections.filter((x) => x.kind === "procedure").map((x) => x.num)).toEqual(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]);
++    expect(s.sections.filter((x) => x.kind === "appendix").map((x) => x.num)).toEqual(["A", "B", "C", "D", "E", "F"]);
++    for (const x of s.sections) { expect(x.title.en).toBeTruthy(); expect(x.title.vi).toBeTruthy(); expect(x.title.en).not.toMatch(/&amp;/); }
++  });
++  it("không còn tên dự án cứng, dùng token; không có script/sự kiện", () => {
++    const all = JSON.stringify(s);
++    expect(all).not.toMatch(/Techo/); expect(s.intro).toContain("{{project}}");
++    expect(all).not.toMatch(/<script|onerror=|onclick=|javascript:/i);
++  });
++  it("mọi mục đều có cả khối EN và VI; cờ rà soát trỏ đúng mục", () => {
++    for (const x of s.sections) { expect(hasLang(x.html, "en")).toBe(true); expect(hasLang(x.html, "vi")).toBe(true); }
++    for (const f of s.reviewFlags) expect(s.sections.some((x) => x.id === f.sectionId)).toBe(true);
++  });
++});
+diff --git a/src/modules/guide/logic.ts b/src/modules/guide/logic.ts
+new file mode 100644
+index 0000000..50bb1ed
+--- /dev/null
++++ b/src/modules/guide/logic.ts
+@@ -0,0 +1,72 @@
++import type { Bi, GuideMode, GuideSection, TocItem } from "./types";
++import type { Lang } from "@/i18n";
++
++/** Chế độ mặc định theo ngôn ngữ giao diện. */
++export const defaultMode = (ui: Lang): GuideMode => (ui === "en" ? "en" : "vi");
++
++/** Tiêu đề theo chế độ: both -> "EN / VI"; thiếu ngôn ngữ thì lùi về ngôn ngữ còn lại. */
++export function titleFor(t: Bi, mode: GuideMode): string {
++  if (mode === "both") return t.en && t.vi && t.en !== t.vi ? `${t.en} / ${t.vi}` : t.en || t.vi;
++  return t[mode] || "";
++}
++export const titleMissing = (t: Bi, mode: GuideMode) => (mode === "both" ? !t.en || !t.vi : !t[mode]);
++
++/** Nội dung HTML có khối của ngôn ngữ này không (khối class="en" / class="vi" hoặc inline-en/vi). */
++export function hasLang(html: string, lang: "en" | "vi"): boolean {
++  return new RegExp(`class="[^"]*\\b(?:${lang}|inline-${lang})\\b`).test(html);
++}
++/** Các ngôn ngữ còn thiếu so với chế độ đang xem (rỗng = đủ). */
++export function missingLangs(html: string, mode: GuideMode): ("en" | "vi")[] {
++  const need: ("en" | "vi")[] = mode === "both" ? ["en", "vi"] : [mode];
++  return need.filter((l) => !hasLang(html, l));
++}
++
++/** Thay token {{project}} bằng tên dự án thật (đã escape). */
++export const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
++export const fillTokens = (html: string, project: { name: string }) => html.replace(/\{\{project\}\}/g, escapeHtml(project.name));
++
++const ENT: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
++/** Văn bản thuần (bỏ thẻ, bỏ SVG) để tìm kiếm — không cần DOM nên chạy được ở mọi nơi. */
++export function plainText(html: string): string {
++  return html.replace(/<svg[\s\S]*?<\/svg>/gi, " ").replace(/<\/(p|div|li|tr|h\d|section)>/gi, " ").replace(/<[^>]+>/g, " ")
++    .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (m) => ENT[m]).replace(/\s+/g, " ").trim();
++}
++
++export interface SearchHit { sectionId: string; snippet: string; count: number }
++/** Bỏ dấu + hạ chữ thường, GIỮ NGUYÊN độ dài từng ký tự (để vị trí khớp với văn bản gốc khi tô sáng/cắt đoạn trích). */
++export function fold(s: string): string {
++  let out = "";
++  for (const ch of s) {
++    if (ch.length !== 1) { out += ch; continue; }
++    out += (ch === "đ" || ch === "Đ" ? "d" : ch.normalize("NFD")[0]).toLowerCase();
++  }
++  return out;
++}
++
++/** Tìm không phân biệt hoa/thường và dấu tiếng Việt, trên mục lục + nội dung các mục đã tải (cả hai ngôn ngữ). */
++export function searchGuide(query: string, toc: TocItem[], sections: Record<string, GuideSection | undefined>): SearchHit[] {
++  const q = fold(query.trim());
++  if (q.length < 2) return [];
++  const hits: SearchHit[] = [];
++  for (const it of toc) {
++    if (!it.visible) continue;
++    const s = sections[it.id];
++    const text = `${it.title.en} ${it.title.vi} ${s ? plainText(s.html) : ""}`;
++    const f = fold(text);
++    let count = 0, first = -1, from = 0;
++    for (;;) { const i = f.indexOf(q, from); if (i < 0) break; if (first < 0) first = i; count++; from = i + q.length; }
++    if (!count) continue;
++    const a = Math.max(0, first - 40), b = Math.min(text.length, first + q.length + 80);
++    hits.push({ sectionId: it.id, count, snippet: `${a > 0 ? "…" : ""}${text.slice(a, b)}${b < text.length ? "…" : ""}` });
++  }
++  return hits;
++}
++
++/** Số phiên bản kế tiếp: "1.0" -> "2.0"; không có -> "1.0". */
++export function nextVersionNumber(existing: string[]): string {
++  const majors = existing.map((v) => parseInt(v, 10)).filter((n) => Number.isFinite(n));
++  return `${majors.length ? Math.max(...majors) + 1 : 1}.0`;
++}
++
++/** Mục lục chỉ gồm mục đang hiện (người dùng thường); Admin thấy cả mục ẩn. */
++export const visibleToc = (toc: TocItem[], isAdmin: boolean) => (isAdmin ? toc : toc.filter((i) => i.visible));
+diff --git a/src/modules/guide/sanitize.ts b/src/modules/guide/sanitize.ts
+new file mode 100644
+index 0000000..21277b6
+--- /dev/null
++++ b/src/modules/guide/sanitize.ts
+@@ -0,0 +1,14 @@
++import DOMPurify from "dompurify";
++
++/**
++ * Làm sạch HTML của hướng dẫn trước khi hiển thị (nội dung do Admin soạn và lưu trong Firestore):
++ * giữ HTML + SVG nội tuyến (sơ đồ kỹ thuật), class/style; chặn script, sự kiện on*, iframe, form, liên kết javascript:.
++ */
++export function sanitizeGuideHtml(html: string): string {
++  return DOMPurify.sanitize(html, {
++    USE_PROFILES: { html: true, svg: true, svgFilters: false },
++    FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "input", "button", "style", "link", "meta", "foreignObject"],
++    FORBID_ATTR: ["srcdoc", "formaction"],
++    ALLOW_DATA_ATTR: false,
++  });
++}
+diff --git a/src/modules/guide/seed/techoSeed.json b/src/modules/guide/seed/techoSeed.json
+new file mode 100644
+index 0000000..f805c1e
+--- /dev/null
++++ b/src/modules/guide/seed/techoSeed.json
+@@ -0,0 +1 @@
++{"intro": "<div class=\"kicker\">GEOTECHNICAL FIELD REFERENCE — GEO/HKSAR BASIS · ASTM D1586 / D2488</div>\n    <h1><span class=\"en\">Borehole Sampling &amp; Logging Guide</span><span class=\"vi\">Hướng dẫn Lấy mẫu &amp; Ghi nhật ký Hố khoan</span></h1>\n    <p class=\"sub\"><span class=\"en\">For site engineers — {{project}} project. Read alongside the borehole log, SPT sheet and core boxes.</span><span class=\"vi\">Dành cho kỹ sư hiện trường — dự án {{project}}. Đọc cùng với nhật ký hố khoan, phiếu SPT và khay mẫu đá.</span></p>\n    <div class=\"hero-strip\">\n      <div class=\"stat\"><b>0.5 m</b><span class=\"en\">sample length</span><span class=\"vi\">chiều dài mẫu</span></div>\n      <div class=\"stat\"><b>0–20 m</b><span class=\"en\">2 m per run</span><span class=\"vi\">hiệp khoan 2m</span></div>\n      <div class=\"stat\"><b>&gt;20 m</b><span class=\"en\">4 m per run</span><span class=\"vi\">hiệp khoan 4m</span></div>\n      <div class=\"stat\"><b>63.5 kg</b><span class=\"en\">SPT hammer, 760 mm drop</span><span class=\"vi\">búa SPT, cao độ rơi 760mm</span></div>\n    </div>", "footer": "<span class=\"en\">{{project}} — Field Reference</span>\n    <span class=\"vi\">{{project}} — Tài liệu tham chiếu hiện trường</span>\n    <span class=\"en\">Compiled from GEO checklist, ASTM D1586/D2488 &amp; site photos</span>\n    <span class=\"vi\">Tổng hợp từ checklist GEO, ASTM D1586/D2488 &amp; ảnh hiện trường</span>", "sections": [{"id": "s0", "kind": "procedure", "num": "0", "title": {"en": "Description standard & symbols", "vi": "Tiêu chuẩn mô tả & ký hiệu"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Soil and rock must be described using the attached GEO checklist (strength, colour, texture/fabric, weathering, name, structure, discontinuities). The decomposition grade photos and the Table 21 symbol set below are the shared reference for the whole team.</p>\n      <p class=\"vi\">Đất và đá phải được mô tả theo bảng checklist GEO đính kèm (cường độ, màu sắc, kết cấu, mức độ phong hoá, tên đất/đá, cấu trúc, gián đoạn). Ảnh cấp phong hoá đá và bộ ký hiệu Bảng 21 bên dưới là tài liệu tham chiếu chung cho cả đội.</p>\n    </div>\n\n    <h4 style=\"margin-top:1.4rem;\"><span class=\"en\">Rock decomposition grades (Plate 3 example — Granite)</span><span class=\"vi\">Cấp độ phong hoá đá (Plate 3 — ví dụ đá Granite)</span></h4>\n    <table>\n      <tr><th><span class=\"en\">Grade</span><span class=\"vi vi-inline\">Cấp</span></th><th><span class=\"en\">Term</span><span class=\"vi vi-inline\">Thuật ngữ</span></th><th><span class=\"en\">Field identification</span><span class=\"vi vi-inline\">Nhận diện hiện trường</span></th></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:var(--soil);color:#14110c;\">VI</span></td><td><span class=\"en\">Residual Soil</span><span class=\"vi\">Đất tàn tích</span></td><td><span class=\"en\">Original rock texture destroyed; crumbled by hand into grains.</span><span class=\"vi\">Kết cấu đá gốc mất hoàn toàn; bóp vỡ tay thành hạt rời.</span></td></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:#9c8a4f;color:#14110c;\">V</span></td><td><span class=\"en\">Completely Decomposed</span><span class=\"vi\">Phong hoá hoàn toàn</span></td><td><span class=\"en\">Texture preserved, crumbles by hand; slakes in water; fully discoloured.</span><span class=\"vi\">Còn kết cấu, bóp tay vỡ vụn; rã trong nước; đổi màu hoàn toàn.</span></td></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:#b07c46;color:#14110c;\">IV</span></td><td><span class=\"en\">Highly Decomposed</span><span class=\"vi\">Phong hoá mạnh</span></td><td><span class=\"en\">Broken by hand into pieces; dull sound; does not slake; fully discoloured.</span><span class=\"vi\">Bẻ tay vỡ mảnh; gõ nghe đục; không rã trong nước; đổi màu hoàn toàn.</span></td></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:var(--rock);color:#14110c;\">III</span></td><td><span class=\"en\">Moderately Decomposed</span><span class=\"vi\">Phong hoá vừa</span></td><td><span class=\"en\">Cannot break by hand; broken by hammer; dull/slight ring; stained throughout.</span><span class=\"vi\">Tay không bẻ được; búa đập vỡ; gõ đục hoặc hơi vang; ố màu toàn bộ.</span></td></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:#c9a06a;color:#14110c;\">II</span></td><td><span class=\"en\">Slightly Decomposed</span><span class=\"vi\">Phong hoá nhẹ</span></td><td><span class=\"en\">Hammer needed; ringing sound; fresh colour mostly kept, stained near joints.</span><span class=\"vi\">Cần búa; gõ vang; giữ màu tươi, ố gần khe nứt.</span></td></tr>\n      <tr><td><span class=\"grade-tag\" style=\"background:#e4cba0;color:#14110c;\">I</span></td><td><span class=\"en\">Fresh Rock</span><span class=\"vi\">Đá tươi</span></td><td><span class=\"en\">Hammer needed; clear ringing sound; no discolouration.</span><span class=\"vi\">Cần búa; gõ vang rõ; không đổi màu.</span></td></tr>\n    </table>\n\n    <!-- ACCURATE TABLE 21 REPRODUCTION -->\n    <div class=\"plate\" style=\"margin-top:1.3rem;\">\n      <div class=\"plate-kicker\"><span>GEO TABLE 21</span><span>SYMBOLS FOR ROCKS AND SOILS</span></div>\n      <h4><span class=\"en\">Rock &amp; Soil Symbols (Table 21)</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.3rem; font-size:.85rem;\">Ký hiệu đất – đá (Bảng 21)</p>\n\n      <svg width=\"0\" height=\"0\" style=\"position:absolute\">\n        <defs>\n          <pattern id=\"p-cross\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\"><path d=\"M4.5 1v7M1 4.5h7\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-diagx\" width=\"11\" height=\"11\" patternUnits=\"userSpaceOnUse\"><path d=\"M1 1l9 9M10 1l-9 9\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-chevron\" width=\"12\" height=\"7\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 7l6-7l6 7\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-cross-sp\" width=\"15\" height=\"15\" patternUnits=\"userSpaceOnUse\"><path d=\"M7.5 2v11M2 7.5h11\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-diagx-sp\" width=\"17\" height=\"17\" patternUnits=\"userSpaceOnUse\"><path d=\"M2 2l13 13M15 2l-13 13\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-chevron-sp\" width=\"18\" height=\"9\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 9l9-9l9 9\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-vmix\" width=\"11\" height=\"11\" patternUnits=\"userSpaceOnUse\"><path d=\"M1 8l2.2-4l2.2 4\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/><circle cx=\"8.3\" cy=\"3\" r=\"1.1\" fill=\"#2a281f\"/></pattern>\n          <pattern id=\"p-v\" width=\"8\" height=\"8\" patternUnits=\"userSpaceOnUse\"><path d=\"M1 6.5l2.5-4l2.5 4\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-v-fine\" width=\"5\" height=\"5\" patternUnits=\"userSpaceOnUse\"><path d=\"M0.5 4l1.5-2.6l1.5 2.6\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.6\"/></pattern>\n          <pattern id=\"p-circ-lg\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\"><circle cx=\"4\" cy=\"4\" r=\"2.2\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.9\"/><circle cx=\"10\" cy=\"9.5\" r=\"1.6\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.9\"/></pattern>\n          <pattern id=\"p-fleck\" width=\"10\" height=\"10\" patternUnits=\"userSpaceOnUse\"><path d=\"M1 8l3-5\" stroke=\"#2a281f\" stroke-width=\"1.1\"/><path d=\"M6 3l3 5\" stroke=\"#2a281f\" stroke-width=\"1.1\"/></pattern>\n          <pattern id=\"p-dotrow\" width=\"8\" height=\"6\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2\" cy=\"3\" r=\"0.8\" fill=\"#2a281f\"/><circle cx=\"6\" cy=\"3\" r=\"0.8\" fill=\"#2a281f\"/></pattern>\n          <pattern id=\"p-hline-med\" width=\"10\" height=\"6\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"3\" x2=\"10\" y2=\"3\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-hline-dense\" width=\"10\" height=\"3.5\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"1.7\" x2=\"10\" y2=\"1.7\" stroke=\"#2a281f\" stroke-width=\"0.9\"/></pattern>\n          <pattern id=\"p-hdash\" width=\"10\" height=\"6\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"3\" x2=\"4\" y2=\"3\" stroke=\"#2a281f\" stroke-width=\"1\"/><line x1=\"6\" y1=\"3\" x2=\"10\" y2=\"3\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-brick\" width=\"16\" height=\"8\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 0H16M0 8H16M8 0V4M0 4V8M16 4V8\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.9\"/></pattern>\n          <pattern id=\"p-wave-sp\" width=\"16\" height=\"9\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 5 Q4 0 8 5 T16 5\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-wave-dn\" width=\"9\" height=\"6\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 3.5 Q2.2 0.5 4.5 3.5 T9 3.5\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-wave-band\" width=\"16\" height=\"11\" patternUnits=\"userSpaceOnUse\"><path d=\"M0 3 Q4 0 8 3 T16 3\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"1.3\"/><path d=\"M0 8 Q4 5.5 8 8 T16 8\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.7\"/></pattern>\n          <pattern id=\"p-stipple\" width=\"5\" height=\"5\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2.5\" cy=\"2.5\" r=\"0.55\" fill=\"#2a281f\"/></pattern>\n          <pattern id=\"p-swirl\" width=\"13\" height=\"13\" patternUnits=\"userSpaceOnUse\"><path d=\"M2 3q2.2 2 4.2 0\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/><path d=\"M7 9q2.2-2 4.2 0\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-fillx\" width=\"7\" height=\"7\" patternUnits=\"userSpaceOnUse\"><path d=\"M0.5 0.5l6 6M6.5 0.5l-6 6\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-cobble\" width=\"18\" height=\"18\" patternUnits=\"userSpaceOnUse\"><circle cx=\"5\" cy=\"5\" r=\"3.4\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"1\"/><circle cx=\"13\" cy=\"12\" r=\"2.6\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"1\"/></pattern>\n          <pattern id=\"p-gravel\" width=\"11\" height=\"11\" patternUnits=\"userSpaceOnUse\"><circle cx=\"3\" cy=\"3\" r=\"1.3\" fill=\"none\" stroke=\"#2a281f\" stroke-width=\"0.9\"/><path d=\"M7 8l2 -2\" stroke=\"#2a281f\" stroke-width=\"0.9\"/></pattern>\n          <pattern id=\"p-sand\" width=\"4\" height=\"4\" patternUnits=\"userSpaceOnUse\"><circle cx=\"2\" cy=\"2\" r=\"0.5\" fill=\"#2a281f\"/></pattern>\n          <pattern id=\"p-silt\" width=\"9\" height=\"5\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"2.5\" x2=\"3.5\" y2=\"2.5\" stroke=\"#2a281f\" stroke-width=\"0.8\"/><line x1=\"5.5\" y1=\"2.5\" x2=\"9\" y2=\"2.5\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-clay\" width=\"9\" height=\"4\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"2\" x2=\"9\" y2=\"2\" stroke=\"#2a281f\" stroke-width=\"0.9\"/></pattern>\n          <pattern id=\"p-peat\" width=\"11\" height=\"9\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"7\" x2=\"11\" y2=\"7\" stroke=\"#2a281f\" stroke-width=\"0.9\"/><path d=\"M2 7v-3M5.5 7v-4M9 7v-3\" stroke=\"#2a281f\" stroke-width=\"0.8\"/></pattern>\n          <pattern id=\"p-siltysand\" width=\"9\" height=\"9\" patternUnits=\"userSpaceOnUse\"><line x1=\"0\" y1=\"2.2\" x2=\"9\" y2=\"2.2\" stroke=\"#2a281f\" stroke-width=\"0.7\"/><circle cx=\"2.3\" cy=\"6.3\" r=\"0.55\" fill=\"#2a281f\"/><circle cx=\"6.3\" cy=\"6.3\" r=\"0.55\" fill=\"#2a281f\"/></pattern>\n        </defs>\n      </svg>\n\n      <div class=\"sym-group\">\n        <h5><span class=\"en\">Igneous Rocks</span><span class=\"vi vi-inline\"> / Đá magma</span></h5>\n        <div class=\"sym-cols\">\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-cross)\"/></svg><div class=\"lab\">Granite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-diagx)\"/></svg><div class=\"lab\">Granodiorite, Syenite, Monzonite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-chevron)\"/></svg><div class=\"lab\">Gabbro, Lamprophyre</div></div>\n          </div>\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-cross-sp)\"/></svg><div class=\"lab\">Rhyolite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-diagx-sp)\"/></svg><div class=\"lab\">Dacite, Latite, Andesite, Trachyte, Trachyandesite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-chevron-sp)\"/></svg><div class=\"lab\">Basalt</div></div>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"sym-group\">\n        <h5><span class=\"en\">Pyroclastic Rocks</span><span class=\"vi vi-inline\"> / Đá vụn núi lửa</span></h5>\n        <div class=\"sym-list\">\n          <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-vmix)\"/></svg><div class=\"lab\">Pyroclastic breccia</div></div>\n          <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-v)\"/></svg><div class=\"lab\">Coarse ash tuff, Lapilli tuff</div></div>\n          <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-v-fine)\"/></svg><div class=\"lab\">Fine ash tuff</div></div>\n        </div>\n      </div>\n\n      <div class=\"sym-group\">\n        <h5><span class=\"en\">Sedimentary Rocks</span><span class=\"vi vi-inline\"> / Đá trầm tích</span></h5>\n        <div class=\"sym-cols\">\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-circ-lg)\"/></svg><div class=\"lab\">Conglomerate</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-fleck)\"/></svg><div class=\"lab\">Sedimentary breccia</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-dotrow)\"/></svg><div class=\"lab\">Sandstone</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-hline-med)\"/></svg><div class=\"lab\">Siltstone</div></div>\n          </div>\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-hline-dense)\"/></svg><div class=\"lab\">Claystone</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-hdash)\"/></svg><div class=\"lab\">Shale</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-brick)\"/></svg><div class=\"lab\">Limestone</div></div>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"sym-group\">\n        <h5><span class=\"en\">Metamorphic Rocks</span><span class=\"vi vi-inline\"> / Đá biến chất</span></h5>\n        <div class=\"sym-cols\">\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><text x=\"21\" y=\"18\" text-anchor=\"middle\" font-family=\"IBM Plex Mono\" font-size=\"12\" fill=\"#2a281f\">M</text></svg><div class=\"lab\">Metamorphic rocks — regional</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-wave-sp)\"/></svg><div class=\"lab\">Phyllite, Mylonite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-wave-dn)\"/></svg><div class=\"lab\">Schist</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-wave-band)\"/></svg><div class=\"lab\">Gneiss</div></div>\n          </div>\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-stipple)\"/></svg><div class=\"lab\">Quartzite</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-swirl)\"/></svg><div class=\"lab\">Marble</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><text x=\"21\" y=\"18\" text-anchor=\"middle\" font-family=\"IBM Plex Mono\" font-size=\"12\" fill=\"#2a281f\">m</text></svg><div class=\"lab\">Metamorphic — contact (e.g. Hornfels)</div></div>\n          </div>\n        </div>\n      </div>\n\n      <div class=\"sym-group\" style=\"margin-bottom:.2rem;\">\n        <h5><span class=\"en\">Soils</span><span class=\"vi vi-inline\"> / Đất</span></h5>\n        <div class=\"sym-cols\">\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-fillx)\"/></svg><div class=\"lab\">Fill (made ground)</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-cobble)\"/></svg><div class=\"lab\">Boulders and cobbles</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-gravel)\"/></svg><div class=\"lab\">Gravel</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-sand)\"/></svg><div class=\"lab\">Sand</div></div>\n          </div>\n          <div class=\"sym-list\">\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-silt)\"/></svg><div class=\"lab\">Silt</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-clay)\"/></svg><div class=\"lab\">Clay</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-peat)\"/></svg><div class=\"lab\">Peat</div></div>\n            <div class=\"sym-row\"><svg width=\"42\" height=\"28\"><rect width=\"100%\" height=\"100%\" fill=\"#fbfaf4\" stroke=\"#2a281f\"/><rect width=\"100%\" height=\"100%\" fill=\"url(#p-siltysand)\"/></svg><div class=\"lab\">Silty SAND <span class=\"vi vi-inline\">(ví dụ ký hiệu kết hợp)</span></div></div>\n          </div>\n        </div>\n      </div>\n      <div class=\"note-box\"><span class=\"en\">Composite soil types are shown by combining symbols, e.g. silty SAND above.</span><span class=\"vi\">Đất hỗn hợp được thể hiện bằng cách kết hợp ký hiệu, ví dụ cát pha bụi (silty SAND) ở trên.</span></div>\n    </div>\n  "}, {"id": "s1", "kind": "procedure", "num": "1", "title": {"en": "Sampling schedule per borehole", "vi": "Quy cách lấy mẫu cho từng hố khoan"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Every sample is <b>0.5 m</b> long. SPT is run immediately after each sample, in the same run. The pattern changes at 20 m depth. SPT stops once rock is reached.</p>\n      <p class=\"vi\">Mọi mẫu đều dài <b>0.5 m</b>. Thí nghiệm SPT được thực hiện ngay sau mỗi mẫu, trong cùng hiệp khoan. Quy cách thay đổi từ độ sâu 20 m. Ngừng SPT khi chạm đá.</p>\n    </div>\n\n    <div class=\"run-card\">\n      <div class=\"run-title\"><span><b>Run 1</b> <span class=\"num\">2.0 – 3.0 m</span></span><span class=\"en\" style=\"display:inline; color:var(--text-faint)\">first run</span><span class=\"vi\" style=\"display:inline; color:var(--text-faint)\">hiệp đầu tiên</span></div>\n      <div class=\"run-chips\">\n        <div class=\"chip run\"><span class=\"rng\">2.0–2.5</span><span class=\"tag en\">DRILL</span><span class=\"tag vi\">KHOAN</span></div>\n        <div class=\"chip sample\"><span class=\"rng\">2.5–3.0</span><span class=\"tag en\">SAMPLE</span><span class=\"tag vi\">MẪU</span></div>\n        <div class=\"chip spt\"><span class=\"rng\">3.0–3.45</span><span class=\"tag\">SPT</span></div>\n      </div>\n    </div>\n\n    <div class=\"run-card\">\n      <div class=\"run-title\"><span><b>Run 2</b> <span class=\"num\">3.0 – 4.0 m</span></span></div>\n      <div class=\"run-chips\">\n        <div class=\"chip run\"><span class=\"rng\">3.0–3.5</span><span class=\"tag en\">DRILL</span><span class=\"tag vi\">KHOAN</span></div>\n        <div class=\"chip sample\"><span class=\"rng\">3.5–4.0</span><span class=\"tag en\">SAMPLE</span><span class=\"tag vi\">MẪU</span></div>\n        <div class=\"chip spt\"><span class=\"rng\">4.0–4.45</span><span class=\"tag\">SPT</span></div>\n      </div>\n    </div>\n\n    <div class=\"run-card\">\n      <div class=\"run-title\"><span><b>Run 3</b> <span class=\"num\">4.0 – 6.0 m</span></span><span class=\"en\" style=\"display:inline; color:var(--text-faint)\">2 m run begins</span><span class=\"vi\" style=\"display:inline; color:var(--text-faint)\">bắt đầu hiệp 2m</span></div>\n      <div class=\"run-chips\">\n        <div class=\"chip run\"><span class=\"rng\">4.0–5.5</span><span class=\"tag en\">DRILL</span><span class=\"tag vi\">KHOAN</span></div>\n        <div class=\"chip sample\"><span class=\"rng\">5.5–6.0</span><span class=\"tag en\">SAMPLE</span><span class=\"tag vi\">MẪU</span></div>\n        <div class=\"chip spt\"><span class=\"rng\">6.0–6.45</span><span class=\"tag\">SPT</span></div>\n      </div>\n    </div>\n\n    <div class=\"repeat-row\"><span class=\"en\">Repeat this 2 m run pattern down to 20 m depth</span><span class=\"vi\">Lặp lại quy cách hiệp 2m này tới độ sâu 20 m</span></div>\n\n    <div class=\"run-card\">\n      <div class=\"run-title\"><span><b>Run @ 20 m</b> <span class=\"num\">20.0 – 24.0 m</span></span><span class=\"en\" style=\"display:inline; color:var(--text-faint)\">4 m run begins</span><span class=\"vi\" style=\"display:inline; color:var(--text-faint)\">bắt đầu hiệp 4m</span></div>\n      <div class=\"run-chips\">\n        <div class=\"chip run\"><span class=\"rng\">20.0–23.5</span><span class=\"tag en\">DRILL</span><span class=\"tag vi\">KHOAN</span></div>\n        <div class=\"chip sample\"><span class=\"rng\">23.5–24.0</span><span class=\"tag en\">SAMPLE</span><span class=\"tag vi\">MẪU</span></div>\n        <div class=\"chip spt\"><span class=\"rng\">24.0–24.45</span><span class=\"tag\">SPT</span></div>\n      </div>\n    </div>\n\n    <div class=\"run-card\">\n      <div class=\"run-title\"><span><b>Next run</b> <span class=\"num\">24.0 – 28.0 m</span></span></div>\n      <div class=\"run-chips\">\n        <div class=\"chip run\"><span class=\"rng\">24.0–27.5</span><span class=\"tag en\">DRILL</span><span class=\"tag vi\">KHOAN</span></div>\n        <div class=\"chip sample\"><span class=\"rng\">27.5–28.0</span><span class=\"tag en\">SAMPLE</span><span class=\"tag vi\">MẪU</span></div>\n        <div class=\"chip spt\"><span class=\"rng\">28.0–28.45</span><span class=\"tag\">SPT</span></div>\n      </div>\n    </div>\n\n    <div class=\"repeat-row\"><span class=\"en\">Repeat this 4 m run pattern until rock is met — then stop SPT and switch to rock coring (§3)</span><span class=\"vi\">Lặp lại quy cách hiệp 4m này tới khi gặp đá — sau đó ngừng SPT và chuyển sang khoan lấy lõi đá (mục 3)</span></div>\n\n    <table style=\"margin-top:.4rem;\">\n      <tr><th><span class=\"en\">Depth range</span><span class=\"vi vi-inline\">Khoảng độ sâu</span></th><th><span class=\"en\">Run length</span><span class=\"vi vi-inline\">Chiều dài hiệp</span></th><th><span class=\"en\">Sample &amp; SPT frequency</span><span class=\"vi vi-inline\">Tần suất mẫu &amp; SPT</span></th></tr>\n      <tr><td class=\"num\">0 – 20 m</td><td class=\"num\">2 m</td><td><span class=\"en\">1 sample (0.5 m) + SPT (0.45 m) per run</span><span class=\"vi\">1 mẫu (0.5m) + SPT (0.45m) mỗi hiệp</span></td></tr>\n      <tr><td class=\"num\">&gt; 20 m to rock</td><td class=\"num\">4 m</td><td><span class=\"en\">1 sample (0.5 m) + SPT (0.45 m) per run</span><span class=\"vi\">1 mẫu (0.5m) + SPT (0.45m) mỗi hiệp</span></td></tr>\n      <tr><td class=\"num\">In rock</td><td class=\"num\"><span class=\"en\">as cored</span><span class=\"vi vi-inline\">theo lõi khoan</span></td><td><span class=\"en\">SPT stops; switch to rock coring (§3)</span><span class=\"vi\">Ngừng SPT; chuyển sang khoan lấy lõi đá (mục 3)</span></td></tr>\n    </table>\n  "}, {"id": "s2", "kind": "procedure", "num": "2", "title": {"en": "Sample tags & storage", "vi": "Miếng ghi thông tin & bảo quản mẫu"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Place the sample/SPT information tag at the exact correct position in the sample tray before photographing. Store recovered samples in a shaded, cool area — never in direct sunlight — to prevent moisture loss that would distort the description.</p>\n      <p class=\"vi\">Đặt miếng ghi thông tin mẫu và SPT đúng vị trí trong khay mẫu trước khi chụp hình. Bảo quản mẫu đã lấy ở nơi mát, có bóng râm — tuyệt đối không để dưới nắng trực tiếp — để tránh mất độ ẩm làm sai lệch mô tả.</p>\n    </div>\n    <div class=\"photo-note\"><span class=\"icon\">📷</span><div><b><span class=\"en\">Photo checklist:</span><span class=\"vi\">Danh mục khi chụp:</span></b> <span class=\"en\">tag legible, correct depth box, full tray in frame, sample not disturbed.</span><span class=\"vi\">thẻ ghi rõ, đúng ô độ sâu, khay đầy đủ trong khung hình, mẫu không bị xáo trộn.</span></div></div>\n  "}, {"id": "s3", "kind": "procedure", "num": "3", "title": {"en": "Rock core: TCR & depth check", "vi": "Lõi đá: TCR & kiểm tra độ sâu"}, "html": "    <div class=\"card\">\n      <p class=\"en\">For rock, calculate <b>Total Core Recovery (TCR)</b> for every run and verify depth with a tape measure right after each run — lower the tape into the hole and photograph it together with the depth board. Example: rock met at 40 m, first run 40.0–40.5 m: lower the tape, check depth, photograph tape + board, then compute TCR (if the full 0.5 m is recovered, TCR = 100%). Write the run information on the tag as shown below, then transfer TCR and RQD onto the boring log. Full calculation method: see Appendix A.</p>\n      <p class=\"vi\">Với đá, tính <b>Tổng độ thu hồi lõi (TCR)</b> cho từng hiệp khoan và đo lại độ sâu bằng thước dây ngay sau mỗi hiệp — thả thước dây vào hố và chụp hình cùng bảng ghi độ sâu. Ví dụ: chạm đá ở 40m, hiệp đầu 40.0–40.5m: thả thước, kiểm tra độ sâu, chụp hình thước + bảng, sau đó tính TCR (nếu thu hồi đủ 0.5m thì TCR = 100%). Ghi thông tin hiệp khoan lên miếng thẻ như bên dưới, sau đó chuyển TCR và RQD vào boring log. Cách tính đầy đủ: xem Phụ lục A.</p>\n    </div>\n    <div class=\"callout info\"><span class=\"mark\">i</span>\n      <div><b><span class=\"en\">Reference tag format (from field photo):</span><span class=\"vi\">Mẫu thẻ tham chiếu (theo ảnh hiện trường):</span></b><br>\n      <span class=\"num\">Last run: 57.0</span> → <span class=\"num\">Write: 57.88 · CR: 0.88 m · Date: dd/mm/yyyy</span> — <span class=\"en\">arrow points to the exact spot on the core box.</span><span class=\"vi\">mũi tên chỉ đúng vị trí trên khay mẫu.</span></div>\n    </div>\n    <a class=\"lbl\" href=\"#apA\" style=\"color:var(--info); text-decoration:underline; display:inline-block; margin-top:.3rem;\">→ <span class=\"en\">See Appendix A for the full TCR/RQD diagram</span><span class=\"vi\">Xem Phụ lục A để có sơ đồ TCR/RQD đầy đủ</span></a>\n  "}, {"id": "s4", "kind": "procedure", "num": "4", "title": {"en": "Description format & wording", "vi": "Quy cách viết mô tả"}, "html": "    <div class=\"card\">\n      <p class=\"en\">In the boring log, capitalise the <b>principal (dominant) soil type only</b>, secondary type stays lowercase: <i>clayey SAND</i>, <i>sandy CLAY</i>. Rock names are always capitalised: <i>GRANITE</i>. Replace \"weathered\" with \"decomposed\" in every grade term — <i>completely / highly / moderately / slightly decomposed</i> (not \"weathered\").</p>\n      <p class=\"vi\">Trong boring log, chỉ viết hoa <b>thành phần đất chính (chiếm ưu thế)</b>, thành phần phụ viết thường: <i>clayey SAND</i> (cát lẫn sét), <i>sandy CLAY</i> (sét lẫn cát). Tên đá luôn viết hoa: <i>GRANITE</i>. Đổi \"weathered\" thành \"decomposed\" ở mọi cấp độ — <i>completely / highly / moderately / slightly decomposed</i> (không dùng \"weathered\").</p>\n    </div>\n    <div class=\"card\">\n      <span class=\"lbl\"><span class=\"en\">EXAMPLE ROCK DESCRIPTION</span><span class=\"vi vi-inline\">VÍ DỤ MÔ TẢ ĐÁ</span></span>\n      <p style=\"font-family:var(--mono); font-size:.86rem; color:var(--rock); line-height:1.7;\">\n      Extremely weak, reddish grey, orangish, pinkish, completely decomposed <b>GRANITE</b>, fine-to-coarse grained, with minerals.\n      </p>\n      <p class=\"en\" style=\"color:var(--text-faint); font-size:.8rem;\">Order: strength → colour → decomposition grade → ROCK NAME → grain size → minerals.</p>\n      <p class=\"vi\" style=\"color:var(--text-faint); font-size:.8rem;\">Thứ tự: cường độ → màu sắc → cấp phong hoá → TÊN ĐÁ → cỡ hạt → khoáng vật.</p>\n    </div>\n    <div class=\"callout\"><span class=\"mark\">!</span><div><b class=\"en\">No exceptions</b><b class=\"vi\">Không có ngoại lệ</b> <span class=\"en\">until ARUP approves or advises otherwise.</span><span class=\"vi\">cho tới khi ARUP chấp thuận hoặc có thông báo khác.</span></div></div>\n  "}, {"id": "s5", "kind": "procedure", "num": "5", "title": {"en": "Equipment codes in boring log", "vi": "Ký hiệu thiết bị trong boring log"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Always record which sampler was used, using the short code below.</p>\n      <p class=\"vi\">Luôn ghi rõ loại thiết bị lấy mẫu, dùng ký hiệu viết tắt bên dưới.</p>\n    </div>\n    <div class=\"card\">\n      <div class=\"eqline\"><span class=\"eqtag\">ST</span><span>Single Tube <i style=\"color:var(--text-faint)\" class=\"vi\">— Ống đơn</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">PIS</span><span>Piston Sampler <i style=\"color:var(--text-faint)\" class=\"vi\">— Ống lấy mẫu Piston</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">SHT</span><span>Shelby Tube <i style=\"color:var(--text-faint)\" class=\"vi\">— Ống Shelby</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">DT</span><span>Double Tube <i style=\"color:var(--text-faint)\" class=\"vi\">— Ống đôi (nòng kép)</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">MZ</span><span>Mazier Tube <i style=\"color:var(--text-faint)\" class=\"vi\">— Ống Mazier</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">PMT</span><span>Pressuremeter Test <i style=\"color:var(--text-faint)\" class=\"vi\">— Thí nghiệm nén ngang</i></span></div>\n      <div class=\"eqline\"><span class=\"eqtag\">VS</span><span>Vane Shear <i style=\"color:var(--text-faint)\" class=\"vi\">— Cắt cánh</i></span></div>\n    </div>\n  "}, {"id": "s6", "kind": "procedure", "num": "6", "title": {"en": "Sampler selection rule", "vi": "Quy tắc chọn thiết bị lấy mẫu"}, "html": "    <table>\n      <tr><th><span class=\"en\">Material</span><span class=\"vi vi-inline\">Vật liệu</span></th><th><span class=\"en\">Condition</span><span class=\"vi vi-inline\">Điều kiện</span></th><th><span class=\"en\">Required sampler</span><span class=\"vi vi-inline\">Thiết bị bắt buộc</span></th></tr>\n      <tr><td>Clay <span class=\"vi vi-inline\">/ Sét</span></td><td class=\"num\">SPT N ≤ 4</td><td><span class=\"eqtag\" style=\"color:var(--soil)\">PIS</span> Piston</td></tr>\n      <tr><td>Clay <span class=\"vi vi-inline\">/ Sét</span></td><td class=\"num\">SPT N ≥ 4</td><td><span class=\"eqtag\" style=\"color:var(--soil)\">MZ</span> Mazier tube</td></tr>\n      <tr><td>Rock <span class=\"vi vi-inline\">/ Đá</span></td><td><span class=\"en\">all runs</span><span class=\"vi vi-inline\">mọi hiệp</span></td><td><span class=\"eqtag\">DT</span> Double tube</td></tr>\n    </table>\n    <div class=\"callout\"><span class=\"mark\">!</span><div><b class=\"en\">No exceptions</b><b class=\"vi\">Không ngoại lệ</b> <span class=\"en\">until ARUP approves or advises otherwise.</span><span class=\"vi\">cho tới khi ARUP chấp thuận hoặc thông báo khác.</span></div></div>\n  "}, {"id": "s7", "kind": "procedure", "num": "7", "title": {"en": "Sample extrusion", "vi": "Đùn mẫu ra khỏi ống lấy mẫu"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Every sample must be extruded from the sampler using a U-shaped plastic trough — never by hand or metal tools directly against the sample.</p>\n      <p class=\"vi\">Mọi mẫu phải được đùn ra khỏi thiết bị lấy mẫu bằng máng nhựa hình chữ U — không dùng tay hoặc dụng cụ kim loại tác động trực tiếp lên mẫu.</p>\n    </div>\n  "}, {"id": "s8", "kind": "procedure", "num": "8", "title": {"en": "Soil sample handling", "vi": "Xử lý & bảo quản mẫu đất"}, "html": "    <div class=\"card\">\n      <p class=\"en\">All soil samples must be placed in a labelled sample tray with the tag and fully photographed. Keep the tray at the borehole until the hole is finished — only then may samples be discarded.</p>\n      <p class=\"vi\">Toàn bộ mẫu đất phải được đặt trong khay mẫu có ghi thẻ và chụp hình đầy đủ. Giữ khay tại hố khoan cho tới khi kết thúc hố — chỉ khi đó mới được bỏ mẫu.</p>\n    </div>\n  "}, {"id": "s9", "kind": "procedure", "num": "9", "title": {"en": "Rock sample handling", "vi": "Xử lý & bảo quản mẫu đá"}, "html": "    <div class=\"card\">\n      <p class=\"en\">Rock samples must stay in the sample tray with the tag and be photographed while wet — spray water on the core before photographing so the true colour shows. Rock trays are transported to the lab after the borehole is completed; no rock sample may be discarded.</p>\n      <p class=\"vi\">Mẫu đá phải giữ trong khay cùng thẻ ghi và được chụp hình khi mẫu còn ướt — xịt nước lên lõi đá trước khi chụp để thấy rõ màu sắc thật. Khay mẫu đá được chuyển về phòng thí nghiệm sau khi hoàn thành hố khoan; không được bỏ bất kỳ mẫu đá nào.</p>\n    </div>\n    <div class=\"callout\"><span class=\"mark\">!</span><div><b class=\"en\">Never discard rock core.</b><b class=\"vi\">Tuyệt đối không bỏ mẫu lõi đá.</b></div></div>\n  "}, {"id": "apA", "kind": "appendix", "num": "A", "title": {"en": "Core Recovery & RQD Calculation", "vi": "Tính Độ thu hồi lõi & RQD"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>GEOTECHNICAL REFERENCE</span><span>ROCK CORE LOGGING — 1 m CORE RUN</span></div>\n      <h4><span class=\"en\">Core Recovery &amp; RQD Calculation — 1 m Core Run</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Tính Độ thu hồi lõi &amp; RQD — hiệp khoan lõi 1 m</p>\n\n      <div class=\"core-diagram\" style=\"margin-top:1rem;\">\n        <div style=\"display:flex; flex-direction:column;\">\n          <div class=\"core-col\">\n            <div class=\"seg sound\" style=\"flex:200;\">200mm</div>\n            <div class=\"seg weak\" style=\"flex:150;\">150mm</div>\n            <div class=\"seg weak\" style=\"flex:130;\">130mm</div>\n            <div class=\"seg sound\" style=\"flex:180;\">180mm</div>\n            <div class=\"seg weak\" style=\"flex:90;\">90mm</div>\n            <div class=\"seg sound\" style=\"flex:150;\">150mm</div>\n          </div>\n          <div class=\"core-void\">0mm — <span class=\"en\">void</span><span class=\"vi\">rỗng</span></div>\n        </div>\n        <div class=\"core-desc\">\n          <div class=\"drow\"><b>1</b><span class=\"en\">Sound piece, 200 mm → counts TCR ✓ &amp; RQD ✓</span><span class=\"vi\">Mảnh nguyên, 200mm → tính TCR ✓ &amp; RQD ✓</span></div>\n          <div class=\"drow\"><b>2</b><span class=\"en\">Highly weathered, fragmented, 150 mm → TCR ✓ / RQD ✗ (fails soundness)</span><span class=\"vi\">Phong hoá mạnh, vỡ vụn, 150mm → TCR ✓ / RQD ✗ (không đạt độ nguyên khối)</span></div>\n          <div class=\"drow\"><b>3</b><span class=\"en\">Centerline, pieces &lt;100 mm, highly weathered, 130 mm → TCR ✓ / RQD ✗</span><span class=\"vi\">Tâm lõi, mảnh &lt;100mm, phong hoá mạnh, 130mm → TCR ✓ / RQD ✗</span></div>\n          <div class=\"drow\"><b>4</b><span class=\"en\">Sound piece, 180 mm → TCR ✓ &amp; RQD ✓</span><span class=\"vi\">Mảnh nguyên, 180mm → TCR ✓ &amp; RQD ✓</span></div>\n          <div class=\"drow\"><b>5</b><span class=\"en\">Piece &lt;100 mm, 90 mm → TCR ✓ / RQD ✗</span><span class=\"vi\">Mảnh &lt;100mm, 90mm → TCR ✓ / RQD ✗</span></div>\n          <div class=\"drow\"><b>6</b><span class=\"en\">Sound piece below mechanical break, 150 mm → TCR ✓ &amp; RQD ✓</span><span class=\"vi\">Mảnh nguyên dưới vết gãy cơ học, 150mm → TCR ✓ &amp; RQD ✓</span></div>\n          <div class=\"drow\"><b>7</b><span class=\"en\">No recovery, lost during drilling, 0 mm → TCR ✗ / RQD ✗</span><span class=\"vi\">Không thu hồi, mất trong khi khoan, 0mm → TCR ✗ / RQD ✗</span></div>\n        </div>\n      </div>\n\n      <div class=\"note-box\">\n        <span class=\"en\">Only <b>sound pieces longer than 100 mm</b>, separated by natural fractures, count toward RQD. Highly weathered material and pieces shorter than 100 mm are recovered core (count toward TCR only). A <b>mechanical break</b> caused by drilling (orange line) is not a natural discontinuity — the piece it interrupts is measured as one length if it can be fitted back together.</span>\n        <span class=\"vi\">Chỉ <b>mảnh nguyên dài hơn 100mm</b>, ngăn cách bởi khe nứt tự nhiên, mới tính vào RQD. Vật liệu phong hoá mạnh và mảnh ngắn hơn 100mm vẫn là lõi thu hồi (chỉ tính vào TCR). <b>Vết gãy cơ học</b> do khoan (đường màu cam) không phải là gián đoạn tự nhiên — mảnh bị ngắt bởi vết gãy này vẫn đo là một đoạn liền nếu có thể ghép lại.</span>\n      </div>\n\n      <div style=\"display:grid; grid-template-columns:1fr 1fr; gap:1rem; margin-top:1rem;\">\n        <div class=\"formula-box\">\n          <div style=\"font-family:var(--sans); font-size:.68rem; letter-spacing:.08em; color:#867f68; margin-bottom:.4rem;\">TOTAL CORE RECOVERY (TCR)</div>\n          TCR = Σ recovered length ÷ run length × 100%<br>\n          TCR = (200+150+130+180+90+150) / 1000 × 100%<br>\n          TCR = <span class=\"result tcr\">90%</span>\n        </div>\n        <div class=\"formula-box\">\n          <div style=\"font-family:var(--sans); font-size:.68rem; letter-spacing:.08em; color:#867f68; margin-bottom:.4rem;\">ROCK QUALITY DESIGNATION (RQD)</div>\n          RQD = Σ sound pieces &gt;100mm ÷ run length × 100%<br>\n          RQD = (200+180+150) / 1000 × 100%<br>\n          RQD = <span class=\"result rqd\">53%</span>\n        </div>\n      </div>\n\n      <table style=\"margin-top:1rem;\">\n        <tr><th><span class=\"en\">Segment</span><span class=\"vi vi-inline\">Đoạn</span></th><th><span class=\"en\">Description</span><span class=\"vi vi-inline\">Mô tả</span></th><th class=\"num\">Length</th><th class=\"num\">TCR</th><th class=\"num\">RQD</th></tr>\n        <tr><td>1</td><td><span class=\"en\">Sound piece</span><span class=\"vi\">Mảnh nguyên</span></td><td class=\"num\">200 mm</td><td class=\"check\">✓ 200mm</td><td class=\"check\">✓ 200mm</td></tr>\n        <tr><td>2</td><td><span class=\"en\">Highly weathered (fails soundness)</span><span class=\"vi\">Phong hoá mạnh (không đạt độ nguyên)</span></td><td class=\"num\">150 mm</td><td class=\"check\">✓ 150mm</td><td class=\"cross\">✗ 0mm</td></tr>\n        <tr><td>3</td><td><span class=\"en\">Centerline, &lt;100mm, highly weathered</span><span class=\"vi\">Tâm lõi, &lt;100mm, phong hoá mạnh</span></td><td class=\"num\">130 mm</td><td class=\"check\">✓ 130mm</td><td class=\"cross\">✗ 0mm</td></tr>\n        <tr><td>4</td><td><span class=\"en\">Sound piece</span><span class=\"vi\">Mảnh nguyên</span></td><td class=\"num\">180 mm</td><td class=\"check\">✓ 180mm</td><td class=\"check\">✓ 180mm</td></tr>\n        <tr><td>5</td><td><span class=\"en\">Piece &lt;100mm</span><span class=\"vi\">Mảnh &lt;100mm</span></td><td class=\"num\">90 mm</td><td class=\"check\">✓ 90mm</td><td class=\"cross\">✗ 0mm</td></tr>\n        <tr><td>6</td><td><span class=\"en\">Sound piece (below mechanical break)</span><span class=\"vi\">Mảnh nguyên (dưới vết gãy cơ học)</span></td><td class=\"num\">150 mm</td><td class=\"check\">✓ 150mm</td><td class=\"check\">✓ 150mm</td></tr>\n        <tr><td>7</td><td><span class=\"en\">No recovery (lost during drilling)</span><span class=\"vi\">Không thu hồi (mất khi khoan)</span></td><td class=\"num\">0 mm</td><td class=\"cross\">✗ 0mm</td><td class=\"cross\">✗ 0mm</td></tr>\n        <tr style=\"font-weight:700;\"><td colspan=\"2\">Total <span class=\"vi vi-inline\">(Tổng)</span> = 1000 mm</td><td class=\"num\">900 mm</td><td class=\"result tcr\" style=\"font-size:.9rem;\">TCR = 90%</td><td class=\"result rqd\" style=\"font-size:.9rem;\">RQD = 53%</td></tr>\n      </table>\n    </div>\n  "}, {"id": "apB", "kind": "appendix", "num": "B", "title": {"en": "SPT N-value: Soil Consistency & Relative Density", "vi": "Giá trị N-SPT: Độ chặt / Độ sệt của đất"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>GEOTECHNICAL REFERENCE — SPT · N-VALUE</span><span>TERZAGHI &amp; PECK (1948) · ASTM D1586 App. X2 / D2488</span></div>\n      <h4><span class=\"en\">Soil Consistency &amp; Relative Density</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Trạng thái SPT — độ sệt (sét) &amp; độ chặt tương đối (cát)</p>\n      <div class=\"note-box\">\n        <span class=\"en\">ASTM D2488 classifies soils by visual-manual criteria, not by SPT-N. The correlation below is a separate, widely used empirical scale (Terzaghi &amp; Peck) applied alongside it.</span>\n        <span class=\"vi\">ASTM D2488 phân loại đất theo tiêu chí quan sát – thao tác tay, không theo N-SPT. Bảng tương quan dưới đây là thang kinh nghiệm riêng (Terzaghi &amp; Peck), dùng kèm với D2488.</span>\n      </div>\n\n      <h5 style=\"color:var(--plate-navy); margin:.8rem 0 .3rem;\">CLAY — <span class=\"en\">Consistency</span><span class=\"vi vi-inline\">Độ sệt</span> <i style=\"font-weight:400; font-size:.78rem;\">(fine-grained soils)</i></h5>\n      <table>\n        <tr><th class=\"num\">N (blows/ft)</th><th><span class=\"en\">Consistency</span><span class=\"vi vi-inline\">Độ sệt</span></th><th><span class=\"en\">Field indicator</span><span class=\"vi vi-inline\">Nhận biết hiện trường</span></th></tr>\n        <tr><td class=\"num\">&lt; 2</td><td>Very Soft <span class=\"vi vi-inline\">— Rất mềm</span></td><td><span class=\"en\">Squeezes between fingers</span><span class=\"vi\">Vọt qua kẽ tay khi bóp</span></td></tr>\n        <tr><td class=\"num\">2 – 4</td><td>Soft <span class=\"vi vi-inline\">— Mềm</span></td><td><span class=\"en\">Easily molded by fingers</span><span class=\"vi\">Dễ nặn bằng ngón tay</span></td></tr>\n        <tr><td class=\"num\">4 – 8</td><td>Firm (Medium) <span class=\"vi vi-inline\">— Dẻo cứng</span></td><td><span class=\"en\">Molded by strong finger pressure</span><span class=\"vi\">Nặn được bằng lực ngón tay mạnh</span></td></tr>\n        <tr><td class=\"num\">8 – 15</td><td>Stiff <span class=\"vi vi-inline\">— Cứng</span></td><td><span class=\"en\">Indented by thumb with effort</span><span class=\"vi\">Ấn lõm bằng ngón cái phải cố gắng</span></td></tr>\n        <tr><td class=\"num\">15 – 30</td><td>Very Stiff <span class=\"vi vi-inline\">— Rất cứng</span></td><td><span class=\"en\">Indented by thumbnail only</span><span class=\"vi\">Chỉ móng tay cái mới ấn lõm được</span></td></tr>\n        <tr><td class=\"num\">&gt; 30</td><td>Hard <span class=\"vi vi-inline\">— Cứng chắc</span></td><td><span class=\"en\">Indented by thumbnail with difficulty</span><span class=\"vi\">Móng tay ấn lõm rất khó khăn</span></td></tr>\n      </table>\n      <div style=\"margin-top:.5rem;\">\n        <div class=\"scale-row\"><span class=\"n\">&lt;2</span><span class=\"term\">Very Soft</span><div class=\"track\"><div class=\"fill\" style=\"width:12%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">2–4</span><span class=\"term\">Soft</span><div class=\"track\"><div class=\"fill\" style=\"width:26%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">4–8</span><span class=\"term\">Firm</span><div class=\"track\"><div class=\"fill\" style=\"width:42%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">8–15</span><span class=\"term\">Stiff</span><div class=\"track\"><div class=\"fill\" style=\"width:60%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">15–30</span><span class=\"term\">Very Stiff</span><div class=\"track\"><div class=\"fill\" style=\"width:80%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">&gt;30</span><span class=\"term\">Hard</span><div class=\"track\"><div class=\"fill\" style=\"width:100%\"></div></div></div>\n      </div>\n\n      <h5 style=\"color:var(--plate-navy); margin:1.2rem 0 .3rem;\">SAND — <span class=\"en\">Relative Density</span><span class=\"vi vi-inline\">Độ chặt tương đối</span> <i style=\"font-weight:400; font-size:.78rem;\">(coarse-grained soils)</i></h5>\n      <table>\n        <tr><th class=\"num\">N (blows/ft)</th><th><span class=\"en\">Relative density</span><span class=\"vi vi-inline\">Độ chặt</span></th></tr>\n        <tr><td class=\"num\">0 – 4</td><td>Very Loose <span class=\"vi vi-inline\">— Rất rời</span></td></tr>\n        <tr><td class=\"num\">4 – 10</td><td>Loose <span class=\"vi vi-inline\">— Rời</span></td></tr>\n        <tr><td class=\"num\">10 – 30</td><td>Medium Dense <span class=\"vi vi-inline\">— Chặt vừa</span></td></tr>\n        <tr><td class=\"num\">30 – 50</td><td>Dense <span class=\"vi vi-inline\">— Chặt</span></td></tr>\n        <tr><td class=\"num\">&gt; 50</td><td>Very Dense <span class=\"vi vi-inline\">— Rất chặt</span></td></tr>\n      </table>\n      <div style=\"margin-top:.5rem;\">\n        <div class=\"scale-row\"><span class=\"n\">0–4</span><span class=\"term\">Very Loose</span><div class=\"track\"><div class=\"fill\" style=\"width:15%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">4–10</span><span class=\"term\">Loose</span><div class=\"track\"><div class=\"fill\" style=\"width:35%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">10–30</span><span class=\"term\">Medium Dense</span><div class=\"track\"><div class=\"fill\" style=\"width:55%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">30–50</span><span class=\"term\">Dense</span><div class=\"track\"><div class=\"fill\" style=\"width:78%\"></div></div></div>\n        <div class=\"scale-row\"><span class=\"n\">&gt;50</span><span class=\"term\">Very Dense</span><div class=\"track\"><div class=\"fill\" style=\"width:100%\"></div></div></div>\n      </div>\n      <p style=\"font-size:.72rem; color:#867f68; margin-top:.8rem;\">Ref: Terzaghi &amp; Peck (1948) · ASTM D1586 App. X2 · ASTM D2488 — N = blows per 12 in. (last 12 in. of 18-in. drive)</p>\n    </div>\n  "}, {"id": "apC", "kind": "appendix", "num": "C", "title": {"en": "SPT — Standard Penetration Test Procedure", "vi": "Quy trình thí nghiệm SPT"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>SPT — STANDARD PENETRATION TEST</span><span>ASTM D1586 · FIELD TEST REFERENCE SHEET</span></div>\n      <h4><span class=\"en\">Procedure &amp; Standards (ASTM D1586)</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Quy trình &amp; tiêu chuẩn thí nghiệm SPT (ASTM D1586)</p>\n\n      <div class=\"spt-rig\" style=\"margin-top:1rem;\">\n        <div class=\"rig-visual\">\n          <div class=\"hammer\">63.5 kg</div>\n          <div style=\"font-family:var(--mono); font-size:.62rem; color:#6b6455; margin-bottom:.2rem;\">↕ 760 mm</div>\n          <div class=\"rod\" style=\"height:20px;\"></div>\n          <div class=\"interval-stack\">\n            <div class=\"iv seat\">0–150mm<br>seating</div>\n            <div class=\"iv count\">150–300mm<br>N1</div>\n            <div class=\"iv count\">300–450mm<br>N2</div>\n          </div>\n        </div>\n        <div class=\"rig-notes\">\n          <div class=\"rig-note\"><span class=\"bnum\">1</span><div><b><span class=\"en\">Standard Hammer</span><span class=\"vi\">Búa tiêu chuẩn</span></b><br><span class=\"en\">Falls completely free, straight down, without friction retardation.</span><span class=\"vi\">Rơi tự do hoàn toàn, thẳng đứng, không bị ma sát cản.</span></div></div>\n          <div class=\"rig-note\"><span class=\"bnum\">2</span><div><b><span class=\"en\">Seating Drive</span><span class=\"vi\">Hiệp đóng lót</span></b><br><span class=\"en\">First 150 mm seats the sampler into undisturbed soil — not counted.</span><span class=\"vi\">150mm đầu tiên để đóng ống lấy mẫu vào đất nguyên trạng — không tính điểm.</span></div></div>\n          <div class=\"rig-note\"><span class=\"bnum\">3</span><div><b>N = N₂ + N₃</b><br><span class=\"en\">Only blow counts for the last 300 mm of the drive are counted.</span><span class=\"vi\">Chỉ tính số búa của 300mm cuối cùng của hiệp đóng.</span></div></div>\n          <div class=\"rig-note\"><span class=\"bnum\">4</span><div><b><span class=\"en\">Split-Spoon Sampler, 50.8 mm</span><span class=\"vi\">Ống chẻ đôi, đường kính 50.8mm</span></b><br><span class=\"en\">Barrel is split lengthwise; may be used with or without a liner.</span><span class=\"vi\">Ống chẻ dọc; có thể dùng có hoặc không có ống lót.</span></div></div>\n        </div>\n      </div>\n\n      <div class=\"note-box\" style=\"margin-top:1.1rem; border-color:#dcb2a2; background:#f1d9d0;\">\n        <b style=\"color:var(--plate-red);\"><span class=\"en\">STOPPING CRITERIA (REFUSAL)</span><span class=\"vi\">TIÊU CHÍ DỪNG (TỪ CHỐI XUYÊN)</span></b><br>\n        <span class=\"en\">Record \"Refusal\" rather than \"N = 0\" to avoid distorting the stratigraphic record.</span>\n        <span class=\"vi\">Ghi \"Từ chối xuyên\" thay vì \"N = 0\" để tránh làm sai lệch mặt cắt địa tầng.</span>\n      </div>\n      <div class=\"criteria-grid\">\n        <div class=\"crit c1\"><span class=\"en\">By blows per short interval</span><span class=\"vi\">Theo số búa trên đoạn ngắn</span><b>≥ 50 blows / 150 mm</b></div>\n        <div class=\"crit c2\"><span class=\"en\">By total blow count</span><span class=\"vi\">Theo tổng số búa</span><b>≥ 100 blows / 300 mm (N ≥ 100)</b></div>\n        <div class=\"crit c3\"><span class=\"en\">By minimal penetration</span><span class=\"vi\">Theo độ xuyên tối thiểu</span><b>10 blows, advance &lt; 25 mm</b></div>\n        <div class=\"crit c4\"><span class=\"en\">Special case</span><span class=\"vi\">Trường hợp đặc biệt</span><b>10 blows / 0 cm penetration</b></div>\n      </div>\n      <p style=\"font-size:.72rem; color:#867f68; margin-top:.7rem;\">Ref: ASTM D1586 — Standard Test Method for Standard Penetration Test (SPT) and Split-Barrel Sampling of Soils.</p>\n    </div>\n  "}, {"id": "apD", "kind": "appendix", "num": "D", "title": {"en": "Rock Material Description Parameters", "vi": "Thông số mô tả vật liệu đá"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>GEO CHECKLIST — ROCK DESCRIPTION</span><span>ITEMS 1–3, 5–6</span></div>\n      <h4><span class=\"en\">Strength</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Cường độ đá</p>\n      <table>\n        <tr><th><span class=\"en\">Term</span><span class=\"vi vi-inline\">Thuật ngữ</span></th><th><span class=\"en\">Field identification</span><span class=\"vi vi-inline\">Nhận diện hiện trường</span></th><th class=\"num\">PLS (MPa)</th></tr>\n        <tr><td>Extremely weak <span class=\"vi vi-inline\">Cực yếu</span></td><td><span class=\"en\">Crumbled by hand; thumbnail indents deeply.</span><span class=\"vi\">Bóp vỡ bằng tay; móng tay ấn lõm sâu.</span></td><td class=\"num\">–</td></tr>\n        <tr><td>Very weak <span class=\"vi vi-inline\">Rất yếu</span></td><td><span class=\"en\">Crumbled with difficulty; thumbnail scratches easily.</span><span class=\"vi\">Bóp vỡ khó khăn; móng tay dễ cào xước.</span></td><td class=\"num\">–</td></tr>\n        <tr><td>Weak <span class=\"vi vi-inline\">Yếu</span></td><td><span class=\"en\">Broken by hand; pick indents to 5 mm; breaks with 1 light hammer blow.</span><span class=\"vi\">Bẻ vỡ bằng tay; mũi búa địa chất ấn lõm 5mm; vỡ với 1 nhát búa nhẹ.</span></td><td class=\"num\">–</td></tr>\n        <tr><td>Moderately weak <span class=\"vi vi-inline\">Yếu vừa</span></td><td><span class=\"en\">Broken with difficulty by 2 hands; pick makes shallow indent.</span><span class=\"vi\">Bẻ vỡ khó bằng 2 tay; mũi búa ấn lõm nông.</span></td><td class=\"num\">–</td></tr>\n        <tr><td>Moderately strong <span class=\"vi vi-inline\">Cứng vừa</span></td><td><span class=\"en\">Scratched by pocket knife; usually breaks with 1 firm hammer blow.</span><span class=\"vi\">Dao bỏ túi cào xước được; thường vỡ với 1 nhát búa mạnh.</span></td><td class=\"num\">0.5 – 2</td></tr>\n        <tr><td>Strong <span class=\"vi vi-inline\">Cứng</span></td><td><span class=\"en\">Pick causes only surface damage; needs &gt;1 firm hammer blow.</span><span class=\"vi\">Mũi búa chỉ làm xước bề mặt; cần &gt;1 nhát búa mạnh.</span></td><td class=\"num\">2 – 4</td></tr>\n        <tr><td>Very strong <span class=\"vi vi-inline\">Rất cứng</span></td><td><span class=\"en\">Many hammer blows required to break.</span><span class=\"vi\">Cần nhiều nhát búa mới vỡ.</span></td><td class=\"num\">4 – 8</td></tr>\n        <tr><td>Extremely strong <span class=\"vi vi-inline\">Cực cứng</span></td><td><span class=\"en\">Only chipped by hammer blows.</span><span class=\"vi\">Búa chỉ làm sứt mẻ.</span></td><td class=\"num\">&gt; 8</td></tr>\n      </table>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Colour convention</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Quy ước mô tả màu sắc</p>\n      <div class=\"note-box\">\n        <span class=\"en\"><b>Value</b>: Light, Dark · <b>Chroma</b>: Pinkish, Reddish, Yellowish, Orangish, Brownish, Greenish, Bluish, Purplish, Greyish · <b>Hue</b>: Pink, Red, Yellow, Orange, Brown, Green, Blue, Purple, White, Grey, Black. Non-uniform colour: spotted, mottled, dappled, streaked, striped (e.g. \"light pinkish grey spotted with black\"). Always state wet or dry.</span>\n        <span class=\"vi\"><b>Value (độ sáng tối)</b>: Light, Dark · <b>Chroma (sắc pha)</b>: Pinkish, Reddish, Yellowish, Orangish, Brownish, Greenish, Bluish, Purplish, Greyish · <b>Hue (màu chính)</b>: Pink, Red, Yellow, Orange, Brown, Green, Blue, Purple, White, Grey, Black. Màu không đồng nhất: spotted (lốm đốm), mottled (loang lổ), dappled, streaked (sọc), striped (vằn) — ví dụ \"light pinkish grey spotted with black\". Luôn ghi rõ mẫu ướt hay khô khi mô tả.</span>\n      </div>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Texture / Fabric</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Kết cấu / cấu tạo (chủ yếu cho đá magma)</p>\n      <div class=\"pillbox\">\n        <span class=\"pill\">Equigranular</span><span class=\"pill\">Inequigranular</span><span class=\"pill\">Megacrystic</span><span class=\"pill\">Porphyritic</span><span class=\"pill\">Crystalline</span><span class=\"pill\">Cryptocrystalline</span><span class=\"pill\">Aphanitic</span>\n      </div>\n      <p style=\"font-size:.8rem;\"><span class=\"en\">Also describe grain/crystal orientation and microfracture spacing where apparent.</span><span class=\"vi\">Mô tả thêm hướng sắp xếp hạt/tinh thể và khoảng cách vi khe nứt nếu có.</span></p>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Rock name &amp; grain size</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Tên đá &amp; cỡ hạt</p>\n      <table>\n        <tr><th><span class=\"en\">Rock group</span><span class=\"vi vi-inline\">Nhóm đá</span></th><th><span class=\"en\">Grain size &amp; rock name</span><span class=\"vi vi-inline\">Cỡ hạt &amp; tên đá</span></th></tr>\n        <tr><td>Igneous <span class=\"vi vi-inline\">Magma</span></td><td>Coarse 6–20mm / Medium 2–6mm / Fine 0.06–2mm: <b>GRANITE, GRANODIORITE</b>. Very fine &lt;0.06mm: <b>RHYOLITE, BASALT</b>.</td></tr>\n        <tr><td>Pyroclastic <span class=\"vi vi-inline\">Vụn núi lửa</span></td><td><b>PYROCLASTIC BRECCIA</b> &gt;60mm; Lapilli <b>TUFF</b> 2–60mm; Coarse ash <b>TUFF</b> 0.06–2mm; Fine ash <b>TUFF</b> &lt;0.06mm.</td></tr>\n        <tr><td>Metamorphic <span class=\"vi vi-inline\">Biến chất</span></td><td>Foliated: <b>SCHIST</b> &gt;0.06mm, <b>PHYLLITE</b> &lt;0.06mm. Non-foliated: <b>MARBLE, QUARTZITE, FAULT BRECCIA</b>.</td></tr>\n        <tr><td>Sedimentary <span class=\"vi vi-inline\">Trầm tích</span></td><td><b>CONGLOMERATE/BRECCIA</b> &gt;2mm; <b>SANDSTONE</b> 0.06–2mm; <b>MUDSTONE</b> &lt;0.06mm = <b>SILTSTONE</b> 0.002–0.06mm + <b>CLAYSTONE</b> &lt;0.002mm.</td></tr>\n      </table>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Structure</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Cấu trúc khối đá</p>\n      <table>\n        <tr><th><span class=\"en\">Structural term</span><span class=\"vi vi-inline\">Thuật ngữ</span></th><th><span class=\"en\">Rock type</span><span class=\"vi vi-inline\">Loại đá</span></th></tr>\n        <tr><td>Bedded, Laminated, Massive</td><td>Sedimentary <span class=\"vi vi-inline\">Trầm tích</span></td></tr>\n        <tr><td>Massive, Flow-banded</td><td>Igneous, Pyroclastic <span class=\"vi vi-inline\">Magma, vụn núi lửa</span></td></tr>\n        <tr><td>Foliated, Banded, Cleaved</td><td>Metamorphic <span class=\"vi vi-inline\">Biến chất</span></td></tr>\n      </table>\n      <p style=\"font-size:.8rem; margin-top:.4rem;\"><b><span class=\"en\">Spacing of planar structures:</span><span class=\"vi\">Khoảng cách cấu trúc dạng phẳng:</span></b> <span class=\"en\">Very thick &gt;2m, Thick 0.6–2m, Medium 200–600mm, Thin 60–200mm, Very thin 20–60mm, Thickly-laminated/Narrow 6–20mm, Thinly-laminated/Very narrow &lt;6mm.</span><span class=\"vi\">Rất dày &gt;2m, Dày 0.6–2m, Trung bình 200–600mm, Mỏng 60–200mm, Rất mỏng 20–60mm, Phân lớp dày/Hẹp 6–20mm, Phân lớp mỏng/Rất hẹp &lt;6mm.</span></p>\n    </div>\n  "}, {"id": "apE", "kind": "appendix", "num": "E", "title": {"en": "Soil Description Parameters", "vi": "Thông số mô tả đất"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>GEO CHECKLIST — SOIL DESCRIPTION</span><span>ITEMS 1, 3–4, 6</span></div>\n      <h4><span class=\"en\">Strength (compactness &amp; consistency)</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Cường độ (độ chặt &amp; độ sệt) — bổ sung cho Phụ lục B</p>\n      <table>\n        <tr><th><span class=\"en\">Soil type</span><span class=\"vi vi-inline\">Loại đất</span></th><th><span class=\"en\">Term</span><span class=\"vi vi-inline\">Thuật ngữ</span></th><th><span class=\"en\">Identification</span><span class=\"vi vi-inline\">Nhận diện</span></th></tr>\n        <tr><td>Very coarse <span class=\"vi vi-inline\">(cuội, tảng)</span></td><td>Loose / Dense <span class=\"vi vi-inline\">Rời / Chặt</span></td><td><span class=\"en\">By inspection of voids &amp; particle packing.</span><span class=\"vi\">Quan sát độ rỗng &amp; cách sắp xếp hạt.</span></td></tr>\n        <tr><td>Coarse <span class=\"vi vi-inline\">(cát, sỏi)</span></td><td>Very loose → Very dense</td><td><span class=\"en\">SPT N 0–4 / 4–10 / 10–30 / 30–50 / &gt;50 — see Appendix B.</span><span class=\"vi\">SPT N 0–4 / 4–10 / 10–30 / 30–50 / &gt;50 — xem Phụ lục B.</span></td></tr>\n        <tr><td>Fine <span class=\"vi vi-inline\">(sét, bụi)</span></td><td>Very soft → Very stiff/hard</td><td><span class=\"en\">USS &lt;20 / 20–40 / 40–75 / 75–150 / &gt;150 kPa — see Appendix B.</span><span class=\"vi\">USS &lt;20 / 20–40 / 40–75 / 75–150 / &gt;150 kPa — xem Phụ lục B.</span></td></tr>\n        <tr><td>Organic <span class=\"vi vi-inline\">(hữu cơ)</span></td><td>Compact / Spongy / Plastic</td><td><span class=\"en\">Fibres compressed / very compressible, open / moulds &amp; smears fingers.</span><span class=\"vi\">Sợi bị nén chặt / rất dễ nén, cấu trúc hở / nặn được &amp; dính tay.</span></td></tr>\n      </table>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Particle shape &amp; composition</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Hình dạng &amp; thành phần hạt</p>\n      <div class=\"pillbox\">\n        <span class=\"pill\">Form: Equidimensional, Flat, Elongate, Flat &amp; Elongate</span>\n      </div>\n      <div class=\"pillbox\">\n        <span class=\"pill\">Angularity: Angular, Subangular, Subrounded, Rounded</span>\n      </div>\n      <div class=\"pillbox\">\n        <span class=\"pill\">Surface: Smooth, Rough, Glassy, Honeycombed, Pitted, Striated</span>\n      </div>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Structure</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Cấu trúc đất</p>\n      <table>\n        <tr><td>Homogenous</td><td><span class=\"en\">One soil type throughout.</span><span class=\"vi\">Chỉ một loại đất xuyên suốt.</span></td></tr>\n        <tr><td>Interstratified <span class=\"vi vi-inline\">(xen kẹp)</span></td><td><span class=\"en\">Alternating layers, bands or lenses of other materials.</span><span class=\"vi\">Các lớp, dải hoặc thấu kính vật liệu khác xen kẽ.</span></td></tr>\n        <tr><td>Heterogenous <span class=\"vi vi-inline\">(coarse)</span></td><td><span class=\"en\">Mixture of types.</span><span class=\"vi\">Hỗn hợp nhiều loại.</span></td></tr>\n        <tr><td>Fissured / Intact <span class=\"vi vi-inline\">(fine)</span></td><td><span class=\"en\">Breaks into polyhedral fragments / no fissures.</span><span class=\"vi\">Vỡ thành mảnh đa diện / không có khe nứt.</span></td></tr>\n        <tr><td>Fibrous / Amorphous <span class=\"vi vi-inline\">(organic)</span></td><td><span class=\"en\">Plant remains recognizable / not recognizable.</span><span class=\"vi\">Nhận biết được / không nhận biết được tàn dư thực vật.</span></td></tr>\n      </table>\n      <p style=\"font-size:.8rem; margin-top:.4rem;\"><b><span class=\"en\">Weathering:</span><span class=\"vi\">Phong hoá:</span></b> <span class=\"en\">Saprolite = rock texture retained; Residual soil = rock texture completely destroyed. Describe per rock decomposition/mass weathering grades (§0, Appendix F).</span><span class=\"vi\">Saprolite = còn giữ kết cấu đá gốc; Đất tàn tích = kết cấu đá gốc mất hoàn toàn. Mô tả theo cấp phong hoá vật liệu/khối đá (mục 0, Phụ lục F).</span></p>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Soil name — basic types</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Tên đất — loại cơ bản (theo cỡ hạt)</p>\n      <table>\n        <tr><th><span class=\"en\">Soil type</span><span class=\"vi vi-inline\">Loại đất</span></th><th class=\"num\">Size (mm)</th></tr>\n        <tr><td>BOULDERS</td><td class=\"num\">&gt; 200</td></tr>\n        <tr><td>COBBLES</td><td class=\"num\">60 – 200</td></tr>\n        <tr><td>GRAVEL — coarse / medium / fine</td><td class=\"num\">20–60 / 6–20 / 2–6</td></tr>\n        <tr><td>SAND — coarse / medium / fine</td><td class=\"num\">0.6–2 / 0.2–0.6 / 0.06–0.2</td></tr>\n        <tr><td>SILT — coarse / medium / fine</td><td class=\"num\">0.02–0.06 / 0.006–0.02 / 0.002–0.006</td></tr>\n        <tr><td>CLAY</td><td class=\"num\">&lt; 0.002</td></tr>\n        <tr><td>Organic clay/silt/sand, PEAT</td><td class=\"num\"><span class=\"en\">varies</span><span class=\"vi vi-inline\">thay đổi</span></td></tr>\n      </table>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Composite soil naming rule</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Quy tắc đặt tên đất hỗn hợp — dùng cùng quy tắc viết hoa ở mục 4</p>\n      <table>\n        <tr><th><span class=\"en\">Principal type</span><span class=\"vi vi-inline\">Thành phần chính</span></th><th><span class=\"en\">Secondary term &amp; %</span><span class=\"vi vi-inline\">Thuật ngữ phụ &amp; %</span></th></tr>\n        <tr><td>Very coarse <span class=\"vi vi-inline\">(&gt;50% &gt;60mm)</span></td><td>\"with a little\" &lt;5% · \"with some\" 5–20% · \"with much\" 20–50% <span class=\"vi vi-inline\">(đặt sau thành phần chính)</span></td></tr>\n        <tr><td>Coarse — GRAVEL/SAND <span class=\"vi vi-inline\">(&gt;65%)</span></td><td>slightly / – / very (silty, clayey, silty&amp;clayey) &lt;5 / 5–15 / 15–35% <span class=\"en\">and/or</span><span class=\"vi vi-inline\">và/hoặc</span> slightly / – / very (gravelly, sandy) &lt;5 / 5–20 / 20–50%</td></tr>\n        <tr><td>Fine — SILT/CLAY <span class=\"vi vi-inline\">(&gt;35%)</span></td><td>slightly (gravelly/sandy) &lt;35% · – (gravelly/sandy) 35–65%</td></tr>\n        <tr><td><span class=\"en\">Cobbles/boulders present</span><span class=\"vi vi-inline\">có lẫn cuội/tảng</span></td><td>\"with occasional\" &lt;5% · \"with some\" 5–20% · \"with many\" 20–50%</td></tr>\n      </table>\n      <p style=\"font-size:.8rem; margin-top:.4rem;\"><span class=\"en\">Plasticity (fine soils): non-plastic (silts), intermediate plasticity (lean clays), high plasticity (fat clays). Examples: <i>Slightly silty/clayey, sandy GRAVEL · Very gravelly SAND · Sandy GRAVEL with occasional boulders.</i></span><span class=\"vi\">Độ dẻo (đất mịn): không dẻo (bụi), dẻo trung bình (sét gầy), dẻo cao (sét béo). Ví dụ: <i>Slightly silty/clayey, sandy GRAVEL · Very gravelly SAND · Sandy GRAVEL with occasional boulders.</i></span></p>\n    </div>\n  "}, {"id": "apF", "kind": "appendix", "num": "F", "title": {"en": "Discontinuities & Mass Weathering", "vi": "Gián đoạn & Phong hoá khối đá"}, "html": "    <div class=\"plate\">\n      <div class=\"plate-kicker\"><span>GEO CHECKLIST — ITEM 7 &amp; 8</span><span>ROCK MASS DESCRIPTION</span></div>\n      <h4><span class=\"en\">Discontinuities</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Gián đoạn (khe nứt, đứt gãy...)</p>\n      <div class=\"pillbox\">\n        <span class=\"pill\">Fault zone</span><span class=\"pill\">Fault</span><span class=\"pill\">Joint</span><span class=\"pill\">Cleavage</span><span class=\"pill\">Schistocity</span><span class=\"pill\">Shear plane</span><span class=\"pill\">Fissure</span><span class=\"pill\">Tension crack</span><span class=\"pill\">Bedding</span><span class=\"pill\">Foliation</span>\n      </div>\n      <table style=\"margin-top:.5rem;\">\n        <tr><th><span class=\"en\">Parameter</span><span class=\"vi vi-inline\">Thông số</span></th><th><span class=\"en\">Terms / ranges</span><span class=\"vi vi-inline\">Thuật ngữ / khoảng giá trị</span></th></tr>\n        <tr><td><span class=\"en\">Spacing</span><span class=\"vi vi-inline\">Khoảng cách</span></td><td>Extremely widely &gt;6m · Very widely 2–6m · Widely 0.6–2m · Medium 200–600mm · Closely 60–200mm · Very closely 20–60mm · Extremely closely &lt;20mm</td></tr>\n        <tr><td><span class=\"en\">Block shape</span><span class=\"vi vi-inline\">Hình khối</span></td><td>Blocky, Tabular, Columnar, Polyhedral</td></tr>\n        <tr><td><span class=\"en\">Aperture</span><span class=\"vi vi-inline\">Độ mở</span></td><td>Wide &gt;200mm · Mod. wide 60–200mm · Mod. narrow 20–60mm · Narrow 6–20mm · Very narrow 2–6mm · Extremely narrow 0–2mm · Tight (zero)</td></tr>\n        <tr><td><span class=\"en\">Roughness</span><span class=\"vi vi-inline\">Độ nhám</span></td><td>Rough / Smooth / Slickensided × Stepped / Undulating / Planar <span class=\"vi vi-inline\">(9 tổ hợp)</span></td></tr>\n        <tr><td><span class=\"en\">Infilling</span><span class=\"vi vi-inline\">Vật liệu lấp nhét</span></td><td>Clean, Surface staining, Non-cohesive soil, Cohesive soil, Decomposed/disintegrated rock, Calcite, Manganese, Quartz, Kaolin, Other</td></tr>\n        <tr><td><span class=\"en\">Seepage</span><span class=\"vi vi-inline\">Thấm nước</span></td><td>Dry · Damp/wet · Seepage present (l/sec or l/min)</td></tr>\n        <tr><td><span class=\"en\">Fracture state (cores)</span><span class=\"vi vi-inline\">Tình trạng nứt (lõi khoan)</span></td><td>TCR, SCR, RQD, FI — <span class=\"en\">see Appendix A</span><span class=\"vi vi-inline\">xem Phụ lục A</span></td></tr>\n      </table>\n\n      <h4 style=\"margin-top:1.1rem;\"><span class=\"en\">Mass weathering zones</span></h4>\n      <p class=\"vi\" style=\"margin-top:-.2rem; font-size:.85rem;\">Cấp phong hoá khối đá — khác với cấp phong hoá vật liệu (I–VI) ở mục 0</p>\n      <table>\n        <tr><th class=\"num\">Zone</th><th><span class=\"en\">Term</span><span class=\"vi vi-inline\">Thuật ngữ</span></th><th><span class=\"en\">Typical characteristics</span><span class=\"vi vi-inline\">Đặc điểm điển hình</span></th></tr>\n        <tr><td class=\"num\">RS</td><td>Residual Soil <span class=\"vi vi-inline\">Đất tàn tích</span></td><td><span class=\"en\">100% soil; mass structure &amp; texture completely destroyed.</span><span class=\"vi\">100% đất; cấu trúc khối &amp; kết cấu bị phá huỷ hoàn toàn.</span></td></tr>\n        <tr><td class=\"num\">PW 0/30</td><td>Partially Weathered Rock <span class=\"vi vi-inline\">Đá phong hoá một phần</span></td><td><span class=\"en\">&lt;30% rock; soil retains original mass structure (saprolite); rock content usually insignificant to shear behaviour.</span><span class=\"vi\">&lt;30% đá; đất còn giữ cấu trúc khối gốc (saprolite); thành phần đá thường không ảnh hưởng đáng kể tới ứng xử cắt.</span></td></tr>\n        <tr><td class=\"num\">PW 30/50</td><td></td><td><span class=\"en\">30–50% rock; both rock content &amp; relict discontinuities may affect shear behaviour.</span><span class=\"vi\">30–50% đá; cả thành phần đá &amp; gián đoạn tàn dư đều có thể ảnh hưởng ứng xử cắt.</span></td></tr>\n        <tr><td class=\"num\">PW 50/90</td><td></td><td><span class=\"en\">50–90% rock; interlocked structure.</span><span class=\"vi\">50–90% đá; cấu trúc cài khoá lẫn nhau.</span></td></tr>\n        <tr><td class=\"num\">PW 90/100</td><td></td><td><span class=\"en\">&gt;90% rock; small amount converted to soil along discontinuities.</span><span class=\"vi\">&gt;90% đá; chỉ một lượng nhỏ chuyển thành đất dọc theo gián đoạn.</span></td></tr>\n        <tr><td class=\"num\">UW</td><td>Unweathered Rock <span class=\"vi vi-inline\">Đá chưa phong hoá</span></td><td><span class=\"en\">100% rock; may show slight discolouration along discontinuities.</span><span class=\"vi\">100% đá; có thể hơi đổi màu dọc theo gián đoạn.</span></td></tr>\n      </table>\n      <p style=\"font-size:.78rem; color:#867f68; margin-top:.6rem;\"><span class=\"en\">Additional geological info: record formation name if known (avoid conjecture); refer to HKGS maps &amp; memoirs.</span><span class=\"vi\">Thông tin địa chất bổ sung: ghi tên hệ tầng nếu biết (không suy đoán); tham khảo bản đồ &amp; tài liệu HKGS.</span></p>\n    </div>\n  "}], "reviewFlags": [{"sectionId": "s1", "note": {"en": "Run 1 and Run 2 are 1 m long (2.0–3.0, 3.0–4.0 m), but the table below says 0–20 m uses 2 m runs. Please confirm the intended run length for the first two runs.", "vi": "Hiệp 1 và hiệp 2 dài 1 m (2.0–3.0, 3.0–4.0 m) nhưng bảng bên dưới ghi 0–20 m dùng hiệp 2 m. Vui lòng xác nhận độ dài hiệp dự kiến cho hai hiệp đầu."}}, {"sectionId": "apA", "note": {"en": "Segment 3 is labelled \"pieces <100 mm\" but its length is 130 mm. The RQD result (53%) is consistent either way (segment 3 is excluded as highly weathered), but the label should be confirmed.", "vi": "Đoạn 3 ghi \"mảnh <100 mm\" nhưng chiều dài là 130 mm. Kết quả RQD (53%) không đổi (đoạn 3 bị loại vì phong hoá mạnh), nhưng cần xác nhận lại nhãn."}}, {"sectionId": "apB", "note": {"en": "Class boundaries overlap at the limits (e.g. 2–4 and 4–8; 4–10 and 10–30). Confirm which class applies when N equals a boundary value.", "vi": "Các khoảng phân loại trùng ở giá trị biên (ví dụ 2–4 và 4–8; 4–10 và 10–30). Cần xác nhận nhóm nào áp dụng khi N đúng bằng giá trị biên."}}, {"sectionId": "apC", "note": {"en": "The diagram labels the intervals seating / N1 / N2, while step 3 states N = N₂ + N₃. Confirm the notation. Also verify the wording of the stopping criteria (\"advance < 25 mm\") against ASTM D1586.", "vi": "Sơ đồ ghi các đoạn là seating / N1 / N2 nhưng bước 3 ghi N = N₂ + N₃. Cần xác nhận ký hiệu. Đồng thời đối chiếu câu chữ tiêu chí dừng (\"advance < 25 mm\") với ASTM D1586."}}], "reviewNote": {"en": "Automated read-through covered Sections 1 and A–C only; other sections were not reviewed.", "vi": "Rà soát tự động chỉ gồm Mục 1 và Phụ lục A–C; các mục còn lại chưa được rà soát."}}
+\ No newline at end of file
+diff --git a/src/modules/guide/types.ts b/src/modules/guide/types.ts
+new file mode 100644
+index 0000000..15bb4e2
+--- /dev/null
++++ b/src/modules/guide/types.ts
+@@ -0,0 +1,47 @@
++import type { Timestamp } from "firebase/firestore";
++
++/** Ba chế độ hiển thị ngôn ngữ của hướng dẫn. */
++export type GuideMode = "en" | "vi" | "both";
++export type VersionStatus = "draft" | "published" | "archived";
++export interface Bi { en: string; vi: string }
++export interface Who { uid: string; name: string }
++
++/** projects/{pid}/guides/{gid} — mỗi dự án một hướng dẫn (id cố định => không tạo trùng). */
++export interface Guide {
++  id: string;
++  title: Bi;
++  archived?: boolean;
++  hasPublished: boolean;          // có bản đã xuất bản: người dùng thường chỉ thấy khi true
++  publishedVersionId?: string;
++  latestVersionId?: string;
++  createdBy?: Who; createdAt?: Timestamp | null;
++  updatedBy?: Who; updatedAt?: Timestamp | null;
++}
++
++export interface TocItem {
++  id: string;                      // trùng id tài liệu trong .../sections
++  kind: "procedure" | "appendix";
++  num: string;                     // 0..9 / A..F
++  title: Bi;
++  visible: boolean;
++}
++export interface ReviewFlag { sectionId: string; note: Bi }
++
++/** projects/{pid}/guides/{gid}/versions/{vid} — mục lục + phần đầu/chân nằm ở đây, nội dung từng mục nằm ở sections. */
++export interface GuideVersion {
++  id: string;
++  versionNumber: string;           // "1.0", "2.0"...
++  status: VersionStatus;
++  changeSummary: string;
++  toc: TocItem[];
++  intro: string;                   // HTML (đã có token {{project}})
++  footer: string;
++  reviewFlags?: ReviewFlag[];      // điểm nghi vấn kỹ thuật cho Admin xem xét — KHÔNG tự sửa
++  reviewNote?: Bi;
++  createdBy?: Who; createdAt?: Timestamp | null;
++  updatedBy?: Who; updatedAt?: Timestamp | null;
++  publishedBy?: Who; publishedAt?: Timestamp | null;
++}
++
++/** .../versions/{vid}/sections/{sectionId} — HTML song ngữ: khối class="en" và class="vi". */
++export interface GuideSection { id: string; html: string; published: boolean }
+diff --git a/src/modules/projects/data.ts b/src/modules/projects/data.ts
+index 0189689..be1ee5b 100644
+--- a/src/modules/projects/data.ts
++++ b/src/modules/projects/data.ts
+@@ -38,6 +38,8 @@ export async function saveSummary(projectId: string, summary: ProjectSummary) {
+ 
+ const CHILD_COLLECTIONS = ["boreholes", "surveyItems", "reports", "reportPhotos", "assets", "drillingMachines", "drillChecklists", "equipmentLogs", "consumables", "drillTeamPayments"] as const;
+ 
++import { deleteGuideTree } from "@/modules/guide/data";
++
+ /** Xóa dự án + các tài liệu con (trừ nhật ký hoạt động — rules không cho xóa nhật ký). */
+ export async function deleteProject(project: Project, actor: Actor) {
+   for (const sub of CHILD_COLLECTIONS) {
+@@ -48,6 +50,7 @@ export async function deleteProject(project: Project, actor: Actor) {
+       await batch.commit();
+     }
+   }
++  await deleteGuideTree(project.id); // hướng dẫn lấy mẫu (guides/versions/sections) nằm lồng nhiều tầng nên xóa riêng
+   await deleteDoc(doc(db, "projects", project.id));
+   await logActivity(null, actor, "deleted", "project", project.name);
+ }

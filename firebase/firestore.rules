@@ -96,6 +96,42 @@ service cloud.firestore {
       match /consumables/{id}       { allow read: if isActive(); allow write: if canEdit(); }
       match /drillTeamPayments/{id} { allow read: if isActive(); allow write: if canEdit(); }
 
+      // ---------- Hướng dẫn lấy mẫu & ghi nhật ký hố khoan (module guide) ----------
+      // Chỉ ADMIN được tạo/sửa/xóa. Người dùng đang hoạt động chỉ ĐỌC được khi hướng dẫn còn xuất bản (hasPublished == true)
+      // và chỉ đọc bản đã xuất bản/lưu trữ; bản nháp chỉ admin thấy.
+      match /guides/{guideId} {
+        function guideLive() { return get(/databases/$(database)/documents/projects/$(projectId)/guides/$(guideId)).data.hasPublished == true; }
+
+        allow read: if isAdmin() || (isActive() && resource != null && resource.data.hasPublished == true);
+        allow create, update: if isAdmin()
+          && guideId == 'borehole-guide'
+          && request.resource.data.keys().hasOnly(['title', 'hasPublished', 'archived', 'publishedVersionId', 'latestVersionId', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt'])
+          && request.resource.data.title is map
+          && request.resource.data.hasPublished is bool
+          && request.resource.data.updatedBy.uid == request.auth.uid;
+        allow delete: if isAdmin();
+
+        match /versions/{versionId} {
+          allow read: if isAdmin() || (isActive() && resource.data.status in ['published', 'archived'] && guideLive());
+          allow create, update: if isAdmin()
+            && request.resource.data.keys().hasOnly(['versionNumber', 'status', 'changeSummary', 'toc', 'intro', 'footer', 'reviewFlags', 'reviewNote', 'createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'publishedBy', 'publishedAt'])
+            && request.resource.data.status in ['draft', 'published', 'archived']
+            && request.resource.data.versionNumber is string && request.resource.data.versionNumber.size() <= 20
+            && request.resource.data.toc is list && request.resource.data.toc.size() <= 100
+            && request.resource.data.updatedBy.uid == request.auth.uid;
+          allow delete: if isAdmin();
+
+          match /sections/{sectionId} {
+            allow read: if isAdmin() || (isActive() && resource.data.published == true && guideLive());
+            allow create, update: if isAdmin()
+              && request.resource.data.keys().hasOnly(['html', 'published', 'updatedBy', 'updatedAt'])
+              && request.resource.data.html is string && request.resource.data.html.size() <= 800000
+              && request.resource.data.published is bool;
+            allow delete: if isAdmin();
+          }
+        }
+      }
+
       // Nhật ký: chỉ thêm; uid phải là người đang đăng nhập; thời gian do server đặt.
       match /activity/{id} {
         allow read:   if isActive();

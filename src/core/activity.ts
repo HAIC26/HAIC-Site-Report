@@ -3,7 +3,7 @@ import { db } from "@/lib/firebase";
 
 export type ActionCode = "created" | "updated" | "deleted" | "approved" | "rejected" | "imported";
 export type EntityType = "project" | "borehole" | "surveyItem" | "dailyQty" | "nextPlan" | "report" | "user" | "company"
-  | "drillMachine" | "drillLog" | "checklist" | "equipmentLog" | "consumable" | "drillTeamPayment" | "material";
+  | "drillMachine" | "drillLog" | "checklist" | "equipmentLog" | "consumable" | "drillTeamPayment" | "material" | "guide";
 
 export interface Actor { uid: string; name: string }
 

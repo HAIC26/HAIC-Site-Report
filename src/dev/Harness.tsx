@@ -10,6 +10,8 @@ import { useTheme } from "@/app/providers/ThemeProvider";
 import { FeedbackProvider } from "@/app/providers/FeedbackProvider";
 import { PersonalizationSection } from "@/modules/settings/PersonalizationSection";
 import { normalizePrefs } from "@/theme/themes";
+import seed from "@/modules/guide/seed/techoSeed.json";
+import { GuideSectionBody } from "@/modules/guide/GuideSectionBody";
 import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
 import { buildRows } from "@/modules/projects/progress";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -74,6 +76,13 @@ export function Harness({ mode }: { mode: string }) {
     if (pdfT) th.setPdfTheme(pdfT as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  if (mode === "guide") {
+    const gm = (q.get("gm") ?? "both") as "en" | "vi" | "both", sec = q.get("sec") ?? "s1";
+    const it = seed.sections.find((x) => x.id === sec)!;
+    return <div className="mx-auto max-w-4xl p-4"><div className="card p-6">
+      <GuideSectionBody toc={{ id: it.id, kind: it.kind as "procedure" | "appendix", num: it.num, title: it.title, visible: true }} html={it.html} mode={gm} project={{ name: "Demo Project" }} term={q.get("term") ?? ""} missing={[]} t={t} />
+    </div></div>;
+  }
   if (mode === "pz") return <FeedbackProvider><div className="mx-auto max-w-6xl p-4"><PersonalizationSection /></div></FeedbackProvider>;
   if (mode === "report") {
     const n = Number(new URLSearchParams(location.search).get("n") ?? 30);

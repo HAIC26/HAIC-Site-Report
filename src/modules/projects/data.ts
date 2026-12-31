@@ -38,6 +38,8 @@ export async function saveSummary(projectId: string, summary: ProjectSummary) {
 
 const CHILD_COLLECTIONS = ["boreholes", "surveyItems", "reports", "reportPhotos", "assets", "drillingMachines", "drillChecklists", "equipmentLogs", "consumables", "drillTeamPayments"] as const;
 
+import { deleteGuideTree } from "@/modules/guide/data";
+
 /** Xóa dự án + các tài liệu con (trừ nhật ký hoạt động — rules không cho xóa nhật ký). */
 export async function deleteProject(project: Project, actor: Actor) {
   for (const sub of CHILD_COLLECTIONS) {
@@ -48,6 +50,7 @@ export async function deleteProject(project: Project, actor: Actor) {
       await batch.commit();
     }
   }
+  await deleteGuideTree(project.id); // hướng dẫn lấy mẫu (guides/versions/sections) nằm lồng nhiều tầng nên xóa riêng
   await deleteDoc(doc(db, "projects", project.id));
   await logActivity(null, actor, "deleted", "project", project.name);
 }
