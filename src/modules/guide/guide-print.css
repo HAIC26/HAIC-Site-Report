@@ -1,37 +1,44 @@
-/* In / PDF hướng dẫn. @page có TÊN ("guide") nên không ảnh hưởng tới in báo cáo ngày (@page { margin: 0 } ở design-system). */
+/* In / PDF hướng dẫn. @page có TÊN ("guide") nên không ảnh hưởng tới in báo cáo ngày (@page { margin: 0 } ở design-system).
+   Màu: theme sáng → in trên nền trắng; theme tối → in theo nền tối của app (lớp gp-dark). */
 #guide-print-root{display:none;}
 @page guide{
-  size:A4; margin:20mm 15mm 18mm 15mm;
+  size:A4; margin:18mm 14mm 16mm 14mm;
   @bottom-center{content:counter(page) " / " counter(pages); font:8.5pt/1 Arial,Helvetica,sans-serif; color:#555;}
 }
 @media print{
-  body.guide-printing{background:#fff !important;}
+  html:has(body.guide-printing), body.guide-printing{background:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact;}
+  html:has(#guide-print-root.gp-dark), body.guide-printing:has(#guide-print-root.gp-dark){background:var(--c-bg) !important;}
   body.guide-printing > #root{display:none !important;}
   body.guide-printing #guide-print-root{display:block; visibility:visible !important; page:guide; position:static !important; width:auto !important; color:#111; background:#fff;
     --c-bg:#fff; --c-card:#fff; --c-bg-2:#f4f3ee; --c-border:#cfcbbd; --c-text:#111; --c-text-2:#4b4b46; --c-accent:#1d4d7a; font-size:10pt;}
+  body.guide-printing #guide-print-root.gp-dark{color:var(--c-text); background:var(--c-bg);
+    --c-bg:var(--gp-bg); --c-card:var(--gp-card); --c-bg-2:var(--gp-bg2); --c-border:var(--gp-border); --c-text:var(--gp-text); --c-text-2:var(--gp-text2); --c-accent:var(--gp-accent);}
   body.guide-printing #guide-print-root *{visibility:visible !important;}
   #guide-print-root .guide-doc{font-size:10pt; line-height:1.5;}
-  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;}
-  #guide-print-root .gp-cover-kicker{font:600 12pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#1d4d7a; margin-bottom:8mm;}
-  #guide-print-root .gp-cover h1{font-size:30pt; line-height:1.15; margin:0 0 14mm; font-weight:600;}
-  #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:18pt; font-style:italic; font-weight:400; color:#444; margin-top:3mm;}
+
+  /* Bìa gọn + mục lục cùng trang đầu; nội dung chảy liền để bớt trang trắng */
+  #guide-print-root .gp-cover{margin:6mm 0 12mm; padding-bottom:8mm; border-bottom:.6pt solid var(--c-border, #bbb); font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;}
+  #guide-print-root .gp-cover-kicker{font:600 11pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--c-accent); margin-bottom:6mm;}
+  #guide-print-root .gp-cover h1{font-size:26pt; line-height:1.15; margin:0 0 8mm; font-weight:600; color:var(--c-text);}
+  #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:16pt; font-style:italic; font-weight:400; color:var(--c-text-2); margin-top:2mm;}
   #guide-print-root .gp-cover dl{display:grid; grid-template-columns:repeat(3,auto); justify-content:start; gap:0 14mm; margin:0; font-family:Arial,Helvetica,sans-serif;}
-  #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:#666;}
+  #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:var(--c-text-2);}
   #guide-print-root .gp-cover dd{margin:1mm 0 0; font-size:11pt; font-weight:600;}
-  #guide-print-root .gp-toc{break-after:page;}
-  #guide-print-root .gp-toc h2{font:600 18pt 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; margin:0 0 6mm;}
-  #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0;}
-  #guide-print-root .gp-toc li{display:flex; gap:4mm; padding:1.6mm 0; border-bottom:.3pt dotted #aaa; break-inside:avoid; font-size:10.5pt;}
-  #guide-print-root .gp-toc li.gp-child{padding-left:9mm; font-size:10pt;}
-  #guide-print-root .gp-num{flex:none; width:10mm; font-family:'JetBrains Mono','Segoe UI',Arial,sans-serif; color:#1d4d7a; font-weight:600;}
-  #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:#555; font-size:9pt;}
-  #guide-print-root .gp-note{margin-top:6mm; font:8pt Arial,sans-serif; color:#777;}
-  #guide-print-root .gp-sec{break-before:page;}
-  #guide-print-root .gp-sec:first-of-type{break-before:auto;}
+  #guide-print-root .gp-toc{margin-bottom:8mm;}
+  #guide-print-root .gp-toc h2{font:600 15pt 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; margin:0 0 3mm;}
+  #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0; columns:2; column-gap:10mm;}
+  #guide-print-root .gp-toc li{display:flex; gap:3mm; padding:1mm 0; border-bottom:.3pt dotted var(--c-border, #aaa); break-inside:avoid; font-size:9.5pt;}
+  #guide-print-root .gp-toc li.gp-child{padding-left:7mm; font-size:9pt;}
+  #guide-print-root .gp-num{flex:none; width:8mm; font-family:'JetBrains Mono','Segoe UI',Arial,sans-serif; color:var(--c-accent); font-weight:600;}
+  #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:var(--c-text-2); font-size:8.5pt;}
+  #guide-print-root .gp-note{margin-top:3mm; font:7.5pt Arial,sans-serif; color:var(--c-text-2);}
+
+  /* Các mục chảy liền nhau; chỉ phụ lục đầu tiên sang trang mới */
+  #guide-print-root .gp-sec{margin-top:9mm;}
+  #guide-print-root .gp-sec.gp-break{break-before:page; margin-top:0;}
   #guide-print-root .gp-foot{margin-top:8mm;}
-  /* Không cắt giữa khối nhỏ; bảng dài được ngắt theo hàng và lặp hàng tiêu đề */
-  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.card,svg,tr,.step-head,img){break-inside:avoid;}
-  #guide-print-root :is(h2,h3,h4,.step-head,figcaption){break-after:avoid;}
+  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.sym-row,svg,tr,.step-head,img){break-inside:avoid;}
+  #guide-print-root :is(h2,h3,h4,.step-head,figcaption,.plate-kicker){break-after:avoid;}
   #guide-print-root thead{display:table-header-group;}
   #guide-print-root table{width:100%; font-size:8.8pt;}
   #guide-print-root figure{margin:3mm auto; max-width:100%;}

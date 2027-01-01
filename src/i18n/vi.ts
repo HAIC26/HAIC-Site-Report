@@ -103,7 +103,7 @@ const vi = {
   "guide.print.preparing": "Đang chuẩn bị bản in…",
   "guide.print.error": "Không chuẩn bị được bản in. Hãy thử lại.",
   "guide.print.printedOn": "Ngày in",
-  "guide.print.tocNote": "Số trang hiển thị ở chân mỗi trang. Mỗi mục bắt đầu ở một trang mới.",
+  "guide.print.tocNote": "Số trang hiển thị ở chân mỗi trang.",
   "guide.print.hint": "Trong hộp thoại in, chọn “Lưu dưới dạng PDF”. Nên dùng Chrome hoặc Edge để có số trang.",
   "guide.ed.addAppendix": "Thêm phụ lục",
   "guide.ed.addSection": "Thêm mục",

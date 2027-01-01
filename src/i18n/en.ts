@@ -103,7 +103,7 @@ const en: Record<TranslationKey, string> = {
   "guide.print.preparing": "Preparing the print version…",
   "guide.print.error": "Could not prepare the print version. Please try again.",
   "guide.print.printedOn": "Printed on",
-  "guide.print.tocNote": "Page numbers appear in each page footer. Every section starts on a new page.",
+  "guide.print.tocNote": "Page numbers appear in each page footer.",
   "guide.print.hint": "In the print dialog choose “Save as PDF”. Use Chrome or Edge to get page numbers.",
   "guide.ed.addAppendix": "Add appendix",
   "guide.ed.addSection": "Add section",

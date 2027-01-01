@@ -84,8 +84,9 @@ export function Harness({ mode }: { mode: string }) {
     const toc = seed.sections.map((i) => ({ id: i.id, kind: i.kind, num: i.num, title: i.title, visible: true })) as never[];
     const test = Object.fromEntries(seed.sections.map((x) => [x.id, { id: x.id, html: x.html, published: true }]));
     const version = { id: "v1", versionNumber: "1.0", status: "published", changeSummary: "", toc, intro: seed.intro, footer: seed.footer, publishedAt: { toDate: () => new Date(2026, 11, 20) } } as never;
-    return <GuidePrint pid="demo" project={{ name: "Demo Project" }} guide={{ title: { en: "Borehole Sampling & Logging Guide", vi: "Hướng dẫn lấy mẫu & ghi nhật ký hố khoan" } } as never} version={version}
-      mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} isAdmin job={one ? { scope: "section", sectionId: q.get("sec") ?? "s1" } : { scope: "all" }} onDone={() => {}} onError={() => {}} test={test} />;
+    const s0 = seed.sections[0];
+    return <><div className="p-4"><GuideSectionBody toc={{ id: s0.id, kind: "procedure", num: s0.num, title: s0.title, visible: true }} html={s0.html} mode="both" project={{ name: "Demo" }} term="" missing={[]} t={t} /></div><GuidePrint pid="demo" project={{ name: "Demo Project" }} guide={{ title: { en: "Borehole Sampling & Logging Guide", vi: "Hướng dẫn lấy mẫu & ghi nhật ký hố khoan" } } as never} version={version}
+      mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} isAdmin job={one ? { scope: "section", sectionId: q.get("sec") ?? "s1" } : { scope: "all" }} onDone={() => {}} onError={() => {}} test={test} /></>;
   }
   if (mode === "gedit") {
     const sec = q.get("sec") ?? "s1", it = seed.sections.find((x) => x.id === sec)!;
