@@ -1,0 +1,43 @@
+/* In / PDF hướng dẫn. @page có TÊN ("guide") nên không ảnh hưởng tới in báo cáo ngày (@page { margin: 0 } ở design-system). */
+#guide-print-root{display:none;}
+@page guide{
+  size:A4; margin:20mm 15mm 18mm 15mm;
+  @bottom-center{content:counter(page) " / " counter(pages); font:8.5pt/1 Arial,Helvetica,sans-serif; color:#555;}
+}
+@media print{
+  body.guide-printing{background:#fff !important;}
+  body.guide-printing > #root{display:none !important;}
+  body.guide-printing #guide-print-root{display:block; visibility:visible !important; page:guide; position:static !important; width:auto !important; color:#111; background:#fff;
+    --c-bg:#fff; --c-card:#fff; --c-bg-2:#f4f3ee; --c-border:#cfcbbd; --c-text:#111; --c-text-2:#4b4b46; --c-accent:#1d4d7a; font-size:10pt;}
+  body.guide-printing #guide-print-root *{visibility:visible !important;}
+  #guide-print-root .guide-doc{font-size:10pt; line-height:1.5;}
+  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:Georgia,'Times New Roman',serif;}
+  #guide-print-root .gp-cover-kicker{font:600 12pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#1d4d7a; margin-bottom:8mm;}
+  #guide-print-root .gp-cover h1{font-size:30pt; line-height:1.15; margin:0 0 14mm; font-weight:600;}
+  #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:18pt; font-style:italic; font-weight:400; color:#444; margin-top:3mm;}
+  #guide-print-root .gp-cover dl{display:grid; grid-template-columns:repeat(3,auto); justify-content:start; gap:0 14mm; margin:0; font-family:Arial,Helvetica,sans-serif;}
+  #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:#666;}
+  #guide-print-root .gp-cover dd{margin:1mm 0 0; font-size:11pt; font-weight:600;}
+  #guide-print-root .gp-toc{break-after:page;}
+  #guide-print-root .gp-toc h2{font:600 18pt Georgia,serif; margin:0 0 6mm;}
+  #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0;}
+  #guide-print-root .gp-toc li{display:flex; gap:4mm; padding:1.6mm 0; border-bottom:.3pt dotted #aaa; break-inside:avoid; font-size:10.5pt;}
+  #guide-print-root .gp-toc li.gp-child{padding-left:9mm; font-size:10pt;}
+  #guide-print-root .gp-num{flex:none; width:10mm; font-family:ui-monospace,Menlo,Consolas,monospace; color:#1d4d7a; font-weight:600;}
+  #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:#555; font-size:9pt;}
+  #guide-print-root .gp-note{margin-top:6mm; font:8pt Arial,sans-serif; color:#777;}
+  #guide-print-root .gp-sec{break-before:page;}
+  #guide-print-root .gp-sec:first-of-type{break-before:auto;}
+  #guide-print-root .gp-foot{margin-top:8mm;}
+  /* Không cắt giữa khối nhỏ; bảng dài được ngắt theo hàng và lặp hàng tiêu đề */
+  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.card,svg,tr,.step-head,img){break-inside:avoid;}
+  #guide-print-root :is(h2,h3,h4,.step-head,figcaption){break-after:avoid;}
+  #guide-print-root thead{display:table-header-group;}
+  #guide-print-root table{width:100%; font-size:8.8pt;}
+  #guide-print-root figure{margin:3mm auto; max-width:100%;}
+  #guide-print-root figure img{max-width:100%; height:auto; max-height:210mm; object-fit:contain; border-radius:0;}
+  #guide-print-root .img-grid{break-inside:avoid;}
+  #guide-print-root svg{max-width:100%; height:auto;}
+  #guide-print-root a{color:inherit; text-decoration:none;}
+  #guide-print-root{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
+}

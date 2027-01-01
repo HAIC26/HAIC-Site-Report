@@ -152,3 +152,22 @@
 }
 /* Chữ Việt có dấu trong thẻ đơn cách (mono): dùng font thường để không vỡ dấu khi máy thiếu font mono tiếng Việt */
 .guide-doc .tag.vi, .guide-doc .run-title .vi, .guide-doc .chip .vi, .guide-doc .plate-kicker .vi, .guide-doc th .vi{font-family:var(--sans); letter-spacing:0;}
+
+/* ---- Thành phần do Admin thêm bằng trình soạn thảo (dùng được ngoài .plate) ---- */
+.guide-doc .formula-box{background:var(--c-card, #fff); border:1px solid var(--line, #cfc7ac); border-radius:8px; padding:.8rem 1rem; font-family:var(--mono); font-size:.9rem; margin:.7rem 0; overflow-x:auto;}
+.guide-doc .note-box{border:1px solid var(--line, #cfc7ac); border-radius:8px; padding:.7rem 1rem; font-size:.85rem; margin:.7rem 0;}
+.guide-doc figure{margin:1rem auto; max-width:100%;}
+.guide-doc figure img{display:block; width:100%; height:auto; border-radius:6px; margin:0 auto; background:rgba(128,128,128,.12); min-height:40px;}
+.guide-doc figcaption{font-size:.8rem; color:var(--text-dim); text-align:center; margin-top:.35rem;}
+.guide-doc .img-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:.8rem; margin:1rem 0; align-items:start;}
+.guide-doc .img-grid figure{width:auto !important; margin:0;}
+.guide-doc img.g-img-missing{min-height:80px; outline:1px dashed var(--warn, #c15a41);}
+.guide-doc figure.g-sel{outline:2px solid var(--c-accent, #4f8cff); outline-offset:3px;}
+.guide-doc h3, .guide-doc h4{margin:1rem 0 .4rem;}
+.guide-doc ul, .guide-doc ol{padding-left:1.4rem; margin:.4rem 0;}
+.guide-doc ul{list-style:disc;} .guide-doc ol{list-style:decimal;}
+.guide-doc a{color:var(--c-accent, #4f8cff); text-decoration:underline;}
+.guide-doc .g-editor-area{padding:.5rem .25rem;}
+.guide-doc .g-editor-area td, .guide-doc .g-editor-area th{border:1px dashed rgba(128,128,128,.45); padding:.3rem .5rem; min-width:2.5rem;}
+.guide-doc .g-editor-area:focus-visible{outline:none;}
+.guide-doc .g-editor-area figcaption:empty::before{content:"…"; opacity:.5;}

@@ -1,0 +1,3209 @@
+diff --git a/docs/GUIDE_MODULE.md b/docs/GUIDE_MODULE.md
+index dee353a..3d25e47 100644
+--- a/docs/GUIDE_MODULE.md
++++ b/docs/GUIDE_MODULE.md
+@@ -5,15 +5,15 @@
+ ## Phạm vi theo đợt
+ | Đợt | Nội dung | Trạng thái |
+ |---|---|---|
+-| 1 | Cấu trúc dữ liệu, Firestore Rules, chọn dự án, xem hướng dẫn, mục lục, 3 chế độ EN / VI / EN+VI, tìm kiếm, tạo từ mẫu, xuất bản, lưu trữ | **Xong (tài liệu này)** |
+-| 2 | Trình soạn thảo cho Admin (mục, kéo thả, bảng, ảnh nén, phụ lục), tạo phiên bản mới, lịch sử chỉnh sửa | Chưa làm |
+-| 3 | In / PDF (cả hướng dẫn, từng mục), kiểm thử cuối | Chưa làm |
++| 1 | Cấu trúc dữ liệu, Firestore Rules, chọn dự án, xem hướng dẫn, mục lục, 3 chế độ EN / VI / EN+VI, tìm kiếm, tạo từ mẫu, xuất bản, lưu trữ | **Xong** |
++| 2 | Trình soạn thảo cho Admin (mục, kéo thả, bảng, ảnh nén, phụ lục), tạo phiên bản mới, lịch sử chỉnh sửa | **Xong** |
++| 3 | In / PDF (cả hướng dẫn, từng mục), kiểm thử cuối | **Xong** |
+ 
+ ## Quyền (dùng đúng 2 vai trò hiện có)
+ - **admin**: tạo từ mẫu, xuất bản, lưu trữ, xem bản nháp và mục ẩn, xem điểm cần xem xét (quyền `guide.manage` trong `core/permissions.ts`).
+ - **engineer**: chỉ xem hướng dẫn đã xuất bản (và các phiên bản cũ) của dự án; không ghi được.
+ - Bảo mật nằm ở **Firestore Rules** (`firebase/firestore.rules`, khối `match /guides/{guideId}`), không chỉ ẩn nút:
+-  - Chỉ admin tạo/sửa/xóa guides, versions, sections; có kiểm tra trường được phép, trạng thái hợp lệ, `updatedBy.uid` = người đang đăng nhập, `html` tối đa 800 000 ký tự.
++  - Chỉ admin tạo/sửa/xóa guides, versions, sections; có kiểm tra trường được phép, trạng thái hợp lệ, `updatedBy.uid` = người đang đăng nhập, `html` tối đa 800 000 ký tự (giao diện giới hạn 300 000 ký tự để luôn dưới 1 MiB/tài liệu của Firestore).
+   - Người dùng thường chỉ đọc khi `hasPublished == true`; chỉ đọc phiên bản `published/archived` và mục có `published == true`. Bản nháp chỉ admin thấy.
+   - Khi hướng dẫn bị lưu trữ (`hasPublished = false`), người dùng thường không đọc được gì, kể cả đọc thẳng đường dẫn.
+ - Quyền đọc theo dự án: app hiện cho mọi tài khoản `active` đọc mọi dự án, nên module theo đúng quy tắc đó.
+@@ -27,14 +27,21 @@ projects/{pid}/guides/borehole-guide/versions/{vid}         v1, v2...
+    reviewFlags[], reviewNote, createdBy/At, updatedBy/At, publishedBy/At
+ projects/{pid}/guides/borehole-guide/versions/{vid}/sections/{sid}   s0..s9, apA..apF
+    html (khối song ngữ class="en" / class="vi"), published, updatedBy/At
++projects/{pid}/guides/borehole-guide/assets/{aid}           ảnh đã nén (đợt 2)
++   dataUrl (JPEG base64, <= 950 000 ký tự), fileName, fileType, width, height, bytes, uploadedBy/At
++projects/{pid}/guides/borehole-guide/history/{hid}          nhật ký chỉnh sửa (chỉ thêm)
++   versionId, versionNumber, action, label, by, at
+ ```
++- Mục lục (`toc[]`) có thêm trường `parent` cho mục con (ví dụ 3.1).
++- Rules thêm: `assets` (admin ghi; người dùng thường đọc khi hướng dẫn còn xuất bản) và `history` (admin đọc; chỉ tạo mới, không sửa).
++- Ảnh không nằm trong HTML mà được tham chiếu bằng `<img data-asset="id">`; ảnh chỉ tải khi cuộn tới (IntersectionObserver). Ảnh bị xóa khỏi nội dung vẫn còn trong `assets` (ảnh mồ côi, chỉ tốn dung lượng; chưa có chức năng dọn tự động). Mã id ảnh là ngẫu nhiên nên ảnh của bản nháp không lộ ra qua giao diện, nhưng về kỹ thuật người dùng đăng nhập biết đúng id có thể đọc được.
+ - Tên dự án, địa điểm không được lưu lại trong hướng dẫn. Nội dung dùng token `{{project}}` và được thay bằng tên dự án thật khi hiển thị.
+ - Mục lục nằm trong tài liệu phiên bản; nội dung từng mục chỉ tải khi mở mục đó (16 mục, mỗi lần mở 1 đọc, có bộ nhớ đệm trong phiên). Tìm kiếm tải cả phiên bản một lần rồi dùng lại.
+ - Không dùng listener realtime: đọc một lần khi mở trang hoặc sau khi thao tác.
+ - Chưa cần chỉ mục (index) mới: truy vấn chỉ có một điều kiện lọc, sắp xếp ở phía client.
+ 
+ ## Lưu ảnh / sơ đồ
+-Không dùng Firebase Storage. Các sơ đồ trong mẫu là **SVG nội tuyến** nằm trong HTML. Ảnh Admin tải lên ở đợt 2 sẽ được nén và lưu thành tài liệu riêng trong Firestore (giống cách app đang lưu ảnh), chỉ tải khi mở mục chứa ảnh.
++Không dùng Firebase Storage. Các sơ đồ trong mẫu là **SVG nội tuyến** nằm trong HTML. Ảnh Admin tải lên được nén ở trình duyệt (tối đa 1800 px, <= 650 KB, JPEG) và lưu thành tài liệu riêng trong Firestore (`assets`), chỉ tải khi mở mục chứa ảnh. GIF động sẽ thành ảnh tĩnh.
+ 
+ ## Nội dung mẫu và điểm cần Admin xem xét
+ - Nội dung ban đầu chuyển nguyên văn từ file Techo (16 mục: 0–9 và phụ lục A–F, bảng, công thức, ký hiệu, sơ đồ SVG, cảnh báo). Chỉ thay tên dự án bằng token `{{project}}`. Không sửa số liệu kỹ thuật.
+@@ -45,12 +52,27 @@ Không dùng Firebase Storage. Các sơ đồ trong mẫu là **SVG nội tuyế
+   4. Phụ lục C: sơ đồ ghi N1/N2 nhưng bước 3 ghi N = N₂ + N₃; cần đối chiếu câu chữ tiêu chí dừng với ASTM D1586.
+ - Rà soát tự động chỉ gồm Mục 1 và Phụ lục A–C; các mục còn lại chưa được rà soát.
+ 
++## Chỉnh sửa (đợt 2, chỉ Admin)
++- **Vào chế độ sửa**: bản nháp sửa trực tiếp. Bản đã xuất bản: hộp thoại chọn "Tạo phiên bản mới (khuyến nghị)" (sao chép toàn bộ sang bản nháp mới, người dùng chỉ thấy khi xuất bản) hoặc "Sửa trực tiếp" (người dùng thấy ngay, có nhãn cảnh báo). Phiên bản lưu trữ chỉ xem.
++- **Soạn thảo**: đậm/nghiêng/gạch chân/chỉ số trên-dưới, tiêu đề, danh sách, liên kết (http/https/mailto), khung cảnh báo, khung ghi chú, khung công thức, cặp đoạn EN/VI, bảng (thêm/xóa hàng cột, gộp/tách ô, canh lề, hàng tiêu đề), ảnh (chọn tệp, dán, kéo thả; chỉnh rộng 25–100%, canh lề, ghép lưới, thay ảnh, mô tả alt, chú thích EN/VI), chế độ mã HTML. Admin sửa được mọi nội dung kể cả số liệu kỹ thuật; các "điểm cần xem xét" chỉ là ghi chú, không khóa gì.
++- **Mục lục**: kéo-thả hoặc nút ▲▼, đổi tên EN/VI và số mục, ẩn/hiện, thêm mục/phụ lục/mục con, xóa (có xác nhận, xóa cả mục con); sửa phần mở đầu và chân trang.
++- **Lưu**: nút Lưu hoặc Ctrl+S; trạng thái Chưa lưu / Đang lưu / Đã lưu / Lỗi; cảnh báo khi đóng tab, đổi mục, đổi dự án hoặc bấm liên kết sang trang khác lúc còn thay đổi chưa lưu. Nút Quay lại của trình duyệt chưa được chặn. Không có tự động lưu.
++- **Lịch sử**: mỗi lần lưu mục/mục lục/khung, thêm/xóa mục, tạo phiên bản, xuất bản, lưu trữ đều ghi một dòng (ai, khi nào, phiên bản); xem bằng nút "Lịch sử chỉnh sửa" (100 dòng mới nhất, chỉ đọc khi mở). Nhật ký ghi thêm là "cố gắng tối đa": lỗi ghi nhật ký không làm hỏng thao tác chính.
++- Trình soạn thảo là `contentEditable` tự viết, không dùng bộ soạn theo schema (TipTap...) vì sẽ làm mất sơ đồ SVG và các khối tùy biến của mẫu. Hoàn tác (Ctrl+Z) của trình duyệt dùng được cho gõ chữ/định dạng, nhưng không hoàn tác được thao tác bảng và chèn ảnh theo nút.
++
++## In / lưu PDF (đợt 3, mọi vai trò)
++- Nút "In toàn bộ hướng dẫn" và "In mục đang xem" trên thẻ thông tin. Bản in gồm: trang bìa (dự án, tên hướng dẫn, phiên bản, ngày xuất bản, ngày in), mục lục, phần mở đầu, từng mục bắt đầu ở trang mới, chân trang "trang / tổng", tiêu đề chạy (dự án · hướng dẫn · phiên bản). Bố cục song ngữ theo chế độ EN / VI / EN+VI đang chọn; luôn in trên nền trắng (không phụ thuộc theme tối).
++- Dùng hộp thoại in của trình duyệt (vector, chữ chọn được): chọn "Lưu dưới dạng PDF". Tên tệp gợi ý: `Dự án - Hướng dẫn - v1.0`.
++- Tải tất cả mục và ảnh, đợi giải mã xong mới mở hộp thoại in. Mục ẩn không được in.
++- **Giới hạn**: số trang/tiêu đề chạy dùng khung lề `@page` (cần Chrome/Edge 131 trở lên; Firefox/Safari in được nhưng không có số trang). Mục lục **không có số trang** (trình duyệt chưa hỗ trợ). Không có nút "tải PDF một chạm": trình duyệt không cho tạo PDF im lặng mà không dùng thư viện ngoài.
++- `@page` có tên (`guide`) và mọi luật in chỉ áp dụng khi có `body.guide-printing`, nên không ảnh hưởng in báo cáo ngày.
++
+ ## Bảo mật nội dung hiển thị
+-HTML luôn được làm sạch bằng DOMPurify trước khi hiển thị (giữ HTML + SVG, chặn script, sự kiện on*, iframe, form, liên kết `javascript:`).
++HTML luôn được làm sạch bằng DOMPurify trước khi hiển thị **và** trước khi lưu (giữ HTML + SVG, chặn script, sự kiện on*, iframe, form, liên kết `javascript:`, ảnh từ địa chỉ ngoài). Nội dung dán vào được làm sạch thêm (bỏ style/class).
+ 
+ ## Triển khai
+-1. `npm install` (thêm thư viện `dompurify`).
+-2. Dán lại **toàn bộ** `firebase/firestore.rules` vào Firebase Console, Firestore, Rules, Publish.
++1. `npm install` (thêm `dompurify`; `jsdom` chỉ là thư viện kiểm thử).
++2. Dán lại **toàn bộ** `firebase/firestore.rules` (đợt 2 có thêm `assets` và `history`) vào Firebase Console, Firestore, Rules, Publish.
+ 3. `npm run build` rồi triển khai GitHub Pages như hiện tại. Không cần cấu hình Firebase khác.
+ 4. Dùng thử: đăng nhập admin, vào menu "Hướng dẫn lấy mẫu", chọn dự án, bấm "Tạo hướng dẫn từ mẫu", rồi "Xuất bản".
+ 
+@@ -67,3 +89,13 @@ HTML luôn được làm sạch bằng DOMPurify trước khi hiển thị (gi
+ | 8 | Xóa dự án | Xóa luôn guides/versions/sections của dự án đó |
+ | 9 | Đổi EN / VI / EN+VI | Nội dung và tiêu đề mục đổi ngay; thiếu ngôn ngữ thì có thông báo |
+ | 10 | Theme sáng / tối / theme cá nhân | Hướng dẫn đổi màu theo theme; sơ đồ dạng "tấm giấy" giữ nền kem |
++| 11 | Engineer thử ghi vào `assets`, `history` hoặc sửa mục | Bị từ chối |
++| 12 | Admin sửa bản nháp, Engineer mở hướng dẫn | Engineer vẫn thấy bản đã xuất bản, chưa thấy bản nháp |
++| 13 | Admin tải ảnh vào mục, Engineer mở mục | Ảnh hiện (tải chậm khi cuộn tới) |
++| 14 | Admin sửa trực tiếp bản đã xuất bản | Engineer thấy ngay sau khi tải lại |
++| 15 | Bấm In toàn bộ hướng dẫn, Lưu PDF | Bìa, mục lục, từng mục ở trang mới, có số trang (Chrome/Edge) |
++
++## Kiểm thử đã chạy
++- Vitest: logic/tìm kiếm/dữ liệu mẫu, thao tác mục lục, thao tác bảng (gộp/tách/thêm/xóa qua ô gộp), làm sạch HTML (jsdom), tuần tự hóa/dán/liên kết, tên tệp PDF và chuỗi CSS.
++- Trình duyệt thật (Playwright/Chromium): thanh công cụ soạn thảo, bảng, chế độ mã HTML; xuất PDF thật bằng `page.pdf()` rồi kiểm tra bằng `pdftotext`/`pdftoppm` (bìa, mục lục, số trang, tiêu đề chạy, in một mục).
++- **Chưa kiểm thử được**: Firestore Rules bằng Emulator, và toàn bộ trang với đăng nhập Firebase thật (bảng trên cần Admin chạy tay một lần).
+diff --git a/firebase/firestore.rules b/firebase/firestore.rules
+index 52ec6eb..45d7e62 100644
+--- a/firebase/firestore.rules
++++ b/firebase/firestore.rules
+@@ -130,6 +130,28 @@ service cloud.firestore {
+             allow delete: if isAdmin();
+           }
+         }
++
++        // Ảnh đã nén (dataURL < ~950KB) — chỉ Admin ghi; người dùng thường đọc được khi hướng dẫn còn xuất bản.
++        match /assets/{assetId} {
++          allow read: if isAdmin() || (isActive() && guideLive());
++          allow create, update: if isAdmin()
++            && request.resource.data.keys().hasOnly(['dataUrl', 'fileName', 'fileType', 'width', 'height', 'bytes', 'uploadedBy', 'uploadedAt'])
++            && request.resource.data.dataUrl is string && request.resource.data.dataUrl.size() <= 950000
++            && request.resource.data.fileName is string && request.resource.data.fileName.size() <= 200
++            && request.resource.data.uploadedBy.uid == request.auth.uid;
++          allow delete: if isAdmin();
++        }
++
++        // Nhật ký chỉnh sửa: chỉ Admin đọc; chỉ thêm, không sửa/xóa (xóa chỉ khi xóa cả dự án).
++        match /history/{entryId} {
++          allow read: if isAdmin();
++          allow create: if isAdmin()
++            && request.resource.data.keys().hasOnly(['versionId', 'versionNumber', 'action', 'label', 'by', 'at'])
++            && request.resource.data.by.uid == request.auth.uid
++            && request.resource.data.at == request.time;
++          allow update: if false;
++          allow delete: if isAdmin();
++        }
+       }
+ 
+       // Nhật ký: chỉ thêm; uid phải là người đang đăng nhập; thời gian do server đặt.
+diff --git a/package-lock.json b/package-lock.json
+index 2b8586e..5983e55 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -22,6 +22,7 @@
+         "@types/react-dom": "^18.3.1",
+         "@vitejs/plugin-react": "^4.3.3",
+         "autoprefixer": "^10.4.20",
++        "jsdom": "^25.0.1",
+         "postcss": "^8.4.49",
+         "tailwindcss": "^3.4.15",
+         "typescript": "^5.6.3",
+@@ -42,6 +43,27 @@
+         "url": "https://github.com/sponsors/sindresorhus"
+       }
+     },
++    "node_modules/@asamuzakjp/css-color": {
++      "version": "3.2.0",
++      "resolved": "https://registry.npmjs.org/@asamuzakjp/css-color/-/css-color-3.2.0.tgz",
++      "integrity": "sha512-K1A6z8tS3XsmCMM86xoWdn7Fkdn9m6RSVtocUrJYIwZnFVkng/PvkEoWtOWmP+Scc6saYWHWZYbndEEXxl24jw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@csstools/css-calc": "^2.1.3",
++        "@csstools/css-color-parser": "^3.0.9",
++        "@csstools/css-parser-algorithms": "^3.0.4",
++        "@csstools/css-tokenizer": "^3.0.3",
++        "lru-cache": "^10.4.3"
++      }
++    },
++    "node_modules/@asamuzakjp/css-color/node_modules/lru-cache": {
++      "version": "10.4.3",
++      "resolved": "https://registry.npmjs.org/lru-cache/-/lru-cache-10.4.3.tgz",
++      "integrity": "sha512-JNAzZcXrCt42VGLuYz0zfAzDfAvJWW6AfYlDBQyDV5DClI2m5sAmK+OIO7s59XfsRsWHp02jAJrRadPRGTt6SQ==",
++      "dev": true,
++      "license": "ISC"
++    },
+     "node_modules/@babel/code-frame": {
+       "version": "7.29.17",
+       "resolved": "https://registry.npmjs.org/@babel/code-frame/-/code-frame-7.29.17.tgz",
+@@ -333,6 +355,121 @@
+         "node": ">=6.9.0"
+       }
+     },
++    "node_modules/@csstools/color-helpers": {
++      "version": "5.1.0",
++      "resolved": "https://registry.npmjs.org/@csstools/color-helpers/-/color-helpers-5.1.0.tgz",
++      "integrity": "sha512-S11EXWJyy0Mz5SYvRmY8nJYTFFd1LCNV+7cXyAgQtOOuzb4EsgfqDufL+9esx72/eLhsRdGZwaldu/h+E4t4BA==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT-0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/@csstools/css-calc": {
++      "version": "2.1.4",
++      "resolved": "https://registry.npmjs.org/@csstools/css-calc/-/css-calc-2.1.4.tgz",
++      "integrity": "sha512-3N8oaj+0juUw/1H3YwmDDJXCgTB1gKU6Hc/bB502u9zR0q2vd786XJH9QfrKIEgFlZmhZiq6epXl4rHqhzsIgQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-parser-algorithms": "^3.0.5",
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-color-parser": {
++      "version": "3.1.0",
++      "resolved": "https://registry.npmjs.org/@csstools/css-color-parser/-/css-color-parser-3.1.0.tgz",
++      "integrity": "sha512-nbtKwh3a6xNVIp/VRuXV64yTKnb1IjTAEEh3irzS+HkKjAOYLTGNb9pmVNntZ8iVBHcWDA2Dof0QtPgFI1BaTA==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "dependencies": {
++        "@csstools/color-helpers": "^5.1.0",
++        "@csstools/css-calc": "^2.1.4"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-parser-algorithms": "^3.0.5",
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-parser-algorithms": {
++      "version": "3.0.5",
++      "resolved": "https://registry.npmjs.org/@csstools/css-parser-algorithms/-/css-parser-algorithms-3.0.5.tgz",
++      "integrity": "sha512-DaDeUkXZKjdGhgYaHNJTV9pV7Y9B3b644jCLs9Upc3VeNGg6LWARAT6O+Q+/COo+2gg/bM5rhpMAtf70WqfBdQ==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "@csstools/css-tokenizer": "^3.0.4"
++      }
++    },
++    "node_modules/@csstools/css-tokenizer": {
++      "version": "3.0.4",
++      "resolved": "https://registry.npmjs.org/@csstools/css-tokenizer/-/css-tokenizer-3.0.4.tgz",
++      "integrity": "sha512-Vd/9EVDiu6PPJt9yAh6roZP6El1xHrdvIVGjyBsHR0RYwNHgL7FJPyIIW4fANJNG6FtyZfvlRPpFI4ZM/lubvw==",
++      "dev": true,
++      "funding": [
++        {
++          "type": "github",
++          "url": "https://github.com/sponsors/csstools"
++        },
++        {
++          "type": "opencollective",
++          "url": "https://opencollective.com/csstools"
++        }
++      ],
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/@esbuild/aix-ppc64": {
+       "version": "0.21.5",
+       "resolved": "https://registry.npmjs.org/@esbuild/aix-ppc64/-/aix-ppc64-0.21.5.tgz",
+@@ -2080,6 +2217,16 @@
+         "url": "https://opencollective.com/vitest"
+       }
+     },
++    "node_modules/agent-base": {
++      "version": "7.1.4",
++      "resolved": "https://registry.npmjs.org/agent-base/-/agent-base-7.1.4.tgz",
++      "integrity": "sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 14"
++      }
++    },
+     "node_modules/ansi-regex": {
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-5.0.1.tgz",
+@@ -2142,6 +2289,33 @@
+         "node": ">=12"
+       }
+     },
++    "node_modules/async-function": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/async-function/-/async-function-1.0.0.tgz",
++      "integrity": "sha512-hsU18Ae8CDTR6Kgu9DYf0EbCr/a5iGL0rytQDobUcdpYOKokk8LEjVphnXkDkgpi0wYVsqrXuP0bZxJaTqdgoA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
++    "node_modules/async-generator-function": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/async-generator-function/-/async-generator-function-1.0.0.tgz",
++      "integrity": "sha512-+NAXNqgCrB95ya4Sr66i1CL2hqLVckAk7xwRYWdcm39/ELQ6YNn1aw5r0bdQtqNZgQpEWzc5yc/igXc7aL5SLA==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
++    "node_modules/asynckit": {
++      "version": "0.4.0",
++      "resolved": "https://registry.npmjs.org/asynckit/-/asynckit-0.4.0.tgz",
++      "integrity": "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/atob": {
+       "version": "2.1.2",
+       "resolved": "https://registry.npmjs.org/atob/-/atob-2.1.2.tgz",
+@@ -2296,6 +2470,20 @@
+         "node": ">=8"
+       }
+     },
++    "node_modules/call-bind-apply-helpers": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/call-bind-apply-helpers/-/call-bind-apply-helpers-1.0.2.tgz",
++      "integrity": "sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "es-errors": "^1.3.0",
++        "function-bind": "^1.1.2"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/camelcase-css": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/camelcase-css/-/camelcase-css-2.0.1.tgz",
+@@ -2444,6 +2632,19 @@
+       "integrity": "sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==",
+       "license": "MIT"
+     },
++    "node_modules/combined-stream": {
++      "version": "1.0.8",
++      "resolved": "https://registry.npmjs.org/combined-stream/-/combined-stream-1.0.8.tgz",
++      "integrity": "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "delayed-stream": "~1.0.0"
++      },
++      "engines": {
++        "node": ">= 0.8"
++      }
++    },
+     "node_modules/commander": {
+       "version": "4.1.1",
+       "resolved": "https://registry.npmjs.org/commander/-/commander-4.1.1.tgz",
+@@ -2486,6 +2687,27 @@
+         "utrie": "^1.0.2"
+       }
+     },
++    "node_modules/cssstyle": {
++      "version": "4.6.0",
++      "resolved": "https://registry.npmjs.org/cssstyle/-/cssstyle-4.6.0.tgz",
++      "integrity": "sha512-2z+rWdzbbSZv6/rhtvzvqeZQHrBaqgogqt85sqFNbabZOuFbCVFb8kPeEtZjiKkbrm395irpNKiYeFeLiQnFPg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@asamuzakjp/css-color": "^3.2.0",
++        "rrweb-cssom": "^0.8.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/cssstyle/node_modules/rrweb-cssom": {
++      "version": "0.8.0",
++      "resolved": "https://registry.npmjs.org/rrweb-cssom/-/rrweb-cssom-0.8.0.tgz",
++      "integrity": "sha512-guoltQEx+9aMf2gDZ0s62EcV8lsXR+0w8915TC3ITdn2YueuNjdAYh/levpU9nFaoChh9RUS5ZdQMrKfVEN9tw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/csstype": {
+       "version": "3.2.4",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.4.tgz",
+@@ -2493,6 +2715,20 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/data-urls": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/data-urls/-/data-urls-5.0.0.tgz",
++      "integrity": "sha512-ZYP5VBHshaDAiVZxjbRVcFJpc+4xGgT0bK3vzy1HLN8jTO975HEbuYzZJcHoQEY5K1a0z8YayJkyVETa08eNTg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "whatwg-mimetype": "^4.0.0",
++        "whatwg-url": "^14.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/debug": {
+       "version": "4.4.3",
+       "resolved": "https://registry.npmjs.org/debug/-/debug-4.4.3.tgz",
+@@ -2511,6 +2747,13 @@
+         }
+       }
+     },
++    "node_modules/decimal.js": {
++      "version": "10.6.0",
++      "resolved": "https://registry.npmjs.org/decimal.js/-/decimal.js-10.6.0.tgz",
++      "integrity": "sha512-YpgQiITW3JXGntzdUmyUR1V812Hn8T1YVXhCu+wO3OpS4eU9l4YdD3qjyiKdV6mvV29zapkMeD390UVEf2lkUg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/deep-eql": {
+       "version": "5.0.2",
+       "resolved": "https://registry.npmjs.org/deep-eql/-/deep-eql-5.0.2.tgz",
+@@ -2521,6 +2764,16 @@
+         "node": ">=6"
+       }
+     },
++    "node_modules/delayed-stream": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/delayed-stream/-/delayed-stream-1.0.0.tgz",
++      "integrity": "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=0.4.0"
++      }
++    },
+     "node_modules/didyoumean": {
+       "version": "1.2.2",
+       "resolved": "https://registry.npmjs.org/didyoumean/-/didyoumean-1.2.2.tgz",
+@@ -2544,6 +2797,21 @@
+         "@types/trusted-types": "^2.0.7"
+       }
+     },
++    "node_modules/dunder-proto": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/dunder-proto/-/dunder-proto-1.0.1.tgz",
++      "integrity": "sha512-KIN/nDJBQRcXw0MLVhZE9iQHmG68qAVIBg9CqmUYjmQIhgij9U5MFvrqkUL5FbtyyzZuOeOt0zdeRe4UY7ct+A==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "call-bind-apply-helpers": "^1.0.1",
++        "es-errors": "^1.3.0",
++        "gopd": "^1.2.0"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/electron-to-chromium": {
+       "version": "1.5.501",
+       "resolved": "https://registry.npmjs.org/electron-to-chromium/-/electron-to-chromium-1.5.501.tgz",
+@@ -2557,6 +2825,29 @@
+       "integrity": "sha512-MSjYzcWNOA0ewAHpz0MxpYFvwg6yjy1NG3xteoqz644VCo/RPgnr1/GGt+ic3iJTzQ8Eu3TdM14SawnVUmGE6A==",
+       "license": "MIT"
+     },
++    "node_modules/entities": {
++      "version": "6.0.1",
++      "resolved": "https://registry.npmjs.org/entities/-/entities-6.0.1.tgz",
++      "integrity": "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g==",
++      "dev": true,
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=0.12"
++      },
++      "funding": {
++        "url": "https://github.com/fb55/entities?sponsor=1"
++      }
++    },
++    "node_modules/es-define-property": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/es-define-property/-/es-define-property-1.0.1.tgz",
++      "integrity": "sha512-e3nRfgfUZ4rNGL232gUgX06QNyyez04KdjFrF+LTRoOXmrOgFKDg4BCdsjW8EnT69eqdYGmRpJwiPVYNrCaW3g==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/es-errors": {
+       "version": "1.3.0",
+       "resolved": "https://registry.npmjs.org/es-errors/-/es-errors-1.3.0.tgz",
+@@ -2574,6 +2865,35 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/es-object-atoms": {
++      "version": "1.1.2",
++      "resolved": "https://registry.npmjs.org/es-object-atoms/-/es-object-atoms-1.1.2.tgz",
++      "integrity": "sha512-HWcBoN6NileqtSydK2FqHbS/LoDd2pqrnQHLyJzBj4kOp/ky2MWMN694xOfkK8/SnUsW2DH7EfyVlydKCsm1Zw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "es-errors": "^1.3.0"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
++    "node_modules/es-set-tostringtag": {
++      "version": "2.1.0",
++      "resolved": "https://registry.npmjs.org/es-set-tostringtag/-/es-set-tostringtag-2.1.0.tgz",
++      "integrity": "sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "es-errors": "^1.3.0",
++        "get-intrinsic": "^1.2.6",
++        "has-tostringtag": "^1.0.2",
++        "hasown": "^2.0.2"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/esbuild": {
+       "version": "0.21.5",
+       "resolved": "https://registry.npmjs.org/esbuild/-/esbuild-0.21.5.tgz",
+@@ -2771,6 +3091,23 @@
+         }
+       }
+     },
++    "node_modules/form-data": {
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/form-data/-/form-data-4.0.7.tgz",
++      "integrity": "sha512-ih1mhUKO67ZUiadFzRnVmvt++G5h/Cvz2+NBUrxB9ll8z89J3sTnvxRWFXPNttCUE0+XYUnWm8zrBx2xJ89J5g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "asynckit": "^0.4.0",
++        "combined-stream": "^1.0.8",
++        "es-set-tostringtag": "^2.1.0",
++        "hasown": "^2.0.4",
++        "mime-types": "^2.1.35"
++      },
++      "engines": {
++        "node": ">= 6"
++      }
++    },
+     "node_modules/fraction.js": {
+       "version": "5.3.4",
+       "resolved": "https://registry.npmjs.org/fraction.js/-/fraction.js-5.3.4.tgz",
+@@ -2810,6 +3147,16 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/generator-function": {
++      "version": "2.0.1",
++      "resolved": "https://registry.npmjs.org/generator-function/-/generator-function-2.0.1.tgz",
++      "integrity": "sha512-SFdFmIJi+ybC0vjlHN0ZGVGHc3lgE0DxPAT0djjVg+kjOnSqclqmj0KQ7ykTOLP6YxoqOvuAODGdcHJn+43q3g==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/gensync": {
+       "version": "1.0.0-beta.2",
+       "resolved": "https://registry.npmjs.org/gensync/-/gensync-1.0.0-beta.2.tgz",
+@@ -2829,6 +3176,48 @@
+         "node": "6.* || 8.* || >= 10.*"
+       }
+     },
++    "node_modules/get-intrinsic": {
++      "version": "1.3.2",
++      "resolved": "https://registry.npmjs.org/get-intrinsic/-/get-intrinsic-1.3.2.tgz",
++      "integrity": "sha512-o5Gl5nl0wVPUgfrwuy7ALBD75jqN3BmAYUmd0+nn5OiRaJByHKuJJBh2VTqny43STuxj3UPsjXnXPzBklwpLYQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "async-function": "^1.0.0",
++        "async-generator-function": "^1.0.0",
++        "call-bind-apply-helpers": "^1.0.2",
++        "es-define-property": "^1.0.1",
++        "es-errors": "^1.3.0",
++        "es-object-atoms": "^1.1.2",
++        "function-bind": "^1.1.2",
++        "generator-function": "^2.0.1",
++        "get-proto": "^1.0.1",
++        "gopd": "^1.2.0",
++        "has-symbols": "^1.1.0",
++        "hasown": "^2.0.4",
++        "math-intrinsics": "^1.1.0"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
++    "node_modules/get-proto": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/get-proto/-/get-proto-1.0.1.tgz",
++      "integrity": "sha512-sTSfBjoXBp89JvIKIefqw7U2CCebsc74kiY6awiGogKtoSGbgjYE/G/+l9sF3MWFPNc9IcoOC4ODfKHfxFmp0g==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "dunder-proto": "^1.0.1",
++        "es-object-atoms": "^1.0.0"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/glob-parent": {
+       "version": "6.0.2",
+       "resolved": "https://registry.npmjs.org/glob-parent/-/glob-parent-6.0.2.tgz",
+@@ -2842,6 +3231,48 @@
+         "node": ">=10.13.0"
+       }
+     },
++    "node_modules/gopd": {
++      "version": "1.2.0",
++      "resolved": "https://registry.npmjs.org/gopd/-/gopd-1.2.0.tgz",
++      "integrity": "sha512-ZUKRh6/kUFoAiTAtTYPZJ3hw9wNxx+BIBOijnlG9PnrJsCcSjs1wyyD6vJpaYtgnzDrKYRSqf3OO6Rfa93xsRg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
++    "node_modules/has-symbols": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/has-symbols/-/has-symbols-1.1.0.tgz",
++      "integrity": "sha512-1cDNdwJ2Jaohmb3sg4OmKaMBwuC48sYni5HUw2DvsC8LjGTLK9h+eb1X6RyuOHe4hT0ULCW68iomhjUoKUqlPQ==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
++    "node_modules/has-tostringtag": {
++      "version": "1.0.2",
++      "resolved": "https://registry.npmjs.org/has-tostringtag/-/has-tostringtag-1.0.2.tgz",
++      "integrity": "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "has-symbols": "^1.0.3"
++      },
++      "engines": {
++        "node": ">= 0.4"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/ljharb"
++      }
++    },
+     "node_modules/hasown": {
+       "version": "2.0.4",
+       "resolved": "https://registry.npmjs.org/hasown/-/hasown-2.0.4.tgz",
+@@ -2855,6 +3286,19 @@
+         "node": ">= 0.4"
+       }
+     },
++    "node_modules/html-encoding-sniffer": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/html-encoding-sniffer/-/html-encoding-sniffer-4.0.0.tgz",
++      "integrity": "sha512-Y22oTqIU4uuPgEemfz7NDJz6OeKf12Lsu+QC+s3BVpda64lTiMYCyGwg5ki4vFxkMwQdeZDl2adZoqUgdFuTgQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "whatwg-encoding": "^3.1.1"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/html-to-image": {
+       "version": "1.11.13",
+       "resolved": "https://registry.npmjs.org/html-to-image/-/html-to-image-1.11.13.tgz",
+@@ -2881,6 +3325,47 @@
+       "integrity": "sha512-Pysuw9XpUq5dVc/2SMHpuTY01RFl8fttgcyunjL7eEMhGM3cI4eOmiCycJDVCo/7O7ClfQD3SaI6ftDzqOXYMA==",
+       "license": "MIT"
+     },
++    "node_modules/http-proxy-agent": {
++      "version": "7.0.2",
++      "resolved": "https://registry.npmjs.org/http-proxy-agent/-/http-proxy-agent-7.0.2.tgz",
++      "integrity": "sha512-T1gkAiYYDWYx3V5Bmyu7HcfcvL7mUrTWiM6yOfa3PIphViJ/gFPbvidQ+veqSOHci/PxBcDabeUNCzpOODJZig==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "agent-base": "^7.1.0",
++        "debug": "^4.3.4"
++      },
++      "engines": {
++        "node": ">= 14"
++      }
++    },
++    "node_modules/https-proxy-agent": {
++      "version": "7.0.7",
++      "resolved": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-7.0.7.tgz",
++      "integrity": "sha512-4dSsCwudKOIIbrSiIobseg/r+lweE7/fM6i7pfyi3XfWfESIDDy2J2hPD8WkrYpQdMSUVXoneLItp6yU0+9pLQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "agent-base": "^7.1.2",
++        "debug": "4"
++      },
++      "engines": {
++        "node": ">= 14"
++      }
++    },
++    "node_modules/iconv-lite": {
++      "version": "0.6.3",
++      "resolved": "https://registry.npmjs.org/iconv-lite/-/iconv-lite-0.6.3.tgz",
++      "integrity": "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "safer-buffer": ">= 2.1.2 < 3.0.0"
++      },
++      "engines": {
++        "node": ">=0.10.0"
++      }
++    },
+     "node_modules/idb": {
+       "version": "7.1.1",
+       "resolved": "https://registry.npmjs.org/idb/-/idb-7.1.1.tgz",
+@@ -2958,6 +3443,13 @@
+         "node": ">=0.12.0"
+       }
+     },
++    "node_modules/is-potential-custom-element-name": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/is-potential-custom-element-name/-/is-potential-custom-element-name-1.0.1.tgz",
++      "integrity": "sha512-bCYeRA2rVibKZd+s2625gGnGF/t7DSqDs4dP7CrLA1m7jKWz6pps0LpYLJN8Q64HtmPKJ1hrN3nzPNKFEKOUiQ==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/jiti": {
+       "version": "1.21.7",
+       "resolved": "https://registry.npmjs.org/jiti/-/jiti-1.21.7.tgz",
+@@ -2974,6 +3466,47 @@
+       "integrity": "sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==",
+       "license": "MIT"
+     },
++    "node_modules/jsdom": {
++      "version": "25.0.1",
++      "resolved": "https://registry.npmjs.org/jsdom/-/jsdom-25.0.1.tgz",
++      "integrity": "sha512-8i7LzZj7BF8uplX+ZyOlIz86V6TAsSs+np6m1kpW9u0JWi4z/1t+FzcK1aek+ybTnAC4KhBL4uXCNT0wcUIeCw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "cssstyle": "^4.1.0",
++        "data-urls": "^5.0.0",
++        "decimal.js": "^10.4.3",
++        "form-data": "^4.0.0",
++        "html-encoding-sniffer": "^4.0.0",
++        "http-proxy-agent": "^7.0.2",
++        "https-proxy-agent": "^7.0.5",
++        "is-potential-custom-element-name": "^1.0.1",
++        "nwsapi": "^2.2.12",
++        "parse5": "^7.1.2",
++        "rrweb-cssom": "^0.7.1",
++        "saxes": "^6.0.0",
++        "symbol-tree": "^3.2.4",
++        "tough-cookie": "^5.0.0",
++        "w3c-xmlserializer": "^5.0.0",
++        "webidl-conversions": "^7.0.0",
++        "whatwg-encoding": "^3.1.1",
++        "whatwg-mimetype": "^4.0.0",
++        "whatwg-url": "^14.0.0",
++        "ws": "^8.18.0",
++        "xml-name-validator": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "peerDependencies": {
++        "canvas": "^2.11.2"
++      },
++      "peerDependenciesMeta": {
++        "canvas": {
++          "optional": true
++        }
++      }
++    },
+     "node_modules/jsesc": {
+       "version": "3.1.0",
+       "resolved": "https://registry.npmjs.org/jsesc/-/jsesc-3.1.0.tgz",
+@@ -3105,6 +3638,16 @@
+         "@jridgewell/sourcemap-codec": "^1.5.5"
+       }
+     },
++    "node_modules/math-intrinsics": {
++      "version": "1.1.0",
++      "resolved": "https://registry.npmjs.org/math-intrinsics/-/math-intrinsics-1.1.0.tgz",
++      "integrity": "sha512-/IXtbwEk5HTPyEwyKX6hGkYXxM9nbj64B+ilVJnC/R6B0pH5G4V3b0pVbL7DBj4tkhBAppbQUlf6F6Xl9LHu1g==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.4"
++      }
++    },
+     "node_modules/merge2": {
+       "version": "1.4.1",
+       "resolved": "https://registry.npmjs.org/merge2/-/merge2-1.4.1.tgz",
+@@ -3129,6 +3672,29 @@
+         "node": ">=8.6"
+       }
+     },
++    "node_modules/mime-db": {
++      "version": "1.52.0",
++      "resolved": "https://registry.npmjs.org/mime-db/-/mime-db-1.52.0.tgz",
++      "integrity": "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">= 0.6"
++      }
++    },
++    "node_modules/mime-types": {
++      "version": "2.1.35",
++      "resolved": "https://registry.npmjs.org/mime-types/-/mime-types-2.1.35.tgz",
++      "integrity": "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "mime-db": "1.52.0"
++      },
++      "engines": {
++        "node": ">= 0.6"
++      }
++    },
+     "node_modules/ms": {
+       "version": "2.1.3",
+       "resolved": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
+@@ -3187,6 +3753,13 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/nwsapi": {
++      "version": "2.2.28",
++      "resolved": "https://registry.npmjs.org/nwsapi/-/nwsapi-2.2.28.tgz",
++      "integrity": "sha512-IlVB7OS7qrOsVYlpnFIkETjMwT9jwvmocJmmM+GZU/PAB3uGi9Ezd7vcWhWBUnSc0ya4ppmQITOyP1ez9gg8cg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/object-assign": {
+       "version": "4.1.1",
+       "resolved": "https://registry.npmjs.org/object-assign/-/object-assign-4.1.1.tgz",
+@@ -3207,6 +3780,19 @@
+         "node": ">= 6"
+       }
+     },
++    "node_modules/parse5": {
++      "version": "7.3.0",
++      "resolved": "https://registry.npmjs.org/parse5/-/parse5-7.3.0.tgz",
++      "integrity": "sha512-IInvU7fabl34qmi9gY8XOVxhYyMyuH2xUNpb2q8/Y+7552KlejkRvqvD19nMoUW/uQGGbqNpA6Tufu5FL5BZgw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "entities": "^6.0.0"
++      },
++      "funding": {
++        "url": "https://github.com/inikulin/parse5?sponsor=1"
++      }
++    },
+     "node_modules/path-parse": {
+       "version": "1.0.7",
+       "resolved": "https://registry.npmjs.org/path-parse/-/path-parse-1.0.7.tgz",
+@@ -3453,6 +4039,16 @@
+         "node": ">=12.0.0"
+       }
+     },
++    "node_modules/punycode": {
++      "version": "2.3.1",
++      "resolved": "https://registry.npmjs.org/punycode/-/punycode-2.3.1.tgz",
++      "integrity": "sha512-vYt7UD1U9Wg6138shLtLOvdAu+8DsC/ilFtEVHcH+wydcSpNE20AfSOduf6MkRFahL5FY7X1oU7nKVZFtfq8Fg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=6"
++      }
++    },
+     "node_modules/queue-microtask": {
+       "version": "1.2.3",
+       "resolved": "https://registry.npmjs.org/queue-microtask/-/queue-microtask-1.2.3.tgz",
+@@ -3676,6 +4272,13 @@
+         "fsevents": "~2.3.2"
+       }
+     },
++    "node_modules/rrweb-cssom": {
++      "version": "0.7.1",
++      "resolved": "https://registry.npmjs.org/rrweb-cssom/-/rrweb-cssom-0.7.1.tgz",
++      "integrity": "sha512-TrEMa7JGdVm0UThDJSx7ddw5nVm3UJS9o9CCIZ72B1vSyEZoziDqBYP3XIoi/12lKrJR8rE3jeFHMok2F/Mnsg==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/run-parallel": {
+       "version": "1.2.0",
+       "resolved": "https://registry.npmjs.org/run-parallel/-/run-parallel-1.2.0.tgz",
+@@ -3720,6 +4323,26 @@
+       ],
+       "license": "MIT"
+     },
++    "node_modules/safer-buffer": {
++      "version": "2.1.2",
++      "resolved": "https://registry.npmjs.org/safer-buffer/-/safer-buffer-2.1.2.tgz",
++      "integrity": "sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==",
++      "dev": true,
++      "license": "MIT"
++    },
++    "node_modules/saxes": {
++      "version": "6.0.0",
++      "resolved": "https://registry.npmjs.org/saxes/-/saxes-6.0.0.tgz",
++      "integrity": "sha512-xAg7SOnEhrm5zI3puOOKyy1OMcMlIJZYNJY7xLBwSze0UjhPLnWfj2GF2EpT0jmzaJKIWKHLsaSSajf35bcYnA==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "xmlchars": "^2.2.0"
++      },
++      "engines": {
++        "node": ">=v12.22.7"
++      }
++    },
+     "node_modules/scheduler": {
+       "version": "0.23.2",
+       "resolved": "https://registry.npmjs.org/scheduler/-/scheduler-0.23.2.tgz",
+@@ -3852,6 +4475,13 @@
+         "node": ">=12.0.0"
+       }
+     },
++    "node_modules/symbol-tree": {
++      "version": "3.2.4",
++      "resolved": "https://registry.npmjs.org/symbol-tree/-/symbol-tree-3.2.4.tgz",
++      "integrity": "sha512-9QNk5KwDF+Bvz+PyObkmSYjI5ksVUYtjW7AU22r2NKcfLJcXp96hkDWU3+XndOsUb+AQ9QhfzfCT2O+CNWT5Tw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/tailwindcss": {
+       "version": "3.4.19",
+       "resolved": "https://registry.npmjs.org/tailwindcss/-/tailwindcss-3.4.19.tgz",
+@@ -4015,6 +4645,26 @@
+         "node": ">=14.0.0"
+       }
+     },
++    "node_modules/tldts": {
++      "version": "6.1.86",
++      "resolved": "https://registry.npmjs.org/tldts/-/tldts-6.1.86.tgz",
++      "integrity": "sha512-WMi/OQ2axVTf/ykqCQgXiIct+mSQDFdH2fkwhPwgEwvJ1kSzZRiinb0zF2Xb8u4+OqPChmyI6MEu4EezNJz+FQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tldts-core": "^6.1.86"
++      },
++      "bin": {
++        "tldts": "bin/cli.js"
++      }
++    },
++    "node_modules/tldts-core": {
++      "version": "6.1.86",
++      "resolved": "https://registry.npmjs.org/tldts-core/-/tldts-core-6.1.86.tgz",
++      "integrity": "sha512-Je6p7pkk+KMzMv2XXKmAE3McmolOQFdxkKw0R8EYNr7sELW46JqnNeTX8ybPiQgvg1ymCoF8LXs5fzFaZvJPTA==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/to-regex-range": {
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/to-regex-range/-/to-regex-range-5.0.1.tgz",
+@@ -4028,6 +4678,32 @@
+         "node": ">=8.0"
+       }
+     },
++    "node_modules/tough-cookie": {
++      "version": "5.1.2",
++      "resolved": "https://registry.npmjs.org/tough-cookie/-/tough-cookie-5.1.2.tgz",
++      "integrity": "sha512-FVDYdxtnj0G6Qm/DhNPSb8Ju59ULcup3tuJxkFb5K8Bv2pUXILbf0xZWU8PX8Ov19OXljbUyveOFwRMwkXzO+A==",
++      "dev": true,
++      "license": "BSD-3-Clause",
++      "dependencies": {
++        "tldts": "^6.1.32"
++      },
++      "engines": {
++        "node": ">=16"
++      }
++    },
++    "node_modules/tr46": {
++      "version": "5.1.1",
++      "resolved": "https://registry.npmjs.org/tr46/-/tr46-5.1.1.tgz",
++      "integrity": "sha512-hdF5ZgjTqgAntKkklYw0R03MG2x/bSzTtkxmIRw/sTNV8YXsCJ1tfLAX23lhxhHJlEf3CRCOCGGWw3vI3GaSPw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "punycode": "^2.3.1"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/ts-interface-checker": {
+       "version": "0.1.13",
+       "resolved": "https://registry.npmjs.org/ts-interface-checker/-/ts-interface-checker-0.1.13.tgz",
+@@ -4267,6 +4943,29 @@
+         }
+       }
+     },
++    "node_modules/w3c-xmlserializer": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/w3c-xmlserializer/-/w3c-xmlserializer-5.0.0.tgz",
++      "integrity": "sha512-o8qghlI8NZHU1lLPrpi2+Uq7abh4GGPpYANlalzWxyWteJOCsr/P+oPBA49TOLu5FTZO4d3F9MnWJfiMo4BkmA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "xml-name-validator": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/webidl-conversions": {
++      "version": "7.0.0",
++      "resolved": "https://registry.npmjs.org/webidl-conversions/-/webidl-conversions-7.0.0.tgz",
++      "integrity": "sha512-VwddBukDzu71offAQR975unBIGqfKZpM+8ZX6ySk8nYhVoo5CYaZyzt3YBvYtRtO+aoGlqxPg/B87NGVZ/fu6g==",
++      "dev": true,
++      "license": "BSD-2-Clause",
++      "engines": {
++        "node": ">=12"
++      }
++    },
+     "node_modules/websocket-driver": {
+       "version": "0.8.3",
+       "resolved": "https://registry.npmjs.org/websocket-driver/-/websocket-driver-0.8.3.tgz",
+@@ -4290,6 +4989,44 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/whatwg-encoding": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmjs.org/whatwg-encoding/-/whatwg-encoding-3.1.1.tgz",
++      "integrity": "sha512-6qN4hJdMwfYBtE3YBTTHhoeuUrDBPZmbQaxWAqSALV/MeEnR5z1xd8UKud2RAkFoPkmB+hli1TZSnyi84xz1vQ==",
++      "deprecated": "Use @exodus/bytes instead for a more spec-conformant and faster implementation",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "iconv-lite": "0.6.3"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/whatwg-mimetype": {
++      "version": "4.0.0",
++      "resolved": "https://registry.npmjs.org/whatwg-mimetype/-/whatwg-mimetype-4.0.0.tgz",
++      "integrity": "sha512-QaKxh0eNIi2mE9p2vEdzfagOKHCcj1pJ56EEHGQOVxp8r9/iszLUUV7v89x9O1p/T+NlTM5W7jW6+cz4Fq1YVg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/whatwg-url": {
++      "version": "14.2.0",
++      "resolved": "https://registry.npmjs.org/whatwg-url/-/whatwg-url-14.2.0.tgz",
++      "integrity": "sha512-De72GdQZzNTUBBChsXueQUnPKDkg/5A5zp7pFDuQAj5UFoENpiACU0wlCvzpAGnTkj++ihpKwKyYewn/XNUbKw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "tr46": "^5.1.0",
++        "webidl-conversions": "^7.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      }
++    },
+     "node_modules/why-is-node-running": {
+       "version": "2.3.0",
+       "resolved": "https://registry.npmjs.org/why-is-node-running/-/why-is-node-running-2.3.0.tgz",
+@@ -4324,6 +5061,45 @@
+         "url": "https://github.com/chalk/wrap-ansi?sponsor=1"
+       }
+     },
++    "node_modules/ws": {
++      "version": "8.23.4",
++      "resolved": "https://registry.npmjs.org/ws/-/ws-8.23.4.tgz",
++      "integrity": "sha512-fCvBW950sCPQdxt9hnxMvBNfEuoVX+yoX47AfFV1lrNkH2UVa51ek9M44MbNYqJ8yL6akB3JNdzSYGjeDv3DMw==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=10.0.0"
++      },
++      "peerDependencies": {
++        "bufferutil": "^4.0.1",
++        "utf-8-validate": ">=5.0.2"
++      },
++      "peerDependenciesMeta": {
++        "bufferutil": {
++          "optional": true
++        },
++        "utf-8-validate": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/xml-name-validator": {
++      "version": "5.0.0",
++      "resolved": "https://registry.npmjs.org/xml-name-validator/-/xml-name-validator-5.0.0.tgz",
++      "integrity": "sha512-EvGK8EJ3DhaHfbRlETOWAS5pO9MZITeauHKJyb8wyajUfQUenkIg2MvLDTZ4T/TgIcm3HU0TFBgWWboAZ30UHg==",
++      "dev": true,
++      "license": "Apache-2.0",
++      "engines": {
++        "node": ">=18"
++      }
++    },
++    "node_modules/xmlchars": {
++      "version": "2.2.0",
++      "resolved": "https://registry.npmjs.org/xmlchars/-/xmlchars-2.2.0.tgz",
++      "integrity": "sha512-JZnDKK8B0RCDw84FNdDAIpZK+JuJw+s7Lz8nksI7SIuU3UXJJslUthsi+uWBUYOwPFwW7W7PRLRfUKpxjtjFCw==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/y18n": {
+       "version": "5.0.8",
+       "resolved": "https://registry.npmjs.org/y18n/-/y18n-5.0.8.tgz",
+diff --git a/package.json b/package.json
+index 41d9a9f..c7388bc 100644
+--- a/package.json
++++ b/package.json
+@@ -25,6 +25,7 @@
+     "@types/react-dom": "^18.3.1",
+     "@vitejs/plugin-react": "^4.3.3",
+     "autoprefixer": "^10.4.20",
++    "jsdom": "^25.0.1",
+     "postcss": "^8.4.49",
+     "tailwindcss": "^3.4.15",
+     "typescript": "^5.6.3",
+diff --git a/src/dev/Harness.tsx b/src/dev/Harness.tsx
+index 7da6fbb..9702881 100644
+--- a/src/dev/Harness.tsx
++++ b/src/dev/Harness.tsx
+@@ -12,6 +12,9 @@ import { PersonalizationSection } from "@/modules/settings/PersonalizationSectio
+ import { normalizePrefs } from "@/theme/themes";
+ import seed from "@/modules/guide/seed/techoSeed.json";
+ import { GuideSectionBody } from "@/modules/guide/GuideSectionBody";
++import { RichEditor, type EditorHandle } from "@/modules/guide/RichEditor";
++import { useRef } from "react";
++import { GuidePrint } from "@/modules/guide/GuidePrint";
+ import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
+ import { buildRows } from "@/modules/projects/progress";
+ import { useT } from "@/app/providers/LanguageProvider";
+@@ -76,6 +79,18 @@ export function Harness({ mode }: { mode: string }) {
+     if (pdfT) th.setPdfTheme(pdfT as never);
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, []);
++  if (mode === "gprint") {
++    const one = q.get("scope") === "section";
++    const toc = seed.sections.map((i) => ({ id: i.id, kind: i.kind, num: i.num, title: i.title, visible: true })) as never[];
++    const test = Object.fromEntries(seed.sections.map((x) => [x.id, { id: x.id, html: x.html, published: true }]));
++    const version = { id: "v1", versionNumber: "1.0", status: "published", changeSummary: "", toc, intro: seed.intro, footer: seed.footer, publishedAt: { toDate: () => new Date(2026, 11, 20) } } as never;
++    return <GuidePrint pid="demo" project={{ name: "Demo Project" }} guide={{ title: { en: "Borehole Sampling & Logging Guide", vi: "Hướng dẫn lấy mẫu & ghi nhật ký hố khoan" } } as never} version={version}
++      mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} isAdmin job={one ? { scope: "section", sectionId: q.get("sec") ?? "s1" } : { scope: "all" }} onDone={() => {}} onError={() => {}} test={test} />;
++  }
++  if (mode === "gedit") {
++    const sec = q.get("sec") ?? "s1", it = seed.sections.find((x) => x.id === sec)!;
++    return <FeedbackProvider><GEditHarness html={it.html} mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} /></FeedbackProvider>;
++  }
+   if (mode === "guide") {
+     const gm = (q.get("gm") ?? "both") as "en" | "vi" | "both", sec = q.get("sec") ?? "s1";
+     const it = seed.sections.find((x) => x.id === sec)!;
+@@ -119,6 +134,16 @@ export function Harness({ mode }: { mode: string }) {
+   );
+ }
+ 
++function GEditHarness({ html, mode }: { html: string; mode: "en" | "vi" | "both" }) {
++  const ref = useRef<EditorHandle>(null);
++  const [n, setN] = useState(0);
++  return <div className="mx-auto max-w-4xl p-4"><div className="card p-4">
++    <RichEditor ref={ref} resetKey="x" html={html} mode={mode} pid="demo" actor={{ uid: "u", name: "Admin" }} onDirty={() => setN((v) => v + 1)} />
++    <button id="getHtml" className="btn btn-secondary mt-3" onClick={() => { (window as unknown as { __html: string }).__html = ref.current?.getHtml() ?? ""; }}>get</button>
++    <span id="dirtyN">{n}</span>
++  </div></div>;
++}
++
+ function ChartsDemo() {
+   const n = Number(new URLSearchParams(location.search).get("n") ?? 6);
+   const bhs: Borehole[] = Array.from({ length: n }, (_, i) => ({
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index b8a97b6..de88ccd 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -97,6 +97,129 @@ const en: Record<TranslationKey, string> = {
+   "guide.archived.ok": "Guide archived.",
+   "guide.archivedNotice": "This guide is archived — only Admins can see it. Publish it again to make it visible to users.",
+   "guide.draftNotice": "You are viewing a draft, visible to Admins only.",
++  "guide.print.button": "Print / Save PDF",
++  "guide.print.all": "Print the whole guide",
++  "guide.print.section": "Print the current section",
++  "guide.print.preparing": "Preparing the print version…",
++  "guide.print.error": "Could not prepare the print version. Please try again.",
++  "guide.print.printedOn": "Printed on",
++  "guide.print.tocNote": "Page numbers appear in each page footer. Every section starts on a new page.",
++  "guide.print.hint": "In the print dialog choose “Save as PDF”. Use Chrome or Edge to get page numbers.",
++  "guide.ed.addAppendix": "Add appendix",
++  "guide.ed.addSection": "Add section",
++  "guide.ed.addSub": "Subsection",
++  "guide.ed.alignC": "Align center",
++  "guide.ed.h3": "Heading",
++  "guide.ed.h4": "Subheading",
++  "guide.ed.alignL": "Align left",
++  "guide.ed.alignR": "Align right",
++  "guide.ed.alt": "Image description (alt)",
++  "guide.ed.apply": "Apply",
++  "guide.ed.area": "Content editing area",
++  "guide.ed.badUrl": "Invalid link (http, https, mailto only).",
++  "guide.ed.bold": "Bold",
++  "guide.ed.captionEn": "Figure caption",
++  "guide.ed.captionVi": "Chú thích hình",
++  "guide.ed.clear": "Clear formatting",
++  "guide.ed.colDel": "Delete column",
++  "guide.ed.colLeft": "Insert column left",
++  "guide.ed.colRight": "Insert column right",
++  "guide.ed.colShort": "col",
++  "guide.ed.cols": "Columns",
++  "guide.ed.createVersion": "Create version",
++  "guide.ed.delDraft": "Delete draft",
++  "guide.ed.delDraftConfirm": "Delete draft v{v} and all its content? This cannot be undone.",
++  "guide.ed.delFigConfirm": "Remove this figure from the content?",
++  "guide.ed.delSecConfirm": "Delete section \"{name}\" and its {n} subsections? This cannot be undone.",
++  "guide.ed.discard": "Discard changes",
++  "guide.ed.discardConfirm": "You have unsaved changes. Leaving will lose them. Continue?",
++  "guide.ed.done": "Done",
++  "guide.ed.down": "Move down",
++  "guide.ed.draftDeleted": "Draft deleted.",
++  "guide.ed.edit": "Edit",
++  "guide.ed.editPublishedHint": "Version {v} is live. Prefer a new version: users only see it once you publish.",
++  "guide.ed.editPublishedTitle": "Edit a published version",
++  "guide.ed.editing": "Editing",
++  "guide.ed.figTools": "Figure tools",
++  "guide.ed.footerEdit": "Footer",
++  "guide.ed.footerOnlyEdit": "The footer is shown at the end of each section; click Edit to change it.",
++  "guide.ed.formula": "Formula box",
++  "guide.ed.grid": "Group/ungroup into image grid",
++  "guide.ed.headRow": "Toggle header row",
++  "guide.ed.hide": "Hide section",
++  "guide.ed.image": "Insert image",
++  "guide.ed.imgFail": "Could not upload \"{name}\".",
++  "guide.ed.imgHuge": "Image \"{name}\" is too large (max 30 MB).",
++  "guide.ed.imgTooBig": "Image \"{name}\" cannot be compressed small enough. Use a smaller image.",
++  "guide.ed.imgType": "Only PNG, JPG, WebP, GIF images are accepted.",
++  "guide.ed.infoBox": "Info box",
++  "guide.ed.insertTable": "Insert table",
++  "guide.ed.italic": "Italic",
++  "guide.ed.link": "Link",
++  "guide.ed.liveWarn": "Live edit: users see changes immediately",
++  "guide.ed.mergeDown": "Merge cell down",
++  "guide.ed.mergeRight": "Merge cell right",
++  "guide.ed.newTitleEn": "New section",
++  "guide.ed.newTitleVi": "Mục mới",
++  "guide.ed.newVersion": "New version",
++  "guide.ed.newVersionHint": "Creates a new draft copying all content. The published version stays unchanged until you publish the new one.",
++  "guide.ed.newVersionTitle": "Create a new version from {v}",
++  "guide.ed.noNextFig": "No adjacent figure to group.",
++  "guide.ed.num": "Number",
++  "guide.ed.ol": "Numbered list",
++  "guide.ed.optDirect": "Edit directly (users see changes immediately)",
++  "guide.ed.optNewVersion": "Create a new version (recommended)",
++  "guide.ed.pair": "Insert EN/VI paragraph pair",
++  "guide.ed.para": "Paragraph",
++  "guide.ed.rename": "Rename / number",
++  "guide.ed.renameHint": "You may leave one language empty; readers are told a translation is missing.",
++  "guide.ed.replaceImg": "Replace image",
++  "guide.ed.rowAbove": "Insert row above",
++  "guide.ed.rowBelow": "Insert row below",
++  "guide.ed.rowDel": "Delete row",
++  "guide.ed.rowShort": "row",
++  "guide.ed.rows": "Rows",
++  "guide.ed.sampleEn": "Type English text here.",
++  "guide.ed.sampleVi": "Nhập nội dung tiếng Việt tại đây.",
++  "guide.ed.saveFirst": "Save your changes before publishing.",
++  "guide.ed.show": "Show section",
++  "guide.ed.source": "HTML source",
++  "guide.ed.split": "Split cell",
++  "guide.ed.state.dirty": "Unsaved changes",
++  "guide.ed.state.error": "Save failed, click Save to retry",
++  "guide.ed.state.idle": "No changes",
++  "guide.ed.state.saved": "Saved",
++  "guide.ed.state.saving": "Saving…",
++  "guide.ed.sub": "Subscript",
++  "guide.ed.sup": "Superscript",
++  "guide.ed.table": "Insert table",
++  "guide.ed.tableDel": "Delete table",
++  "guide.ed.tableDelConfirm": "Delete this whole table?",
++  "guide.ed.tableTools": "Table tools",
++  "guide.ed.titleEn": "Title (EN)",
++  "guide.ed.titleVi": "Title (VI)",
++  "guide.ed.tokenHint": "Tip: {{project}} is replaced by the project name when displayed. Paste or drag images into the area to insert them; images are compressed automatically.",
++  "guide.ed.tooBig": "Section content is too large (about 300 KB limit). Split it into another section.",
++  "guide.ed.toolbar": "Editor toolbar",
++  "guide.ed.ul": "Bulleted list",
++  "guide.ed.underline": "Underline",
++  "guide.ed.up": "Move up",
++  "guide.ed.uploading": "Uploading image {i}/{n}…",
++  "guide.ed.versionCreated": "Draft v{v} created.",
++  "guide.ed.warn": "Warning box",
++  "guide.ed.width": "Width",
++  "guide.hist.add": "Section added",
++  "guide.hist.archive": "Guide archived",
++  "guide.hist.create": "Guide created",
++  "guide.hist.delete": "Section deleted",
++  "guide.hist.delete-version": "Draft deleted",
++  "guide.hist.empty": "No edits yet.",
++  "guide.hist.frame": "Intro/footer edited",
++  "guide.hist.publish": "Published",
++  "guide.hist.section": "Section edited",
++  "guide.hist.title": "Edit history",
++  "guide.hist.toc": "Table of contents edited",
++  "guide.hist.version": "New version created",
+   "guide.oldVersionNotice": "You are viewing a previous version ({v}).",
+   "guide.review": "Technical points for Admin review",
+   "guide.reviewHint": "Original content is preserved and not auto-corrected. Visible to Admins only.",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index a253f9c..e1218f2 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -97,6 +97,129 @@ const vi = {
+   "guide.archived.ok": "Đã lưu trữ hướng dẫn.",
+   "guide.archivedNotice": "Hướng dẫn đang được lưu trữ — chỉ Admin thấy. Xuất bản lại để người dùng xem được.",
+   "guide.draftNotice": "Bạn đang xem bản nháp, chỉ Admin thấy.",
++  "guide.print.button": "In / Lưu PDF",
++  "guide.print.all": "In toàn bộ hướng dẫn",
++  "guide.print.section": "In mục đang xem",
++  "guide.print.preparing": "Đang chuẩn bị bản in…",
++  "guide.print.error": "Không chuẩn bị được bản in. Hãy thử lại.",
++  "guide.print.printedOn": "Ngày in",
++  "guide.print.tocNote": "Số trang hiển thị ở chân mỗi trang. Mỗi mục bắt đầu ở một trang mới.",
++  "guide.print.hint": "Trong hộp thoại in, chọn “Lưu dưới dạng PDF”. Nên dùng Chrome hoặc Edge để có số trang.",
++  "guide.ed.addAppendix": "Thêm phụ lục",
++  "guide.ed.addSection": "Thêm mục",
++  "guide.ed.addSub": "Mục con",
++  "guide.ed.alignC": "Canh giữa",
++  "guide.ed.h3": "Tiêu đề lớn",
++  "guide.ed.h4": "Tiêu đề nhỏ",
++  "guide.ed.alignL": "Canh trái",
++  "guide.ed.alignR": "Canh phải",
++  "guide.ed.alt": "Mô tả ảnh (alt)",
++  "guide.ed.apply": "Áp dụng",
++  "guide.ed.area": "Vùng soạn nội dung",
++  "guide.ed.badUrl": "Liên kết không hợp lệ (chỉ http, https, mailto).",
++  "guide.ed.bold": "Đậm",
++  "guide.ed.captionEn": "Figure caption",
++  "guide.ed.captionVi": "Chú thích hình",
++  "guide.ed.clear": "Xóa định dạng",
++  "guide.ed.colDel": "Xóa cột",
++  "guide.ed.colLeft": "Thêm cột bên trái",
++  "guide.ed.colRight": "Thêm cột bên phải",
++  "guide.ed.colShort": "cột",
++  "guide.ed.cols": "Số cột",
++  "guide.ed.createVersion": "Tạo phiên bản",
++  "guide.ed.delDraft": "Xóa bản nháp",
++  "guide.ed.delDraftConfirm": "Xóa bản nháp v{v} cùng toàn bộ nội dung? Không thể hoàn tác.",
++  "guide.ed.delFigConfirm": "Xóa hình này khỏi nội dung?",
++  "guide.ed.delSecConfirm": "Xóa mục \"{name}\" và {n} mục con? Không thể hoàn tác.",
++  "guide.ed.discard": "Bỏ thay đổi",
++  "guide.ed.discardConfirm": "Có thay đổi chưa lưu. Rời đi sẽ mất các thay đổi đó. Tiếp tục?",
++  "guide.ed.done": "Xong",
++  "guide.ed.down": "Chuyển xuống",
++  "guide.ed.draftDeleted": "Đã xóa bản nháp.",
++  "guide.ed.edit": "Chỉnh sửa",
++  "guide.ed.editPublishedHint": "Phiên bản {v} đang được người dùng xem. Nên tạo phiên bản mới để soạn, người dùng chỉ thấy khi bạn xuất bản.",
++  "guide.ed.editPublishedTitle": "Sửa bản đã xuất bản",
++  "guide.ed.editing": "Đang sửa",
++  "guide.ed.figTools": "Công cụ hình",
++  "guide.ed.footerEdit": "Chân trang",
++  "guide.ed.footerOnlyEdit": "Chân trang chỉ hiển thị ở cuối mỗi mục; bấm Chỉnh sửa để sửa.",
++  "guide.ed.formula": "Khung công thức",
++  "guide.ed.grid": "Ghép/tách lưới ảnh",
++  "guide.ed.headRow": "Đổi hàng tiêu đề",
++  "guide.ed.hide": "Ẩn mục",
++  "guide.ed.image": "Chèn ảnh",
++  "guide.ed.imgFail": "Không tải được ảnh \"{name}\".",
++  "guide.ed.imgHuge": "Ảnh \"{name}\" quá lớn (tối đa 30 MB).",
++  "guide.ed.imgTooBig": "Ảnh \"{name}\" không nén đủ nhỏ để lưu. Hãy dùng ảnh nhỏ hơn.",
++  "guide.ed.imgType": "Chỉ nhận ảnh PNG, JPG, WebP, GIF.",
++  "guide.ed.infoBox": "Hộp ghi chú",
++  "guide.ed.insertTable": "Chèn bảng",
++  "guide.ed.italic": "Nghiêng",
++  "guide.ed.link": "Liên kết",
++  "guide.ed.liveWarn": "Sửa trực tiếp: người dùng thấy ngay",
++  "guide.ed.mergeDown": "Gộp ô xuống dưới",
++  "guide.ed.mergeRight": "Gộp ô sang phải",
++  "guide.ed.newTitleEn": "New section",
++  "guide.ed.newTitleVi": "Mục mới",
++  "guide.ed.newVersion": "Phiên bản mới",
++  "guide.ed.newVersionHint": "Tạo bản nháp mới sao chép toàn bộ nội dung. Bản đang xuất bản giữ nguyên cho tới khi bạn xuất bản bản mới.",
++  "guide.ed.newVersionTitle": "Tạo phiên bản mới từ {v}",
++  "guide.ed.noNextFig": "Không có hình liền kề để ghép.",
++  "guide.ed.num": "Số mục",
++  "guide.ed.ol": "Danh sách số",
++  "guide.ed.optDirect": "Sửa trực tiếp (người dùng thấy ngay)",
++  "guide.ed.optNewVersion": "Tạo phiên bản mới (khuyến nghị)",
++  "guide.ed.pair": "Chèn cặp đoạn EN/VI",
++  "guide.ed.para": "Đoạn văn",
++  "guide.ed.rename": "Đổi tên / số mục",
++  "guide.ed.renameHint": "Thiếu một ngôn ngữ vẫn lưu được; hướng dẫn sẽ báo thiếu bản dịch khi người dùng chọn ngôn ngữ đó.",
++  "guide.ed.replaceImg": "Thay ảnh",
++  "guide.ed.rowAbove": "Thêm hàng phía trên",
++  "guide.ed.rowBelow": "Thêm hàng phía dưới",
++  "guide.ed.rowDel": "Xóa hàng",
++  "guide.ed.rowShort": "hàng",
++  "guide.ed.rows": "Số hàng",
++  "guide.ed.sampleEn": "Type English text here.",
++  "guide.ed.sampleVi": "Nhập nội dung tiếng Việt tại đây.",
++  "guide.ed.saveFirst": "Hãy lưu thay đổi trước khi xuất bản.",
++  "guide.ed.show": "Hiện mục",
++  "guide.ed.source": "Mã HTML",
++  "guide.ed.split": "Tách ô",
++  "guide.ed.state.dirty": "Chưa lưu",
++  "guide.ed.state.error": "Lưu lỗi, bấm Lưu để thử lại",
++  "guide.ed.state.idle": "Chưa có thay đổi",
++  "guide.ed.state.saved": "Đã lưu",
++  "guide.ed.state.saving": "Đang lưu…",
++  "guide.ed.sub": "Chỉ số dưới",
++  "guide.ed.sup": "Chỉ số trên",
++  "guide.ed.table": "Chèn bảng",
++  "guide.ed.tableDel": "Xóa bảng",
++  "guide.ed.tableDelConfirm": "Xóa toàn bộ bảng này?",
++  "guide.ed.tableTools": "Công cụ bảng",
++  "guide.ed.titleEn": "Tiêu đề (EN)",
++  "guide.ed.titleVi": "Tiêu đề (VI)",
++  "guide.ed.tokenHint": "Mẹo: {{project}} sẽ tự thay bằng tên dự án khi hiển thị. Dán ảnh hoặc kéo-thả ảnh vào khung để chèn. Kích thước ảnh được nén tự động.",
++  "guide.ed.tooBig": "Nội dung mục quá lớn (giới hạn khoảng 300 KB). Hãy tách thành mục khác.",
++  "guide.ed.toolbar": "Thanh công cụ soạn thảo",
++  "guide.ed.ul": "Danh sách chấm",
++  "guide.ed.underline": "Gạch chân",
++  "guide.ed.up": "Chuyển lên",
++  "guide.ed.uploading": "Đang tải ảnh {i}/{n}…",
++  "guide.ed.versionCreated": "Đã tạo bản nháp v{v}.",
++  "guide.ed.warn": "Hộp cảnh báo",
++  "guide.ed.width": "Chiều rộng",
++  "guide.hist.add": "Thêm mục",
++  "guide.hist.archive": "Lưu trữ hướng dẫn",
++  "guide.hist.create": "Tạo hướng dẫn",
++  "guide.hist.delete": "Xóa mục",
++  "guide.hist.delete-version": "Xóa bản nháp",
++  "guide.hist.empty": "Chưa có chỉnh sửa nào.",
++  "guide.hist.frame": "Sửa phần mở đầu/chân trang",
++  "guide.hist.publish": "Xuất bản",
++  "guide.hist.section": "Sửa nội dung mục",
++  "guide.hist.title": "Lịch sử chỉnh sửa",
++  "guide.hist.toc": "Sửa mục lục",
++  "guide.hist.version": "Tạo phiên bản mới",
+   "guide.oldVersionNotice": "Bạn đang xem phiên bản cũ ({v}).",
+   "guide.review": "Điểm kỹ thuật cần Admin xem xét",
+   "guide.reviewHint": "Nội dung gốc được giữ nguyên, không tự sửa. Chỉ Admin thấy mục này.",
+diff --git a/src/modules/guide/GuideDoc.tsx b/src/modules/guide/GuideDoc.tsx
+index c9bfa22..a400c09 100644
+--- a/src/modules/guide/GuideDoc.tsx
++++ b/src/modules/guide/GuideDoc.tsx
+@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
+ import "./guide.css";
+ import { sanitizeGuideHtml } from "./sanitize";
+ import { fillTokens, fold } from "./logic";
++import { hydrateAssets } from "./assets";
+ import type { GuideMode } from "./types";
+ 
+ /** Tô sáng mọi chỗ khớp (không phân biệt hoa/thường/dấu) trong các nút văn bản; bỏ qua SVG. */
+@@ -31,9 +32,17 @@ function highlight(root: HTMLElement, term: string) {
+ }
+ 
+ /** Hiển thị HTML hướng dẫn đã làm sạch; `mode` điều khiển ẩn/hiện khối EN / VI bằng CSS (không cần tải lại). */
+-export function GuideDoc({ html, mode, project, term, className = "" }: { html: string; mode: GuideMode; project: { name: string }; term?: string; className?: string }) {
++export function GuideDoc({ html, mode, project, term, className = "", pid, eager = false, onReady }: { html: string; mode: GuideMode; project: { name: string }; term?: string; className?: string; pid?: string; eager?: boolean; onReady?: () => void }) {
+   const safe = useMemo(() => sanitizeGuideHtml(fillTokens(html, project)), [html, project.name]);
+   const ref = useRef<HTMLDivElement>(null);
+   useEffect(() => { if (ref.current) highlight(ref.current, term ?? ""); }, [safe, term, mode]);
++  // Ảnh tải chậm theo vị trí cuộn (hoặc tải hết khi in)
++  useEffect(() => {
++    if (!ref.current || !pid) { onReady?.(); return; }
++    const h = hydrateAssets(ref.current, pid, eager);
++    void h.done.then(() => onReady?.());
++    return h.stop;
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [safe, pid, eager]);
+   return <div className={`guide-doc mode-${mode} ${className}`}><div ref={ref} dangerouslySetInnerHTML={{ __html: safe }} /></div>;
+ }
+diff --git a/src/modules/guide/GuidePage.tsx b/src/modules/guide/GuidePage.tsx
+index 390d848..88864a5 100644
+--- a/src/modules/guide/GuidePage.tsx
++++ b/src/modules/guide/GuidePage.tsx
+@@ -1,5 +1,6 @@
+-import { useCallback, useEffect, useMemo, useState } from "react";
+-import { AlertTriangle, ChevronLeft, ChevronRight, FolderKanban, Search, X } from "lucide-react";
++import { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import { AlertTriangle, ChevronLeft, ChevronRight, CopyPlus, FolderKanban, History, Pencil, Printer, Save, Search, X } from "lucide-react";
++import { Timestamp } from "firebase/firestore";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useAuth } from "@/app/providers/AuthProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+@@ -12,13 +13,20 @@ import { Modal } from "@/components/ui/Modal";
+ import type { TranslationKey } from "@/i18n";
+ import { GuideDoc } from "./GuideDoc";
+ import { GuideSectionBody, Notice } from "./GuideSectionBody";
++import { RichEditor, type EditorHandle } from "./RichEditor";
++import { FRAME_FOOTER, FRAME_INTRO, SectionManager } from "./SectionManager";
++import { HistoryModal } from "./HistoryModal";
++import { GuidePrint, type PrintJob } from "./GuidePrint";
++import { addItem, newSectionId, nextNum, removeItem } from "./tocOps";
+ import * as data from "./data";
+ import { defaultMode, missingLangs, searchGuide, titleFor, visibleToc, type SearchHit } from "./logic";
+ import type { Guide, GuideMode, GuideSection, GuideVersion, TocItem } from "./types";
+ 
+ const MODE_KEY = "haic_guide_mode";
+ const MODES: { id: GuideMode; key: TranslationKey }[] = [{ id: "en", key: "guide.modeEn" }, { id: "both", key: "guide.modeBoth" }, { id: "vi", key: "guide.modeVi" }];
+-const INTRO = "intro";
++const INTRO = FRAME_INTRO;
++type SaveState = "idle" | "dirty" | "saving" | "saved" | "error";
++const MAX_HTML = 300_000;   // ký tự; tiếng Việt tối đa 3 byte/ký tự nên vẫn dưới giới hạn 1 MiB của một tài liệu Firestore
+ 
+ export default function GuidePage() {
+   const { t, lang } = useT();
+@@ -53,7 +61,7 @@ export default function GuidePage() {
+   useEffect(() => {
+     if (!selectedId) { setGuide(null); setVersions([]); return; }
+     let live = true;
+-    setGuide(undefined); setLoadErr(false);
++    setGuide(undefined); setLoadErr(false); setEditing(false); setSaveState("idle");
+     (async () => {
+       try {
+         const g = await data.loadGuide(selectedId);
+@@ -70,13 +78,42 @@ export default function GuidePage() {
+   const version = versions.find((v) => v.id === versionId) ?? null;
+   const toc: TocItem[] = useMemo(() => (version ? visibleToc(version.toc, isAdmin) : []), [version, isAdmin]);
+ 
++  // ---- Chỉnh sửa (Admin) ----
++  const [editing, setEditing] = useState(false);
++  const [saveState, setSaveState] = useState<SaveState>("idle");
++  const dirty = saveState === "dirty" || saveState === "error";
++  const [busy, setBusy] = useState(false);
++  const [hist, setHist] = useState(false);
++  const [printJob, setPrintJob] = useState<PrintJob | null>(null);
++  const [chooseEdit, setChooseEdit] = useState(false);
++  const [nv, setNv] = useState<{ summary: string } | null>(null);
++  const editorRef = useRef<EditorHandle>(null);
++  const dirtyRef = useRef(false);
++  dirtyRef.current = dirty;
++  const isFrame = (id: string) => id === INTRO || id === FRAME_FOOTER;
++
++  // Cảnh báo khi đóng/tải lại tab hoặc bấm liên kết sang trang khác lúc còn thay đổi chưa lưu
++  useEffect(() => {
++    if (!dirty) return;
++    const beforeUnload = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ""; };
++    const onLink = (e: MouseEvent) => {
++      const a = (e.target as HTMLElement).closest?.("a[href]");
++      if (a && !window.confirm(t("guide.ed.discardConfirm"))) { e.preventDefault(); e.stopPropagation(); }
++    };
++    window.addEventListener("beforeunload", beforeUnload);
++    document.addEventListener("click", onLink, true);
++    return () => { window.removeEventListener("beforeunload", beforeUnload); document.removeEventListener("click", onLink, true); };
++  }, [dirty, t]);
++  const confirmLeave = useCallback(async () => !dirtyRef.current || (await confirm({ message: t("guide.ed.discardConfirm"), danger: true, confirmLabel: t("guide.ed.discard") })), [confirm, t]);
++  const patchVersion = (patch: Partial<GuideVersion>) => setVersions((vs) => vs.map((v) => (v.id === versionId ? { ...v, ...patch, updatedAt: Timestamp.now(), updatedBy: { uid: actor.uid, name: actor.name } } : v)));
++
+   // ---- Mục đang xem (tải riêng từng mục) ----
+   const [sectionId, setSectionId] = useState<string>(INTRO);
+   const [section, setSection] = useState<GuideSection | null>(null);
+   const [secLoading, setSecLoading] = useState(false);
+   const [secErr, setSecErr] = useState(false);
+   useEffect(() => {
+-    if (!selectedId || !version || sectionId === INTRO) { setSection(null); setSecErr(false); return; }
++    if (!selectedId || !version || isFrame(sectionId)) { setSection(null); setSecErr(false); return; }
+     let live = true; setSecLoading(true); setSecErr(false);
+     data.loadSection(selectedId, version.id, sectionId, isAdmin)
+       .then((s) => { if (live) setSection(s); })
+@@ -103,8 +140,10 @@ export default function GuidePage() {
+     return () => { live = false; clearTimeout(h); };
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+   }, [q, selectedId, version?.id, toc]);
+-  const openHit = (id: string) => { setTerm(q); setSectionId(id); window.scrollTo({ top: 0 }); };
+-  const go = (id: string) => { setTerm(""); setSectionId(id); window.scrollTo({ top: 0 }); };
++  const go = async (id: string) => { if (id !== sectionId && !(await confirmLeave())) return; setSaveState("idle"); setTerm(""); setSectionId(id); window.scrollTo({ top: 0 }); };
++  const openHit = async (id: string) => { if (id !== sectionId && !(await confirmLeave())) return; setSaveState("idle"); setTerm(q); setSectionId(id); window.scrollTo({ top: 0 }); };
++  const pickProject = async (id: string) => { if (!(await confirmLeave())) return; select(id); setPicking(false); setPq(""); };
++  const pickVersion = async (id: string) => { if (!(await confirmLeave())) return; setEditing(false); setSaveState("idle"); setVersionId(id); setSectionId(INTRO); };
+ 
+   // ---- Hành động của Admin ----
+   const guard = async (fn: () => Promise<void>) => { try { await fn(); } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); } };
+@@ -121,15 +160,83 @@ export default function GuidePage() {
+     await guard(async () => { await data.publishVersion(selected.id, guide, version, pub.summary, actor, selected.name); setPub(null); toast("success", t("guide.published.ok")); reload(); });
+   };
+   const archive = async () => {
+-    if (!selected || !(await confirm({ message: t("guide.archiveConfirm", { name: selected.name }), danger: true, confirmLabel: t("guide.archive") }))) return;
+-    await guard(async () => { await data.archiveGuide(selected.id, actor, selected.name); toast("success", t("guide.archived.ok")); reload(); });
++    if (!selected || !guide || !(await confirm({ message: t("guide.archiveConfirm", { name: selected.name }), danger: true, confirmLabel: t("guide.archive") }))) return;
++    await guard(async () => { await data.archiveGuide(selected.id, guide, actor, selected.name); toast("success", t("guide.archived.ok")); reload(); });
+   };
+ 
+-  const fmt = (ts?: { toDate?: () => Date } | null) => (ts?.toDate ? ts.toDate().toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB") : "—");
+   const idx = toc.findIndex((i) => i.id === sectionId);
++  const cur = toc[idx];
++  const editLabel = () => (sectionId === INTRO ? t("guide.overview") : sectionId === FRAME_FOOTER ? t("guide.ed.footerEdit") : `${cur?.num ?? ""} ${cur ? titleFor(cur.title, "en") || titleFor(cur.title, "vi") : ""}`.trim());
++  const save = useCallback(async (): Promise<boolean> => {
++    if (!selected || !version || !editorRef.current || saveState === "saving") return false;
++    const html = editorRef.current.getHtml();
++    if (html.length > MAX_HTML) { toast("error", t("guide.ed.tooBig")); return false; }
++    setSaveState("saving");
++    try {
++      if (sectionId === INTRO) { await data.saveFrame(selected.id, version, { intro: html }, actor); patchVersion({ intro: html }); }
++      else if (sectionId === FRAME_FOOTER) { await data.saveFrame(selected.id, version, { footer: html }, actor); patchVersion({ footer: html }); }
++      else { await data.saveSection(selected.id, version, sectionId, html, actor, editLabel()); setSection((s) => (s ? { ...s, html } : s)); patchVersion({}); }
++      setSaveState("saved"); return true;
++    } catch (e) { console.warn(e); setSaveState("error"); toast("error", errorMessage(e, t)); return false; }
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [selected, version, sectionId, saveState, cur]);
++  useEffect(() => {
++    if (!editing) return;
++    const k = (e: KeyboardEvent) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void save(); } };
++    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
++  }, [editing, save]);
++
++  const beginEdit = () => { if (!version) return; if (version.status === "draft") setEditing(true); else if (version.status === "published") setChooseEdit(true); };
++  const endEdit = async () => { if (!(await confirmLeave())) return; setEditing(false); setSaveState("idle"); };
++  const applyToc = async (next: TocItem[], label: string) => {
++    if (!selected || !version) return;
++    setBusy(true);
++    try { await data.saveToc(selected.id, version, next, actor, label); patchVersion({ toc: next }); }
++    catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
++    finally { setBusy(false); }
++  };
++  const addSec = async (kind: TocItem["kind"], parent?: string) => {
++    if (!selected || !version || !(await confirmLeave())) return;
++    const id = newSectionId(version.toc, kind, parent);
++    const item: TocItem = { id, kind, num: nextNum(version.toc, kind, parent), title: { en: t("guide.ed.newTitleEn"), vi: t("guide.ed.newTitleVi") }, visible: true, ...(parent ? { parent } : {}) };
++    const next = addItem(version.toc, item);
++    setBusy(true);
++    try {
++      await data.addSection(selected.id, version, next, item, `<p class="en">${t("guide.ed.sampleEn")}</p><p class="vi">${t("guide.ed.sampleVi")}</p>`, actor);
++      patchVersion({ toc: next }); setSaveState("idle"); setTerm(""); setSectionId(id);
++    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
++    finally { setBusy(false); }
++  };
++  const delSec = async (id: string) => {
++    if (!selected || !version) return;
++    const it = version.toc.find((x) => x.id === id); if (!it) return;
++    const { toc: next, removed } = removeItem(version.toc, id);
++    if (!(await confirm({ message: t("guide.ed.delSecConfirm", { name: `${it.num} ${titleFor(it.title, "en") || titleFor(it.title, "vi")}`, n: removed.length - 1 }), danger: true, confirmLabel: t("common.delete") }))) return;
++    setBusy(true);
++    try {
++      await data.deleteSections(selected.id, version, next, removed, actor, `${it.num} ${titleFor(it.title, "en") || titleFor(it.title, "vi")}`);
++      patchVersion({ toc: next });
++      if (removed.includes(sectionId)) { setSaveState("idle"); setSectionId(INTRO); }
++    } catch (e) { console.warn(e); toast("error", errorMessage(e, t)); }
++    finally { setBusy(false); }
++  };
++  const doNewVersion = async () => {
++    if (!selected || !guide || !version || !nv) return;
++    await guard(async () => {
++      const created = await data.createNewVersion(selected.id, guide, version, versions.map((v) => v.versionNumber), nv.summary, actor);
++      setNv(null); setChooseEdit(false); setVersionId(created.id); setSectionId(INTRO); setEditing(true); setSaveState("idle");
++      toast("success", t("guide.ed.versionCreated", { v: created.versionNumber })); reload();
++    });
++  };
++  const delDraft = async () => {
++    if (!selected || !guide || !version || version.status !== "draft" || versions.length < 2) return;
++    if (!(await confirm({ message: t("guide.ed.delDraftConfirm", { v: version.versionNumber }), danger: true, confirmLabel: t("common.delete") }))) return;
++    await guard(async () => { await data.deleteDraftVersion(selected.id, guide, version, actor); setEditing(false); setSaveState("idle"); setVersionId(null); toast("success", t("guide.ed.draftDeleted")); reload(); });
++  };
++
++  const fmt = (ts?: { toDate?: () => Date } | null) => (ts?.toDate ? ts.toDate().toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB") : "—");
+   const prev = sectionId === INTRO ? null : idx > 0 ? toc[idx - 1].id : INTRO;
+   const next = sectionId === INTRO ? toc[0]?.id ?? null : idx >= 0 && idx < toc.length - 1 ? toc[idx + 1].id : null;
+-  const cur = toc[idx];
+   const flags = (version?.reviewFlags ?? []).filter((f) => isAdmin && (sectionId === INTRO || f.sectionId === sectionId));
+   const langName = (l: "en" | "vi") => t(l === "en" ? "guide.langEn" : "guide.langVi");
+ 
+@@ -140,8 +247,8 @@ export default function GuidePage() {
+       <div key={kind}>
+         <div className="mb-1 mt-3 font-mono text-[11px] tracking-widest text-muted">{t(label)}</div>
+         {items.map((i) => (
+-          <button key={i.id} onClick={() => go(i.id)} aria-current={sectionId === i.id ? "true" : undefined}
+-            className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm ${sectionId === i.id ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>
++          <button key={i.id} onClick={() => void go(i.id)} aria-current={sectionId === i.id ? "true" : undefined}
++            className={`flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm ${i.parent ? "ml-4 w-[calc(100%-1rem)]" : ""} ${sectionId === i.id ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>
+             <span className="w-4 shrink-0 font-mono text-accent">{i.num}</span>
+             <span className="min-w-0">
+               <span className="block">{titleFor(i.title, mode === "both" ? "en" : mode) || titleFor(i.title, mode === "en" ? "vi" : "en")}{!i.visible && <span className="ml-1 text-xs text-muted">{t("guide.hiddenSection")}</span>}</span>
+@@ -181,7 +288,7 @@ export default function GuidePage() {
+             <div className="max-h-56 overflow-y-auto rounded-md border border-line">
+               {matches.length === 0 && <div className="p-3 text-sm text-muted">{t("guide.noProjectMatch")}</div>}
+               {matches.map((p) => (
+-                <button key={p.id} onClick={() => { select(p.id); setPicking(false); setPq(""); }}
++                <button key={p.id} onClick={() => void pickProject(p.id)}
+                   className={`block w-full border-b border-line px-3 py-2 text-left text-sm last:border-b-0 hover:bg-hover ${p.id === selectedId ? "bg-accent-soft" : ""}`}>
+                   <div className="font-medium text-fg">{p.name}</div>
+                   {p.location && <div className="text-xs text-muted">{p.location}</div>}
+@@ -214,11 +321,21 @@ export default function GuidePage() {
+               </div>
+               <div className="flex flex-wrap items-end gap-2">
+                 {versions.length > 1 && (
+-                  <Select label={t("guide.version")} value={version.id} onChange={(e) => { setVersionId(e.target.value); setSectionId(INTRO); }}>
++                  <Select label={t("guide.version")} value={version.id} onChange={(e) => void pickVersion(e.target.value)}>
+                     {versions.map((v) => <option key={v.id} value={v.id}>{v.versionNumber} · {t(`guide.status.${v.status}` as TranslationKey)}</option>)}
+                   </Select>
+                 )}
+-                {isAdmin && version.status === "draft" && <button className="btn btn-primary btn-sm" onClick={() => setPub({ summary: version.changeSummary })}>{t("guide.publish")}</button>}
++                {!editing && (
++                  <div className="flex items-center gap-1">
++                    <button className="btn btn-secondary btn-sm" disabled={!!printJob} onClick={() => setPrintJob({ scope: "all" })} title={t("guide.print.hint")}><Printer size={14} /> {printJob ? t("guide.print.preparing") : t("guide.print.all")}</button>
++                    {cur && !isFrame(sectionId) && <button className="btn btn-secondary btn-sm" disabled={!!printJob} onClick={() => setPrintJob({ scope: "section", sectionId })} title={t("guide.print.hint")}>{t("guide.print.section")}</button>}
++                  </div>
++                )}
++                {isAdmin && !editing && version.status !== "archived" && <button className="btn btn-secondary btn-sm" onClick={beginEdit}><Pencil size={14} /> {t("guide.ed.edit")}</button>}
++                {isAdmin && <button className="btn btn-secondary btn-sm" onClick={() => setHist(true)}><History size={14} /> {t("guide.hist.title")}</button>}
++                {isAdmin && version.status !== "draft" && !editing && <button className="btn btn-secondary btn-sm" onClick={() => setNv({ summary: "" })}><CopyPlus size={14} /> {t("guide.ed.newVersion")}</button>}
++                {isAdmin && version.status === "draft" && versions.length > 1 && !editing && <button className="btn btn-danger btn-sm" onClick={delDraft}>{t("guide.ed.delDraft")}</button>}
++                {isAdmin && version.status === "draft" && <button className="btn btn-primary btn-sm" disabled={dirty} title={dirty ? t("guide.ed.saveFirst") : undefined} onClick={() => setPub({ summary: version.changeSummary })}>{t("guide.publish")}</button>}
+                 {isAdmin && guide.hasPublished && <button className="btn btn-danger btn-sm" onClick={archive}>{t("guide.archive")}</button>}
+               </div>
+             </div>
+@@ -230,6 +347,9 @@ export default function GuidePage() {
+             <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+               {/* Mục lục + tìm kiếm */}
+               <aside className="card flex flex-col gap-2 p-3 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:overflow-y-auto">
++                {editing && isAdmin ? (
++                  <SectionManager toc={version.toc} current={sectionId} mode={mode} busy={busy} onSelect={(id) => void go(id)} onToc={(n, l) => void applyToc(n, l)} onAdd={(k, par) => void addSec(k, par)} onDelete={(id) => void delSec(id)} />
++                ) : <>
+                 <div className="relative">
+                   <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
+                   <input className="ctl !pl-8 !pr-8" aria-label={t("guide.search")} placeholder={t("guide.search")} value={q} onChange={(e) => setQ(e.target.value)} />
+@@ -244,7 +364,7 @@ export default function GuidePage() {
+                         {hits.map((h) => {
+                           const it = toc.find((x) => x.id === h.sectionId)!;
+                           return (
+-                            <button key={h.sectionId} onClick={() => openHit(h.sectionId)} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-hover">
++                            <button key={h.sectionId} onClick={() => void openHit(h.sectionId)} className="block w-full rounded-md px-2 py-1.5 text-left hover:bg-hover">
+                               <div className="flex items-center justify-between gap-2 text-sm font-medium text-fg"><span><span className="font-mono text-accent">{it.num}</span> {titleFor(it.title, mode === "both" ? "en" : mode) || it.title.en || it.title.vi}</span><span className="shrink-0 text-xs text-muted">{t("guide.matches", { n: h.count })}</span></div>
+                               <div className="mt-0.5 line-clamp-2 text-xs text-muted">{h.snippet}</div>
+                             </button>
+@@ -254,12 +374,13 @@ export default function GuidePage() {
+                   </div>
+                 ) : (
+                   <nav aria-label={t("guide.toc")}>
+-                    <button onClick={() => go(INTRO)} aria-current={sectionId === INTRO ? "true" : undefined}
++                    <button onClick={() => void go(INTRO)} aria-current={sectionId === INTRO ? "true" : undefined}
+                       className={`flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${sectionId === INTRO ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>{t("guide.overview")}</button>
+                     {tocGroup("procedure", "guide.procedure")}
+                     {tocGroup("appendix", "guide.reference")}
+                   </nav>
+                 )}
++                </>}
+               </aside>
+ 
+               {/* Nội dung */}
+@@ -278,25 +399,65 @@ export default function GuidePage() {
+                   </div>
+                 )}
+ 
+-                {sectionId === INTRO ? (
+-                  <GuideDoc html={version.intro} mode={mode} project={selected ?? { name: "" }} />
++                {editing && isAdmin && (
++                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-bg-2 px-3 py-2">
++                    <div className="min-w-0 text-sm"><b className="text-fg">{t("guide.ed.editing")}:</b> <span className="text-muted">{editLabel()}</span>
++                      {version.status === "published" && <span className="ml-2 badge badge-warning">{t("guide.ed.liveWarn")}</span>}</div>
++                    <div className="flex items-center gap-2">
++                      <span className={`text-xs ${saveState === "error" ? "text-danger" : saveState === "dirty" ? "text-warning" : "text-muted"}`} role="status" aria-live="polite">{t(`guide.ed.state.${saveState}` as TranslationKey)}</span>
++                      <button className="btn btn-primary btn-sm" disabled={saveState === "saving" || saveState === "idle" || saveState === "saved"} onClick={() => void save()}><Save size={14} /> {t("common.save")}</button>
++                      <button className="btn btn-secondary btn-sm" onClick={() => void endEdit()}>{t("guide.ed.done")}</button>
++                    </div>
++                  </div>
++                )}
++
++                {editing && isAdmin && (isFrame(sectionId) || section) && !secLoading ? (
++                  <RichEditor ref={editorRef} resetKey={`${version.id}/${sectionId}`} mode={mode} pid={selected!.id} actor={actor}
++                    html={sectionId === INTRO ? version.intro : sectionId === FRAME_FOOTER ? version.footer : section?.html ?? ""}
++                    onDirty={() => setSaveState((s) => (s === "saving" ? s : "dirty"))} />
++                ) : sectionId === FRAME_FOOTER ? (
++                  <EmptyState text={t("guide.ed.footerOnlyEdit")} />
++                ) : sectionId === INTRO ? (
++                  <GuideDoc html={version.intro} mode={mode} project={selected ?? { name: "" }} pid={selected?.id} />
+                 ) : secLoading ? <LoadingState /> : secErr ? <ErrorState text={t("guide.loadError")} onRetry={() => setSectionId((s) => s)} /> : section && cur ? (
+                   <section className="guide-doc" style={{ display: "block" }}>
+-                    <GuideSectionBody toc={cur} html={section.html} mode={mode} project={selected ?? { name: "" }} term={term} missing={missingLangs(section.html, mode).map(langName)} t={t} />
++                    <GuideSectionBody toc={cur} html={section.html} mode={mode} project={selected ?? { name: "" }} pid={selected?.id} term={term} missing={missingLangs(section.html, mode).map(langName)} t={t} />
+                   </section>
+                 ) : <EmptyState text={t("guide.empty")} />}
+ 
+-                <GuideDoc html={version.footer} mode={mode} project={selected ?? { name: "" }} className="mt-6" />
++                {!editing && <GuideDoc html={version.footer} mode={mode} project={selected ?? { name: "" }} className="mt-6" pid={selected?.id} />}
+ 
+                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-3">
+-                  <button className="btn btn-secondary btn-sm" disabled={!prev} onClick={() => prev && go(prev)}><ChevronLeft size={15} /> {t("guide.prev")}</button>
+-                  <button className="btn btn-secondary btn-sm" disabled={!next} onClick={() => next && go(next)}>{t("guide.next")} <ChevronRight size={15} /></button>
++                  <button className="btn btn-secondary btn-sm" disabled={!prev} onClick={() => prev && void go(prev)}><ChevronLeft size={15} /> {t("guide.prev")}</button>
++                  <button className="btn btn-secondary btn-sm" disabled={!next} onClick={() => next && void go(next)}>{t("guide.next")} <ChevronRight size={15} /></button>
+                 </div>
+               </main>
+             </div>
+           </>
+         )}
+ 
++      {printJob && selected && guide && version && (
++        <GuidePrint pid={selected.id} project={selected} guide={guide} version={version} mode={mode} isAdmin={isAdmin} job={printJob}
++          onDone={() => setPrintJob(null)} onError={() => { setPrintJob(null); toast("error", t("guide.print.error")); }} />
++      )}
++      {hist && selected && <HistoryModal pid={selected.id} onClose={() => setHist(false)} />}
++      {chooseEdit && version && (
++        <Modal title={t("guide.ed.editPublishedTitle")} onClose={() => setChooseEdit(false)}
++          footer={<button className="btn btn-secondary" onClick={() => setChooseEdit(false)}>{t("common.cancel")}</button>}>
++          <p className="mb-3 text-sm text-muted">{t("guide.ed.editPublishedHint", { v: version.versionNumber })}</p>
++          <div className="flex flex-col gap-2">
++            <button className="btn btn-primary justify-start" onClick={() => { setChooseEdit(false); setNv({ summary: "" }); }}>{t("guide.ed.optNewVersion")}</button>
++            <button className="btn btn-secondary justify-start" onClick={() => { setChooseEdit(false); setEditing(true); }}>{t("guide.ed.optDirect")}</button>
++          </div>
++        </Modal>
++      )}
++      {nv && version && (
++        <Modal title={t("guide.ed.newVersionTitle", { v: version.versionNumber })} onClose={() => setNv(null)}
++          footer={<><button className="btn btn-secondary" onClick={() => setNv(null)}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={doNewVersion}>{t("guide.ed.createVersion")}</button></>}>
++          <p className="mb-3 text-sm text-muted">{t("guide.ed.newVersionHint")}</p>
++          <TextInput label={t("guide.changeSummary")} value={nv.summary} maxLength={300} onChange={(e) => setNv({ summary: e.target.value })} />
++        </Modal>
++      )}
+       {pub && version && (
+         <Modal title={t("guide.publishTitle", { v: version.versionNumber })} onClose={() => setPub(null)}
+           footer={<><button className="btn btn-secondary" onClick={() => setPub(null)}>{t("common.cancel")}</button><button className="btn btn-primary" onClick={doPublish}>{t("guide.publish")}</button></>}>
+diff --git a/src/modules/guide/GuidePrint.tsx b/src/modules/guide/GuidePrint.tsx
+new file mode 100644
+index 0000000..7ce6c9c
+--- /dev/null
++++ b/src/modules/guide/GuidePrint.tsx
+@@ -0,0 +1,97 @@
++import { useEffect, useRef, useState } from "react";
++import { createPortal } from "react-dom";
++import { useT } from "@/app/providers/LanguageProvider";
++import { hydrateAssets } from "./assets";
++import { loadAllSections } from "./data";
++import { GuideDoc } from "./GuideDoc";
++import { GuideSectionBody } from "./GuideSectionBody";
++import { titleFor } from "./logic";
++import type { Guide, GuideMode, GuideSection, GuideVersion, TocItem } from "./types";
++import "./guide-print.css";
++
++/** Chuỗi an toàn để đặt trong content:"..." của CSS */
++export const cssString = (v: string) => v.replace(/[\\"]/g, "\\$&").replace(/[\r\n]+/g, " ").replace(/</g, "\\3C ");
++export interface PrintJob { scope: "all" | "section"; sectionId?: string }
++interface Props { pid: string; project: { name: string }; guide: Guide; version: GuideVersion; mode: GuideMode; isAdmin: boolean; job: PrintJob; onDone: () => void; onError: () => void; /** chỉ dùng khi kiểm thử: nội dung có sẵn, không gọi in */ test?: Record<string, GuideSection> }
++
++/** Tên tệp PDF mặc định (trình duyệt lấy từ document.title): chỉ chữ/số/khoảng trắng/-._ */
++export const pdfFileName = (project: string, guideTitle: string, v: string, section?: string) =>
++  [project, guideTitle, `v${v}`, section].filter(Boolean).join(" - ").replace(/[^\p{L}\p{N} ._-]+/gu, "").replace(/\s+/g, " ").trim().slice(0, 120);
++
++/**
++ * In / lưu PDF bằng trình duyệt (vector, chữ chọn được). Dựng bản in trong #guide-print-root, tải MỌI ảnh và đợi giải mã xong
++ * rồi mới gọi window.print(). Mỗi mục bắt đầu một trang mới; số trang nằm ở chân trang (@page có tên "guide").
++ */
++export function GuidePrint({ pid, project, guide, version, mode, isAdmin, job, onDone, onError, test }: Props) {
++  const { t, lang } = useT();
++  const [secs, setSecs] = useState<Record<string, GuideSection> | null>(null);
++  const host = useRef<HTMLDivElement>(null);
++  const items: TocItem[] = version.toc.filter((i) => i.visible && (job.scope === "all" || i.id === job.sectionId));
++  const fmt = (d?: Date | null) => (d ? d.toLocaleDateString(lang === "vi" ? "vi-VN" : "en-GB", { day: "2-digit", month: "long", year: "numeric" }) : "—");
++  const pubDate = version.publishedAt?.toDate?.() ?? null;
++  const today = new Date();
++
++  useEffect(() => { if (test) { setSecs(test); return; } let live = true; loadAllSections(pid, version.id, isAdmin).then((s) => live && setSecs(s)).catch((e) => { console.warn(e); if (live) onError(); }); return () => { live = false; }; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [pid, version.id]);
++
++  useEffect(() => {
++    if (!secs || !host.current || test) return;
++    let live = true;
++    const prevTitle = document.title;
++    const one = job.scope === "section" ? items[0] : undefined;
++    const cleanup = () => { document.body.classList.remove("guide-printing"); document.title = prevTitle; window.removeEventListener("afterprint", cleanup); if (live) onDone(); };
++    (async () => {
++      await hydrateAssets(host.current!, pid, true).done;
++      try { await document.fonts?.ready; } catch { /* bỏ qua */ }
++      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
++      if (!live) return;
++      document.title = pdfFileName(project.name, titleFor(guide.title, "en") || titleFor(guide.title, "vi"), version.versionNumber, one ? `${one.num} ${titleFor(one.title, "en") || titleFor(one.title, "vi")}` : undefined);
++      document.body.classList.add("guide-printing");
++      window.addEventListener("afterprint", cleanup);
++      window.print();                                  // Chromium chặn tại đây tới khi đóng hộp thoại; trình duyệt khác gọi afterprint sau
++    })();
++    return () => { live = false; document.body.classList.remove("guide-printing"); document.title = prevTitle; window.removeEventListener("afterprint", cleanup); };
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [secs]);
++
++  const ttl = (i: { title: { en: string; vi: string } }) => (mode === "both" ? [i.title.en, i.title.vi].filter(Boolean) : [titleFor(i.title as never, mode) || i.title.en || i.title.vi]);
++  const gTitle = mode === "both" ? [guide.title.en, guide.title.vi] : [titleFor(guide.title, mode)];
++  const runHead = `${project.name} · ${titleFor(guide.title, mode === "vi" ? "vi" : "en")} · v${version.versionNumber}`;
++
++  return createPortal(
++    <div id="guide-print-root" ref={host} className="gp" aria-hidden>
++      <style>{`@page guide { @top-left { content: "${cssString(runHead)}"; font: 8pt/1.2 Arial, Helvetica, sans-serif; color: #555; vertical-align: bottom; padding-bottom: 3mm; } }`}</style>
++      {job.scope === "all" && (
++        <>
++          <section className="gp-cover">
++            <div className="gp-cover-kicker">{project.name}</div>
++            <h1>{gTitle.map((x, k) => <span key={k} className={k ? "gp-sub" : ""}>{x}</span>)}</h1>
++            <dl>
++              <div><dt>{t("guide.version")}</dt><dd>{version.versionNumber}{version.status !== "published" ? ` (${t(`guide.status.${version.status}` as never)})` : ""}</dd></div>
++              <div><dt>{t("guide.published")}</dt><dd>{fmt(pubDate)}</dd></div>
++              <div><dt>{t("guide.print.printedOn")}</dt><dd>{fmt(today)}</dd></div>
++            </dl>
++          </section>
++          <section className="gp-toc">
++            <h2>{t("guide.toc")}</h2>
++            <ol>
++              {items.map((i) => (
++                <li key={i.id} className={i.parent ? "gp-child" : ""}><span className="gp-num">{i.num}</span><span>{ttl(i).map((x, k) => <span key={k} className={k ? "gp-sub" : "gp-main"}>{x}</span>)}</span></li>
++              ))}
++            </ol>
++            <p className="gp-note">{t("guide.print.tocNote")}</p>
++          </section>
++        </>
++      )}
++      {secs && job.scope === "all" && version.intro && (
++        <section className="gp-sec"><GuideDoc html={version.intro} mode={mode} project={project} /></section>
++      )}
++      {secs && items.map((i) => (
++        <section key={i.id} className="gp-sec" id={`gp-${i.id}`}>
++          <GuideSectionBody toc={i} html={secs[i.id]?.html ?? ""} mode={mode} project={project} term="" missing={[]} t={t} />
++        </section>
++      ))}
++      {secs && version.footer && <div className="gp-foot"><GuideDoc html={version.footer} mode={mode} project={project} /></div>}
++    </div>,
++    document.body,
++  );
++}
+diff --git a/src/modules/guide/GuideSectionBody.tsx b/src/modules/guide/GuideSectionBody.tsx
+index 4112b94..bdae71e 100644
+--- a/src/modules/guide/GuideSectionBody.tsx
++++ b/src/modules/guide/GuideSectionBody.tsx
+@@ -8,7 +8,7 @@ export function Notice({ children }: { children: ReactNode }) {
+ }
+ 
+ /** Tiêu đề mục (số + EN/VI) rồi nội dung; cảnh báo rõ khi thiếu nội dung của ngôn ngữ đang xem. */
+-export function GuideSectionBody({ toc, html, mode, project, term, missing, t }: { toc: TocItem; html: string; mode: GuideMode; project: { name: string }; term: string; missing: string[]; t: ReturnType<typeof useT>["t"] }) {
++export function GuideSectionBody({ toc, html, mode, project, pid, term, missing, t }: { toc: TocItem; html: string; mode: GuideMode; project: { name: string }; pid?: string; term: string; missing: string[]; t: ReturnType<typeof useT>["t"] }) {
+   const titleLangs: ("en" | "vi")[] = mode === "both" ? ["en", "vi"] : [mode];
+   return (
+     <div className={`guide-doc mode-${mode}`}>
+@@ -19,7 +19,7 @@ export function GuideSectionBody({ toc, html, mode, project, term, missing, t }:
+         </div>
+       </div>
+       {missing.length > 0 && <Notice>{t("guide.missingLang", { lang: missing.join(", ") })}</Notice>}
+-      <GuideDoc html={html} mode={mode} project={project} term={term} />
++      <GuideDoc html={html} mode={mode} project={project} term={term} pid={pid} />
+     </div>
+   );
+ }
+diff --git a/src/modules/guide/HistoryModal.tsx b/src/modules/guide/HistoryModal.tsx
+new file mode 100644
+index 0000000..45fa489
+--- /dev/null
++++ b/src/modules/guide/HistoryModal.tsx
+@@ -0,0 +1,36 @@
++import { useEffect, useState } from "react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { ErrorState, LoadingState } from "@/components/ui/Display";
++import { Modal } from "@/components/ui/Modal";
++import type { TranslationKey } from "@/i18n";
++import { loadHistory } from "./data";
++import type { HistoryEntry } from "./types";
++
++/** Lịch sử chỉnh sửa của hướng dẫn (chỉ Admin; đọc theo yêu cầu khi mở hộp thoại, tối đa 100 dòng mới nhất). */
++export function HistoryModal({ pid, onClose }: { pid: string; onClose: () => void }) {
++  const { t, lang } = useT();
++  const [rows, setRows] = useState<HistoryEntry[] | null>(null);
++  const [err, setErr] = useState(false);
++  const [n, setN] = useState(0);
++  useEffect(() => { let live = true; setErr(false); setRows(null); loadHistory(pid).then((r) => live && setRows(r)).catch((e) => { console.warn(e); if (live) setErr(true); }); return () => { live = false; }; }, [pid, n]);
++  const when = (e: HistoryEntry) => (e.at?.toDate ? e.at.toDate().toLocaleString(lang === "vi" ? "vi-VN" : "en-GB") : "—");
++  const known = ["section", "toc", "frame", "add", "delete", "version", "delete-version", "publish", "archive", "create"];
++  return (
++    <Modal title={t("guide.hist.title")} onClose={onClose} footer={<button className="btn btn-secondary" onClick={onClose}>{t("common.close")}</button>}>
++      {err ? <ErrorState text={t("guide.loadError")} onRetry={() => setN((x) => x + 1)} /> : !rows ? <LoadingState /> : rows.length === 0 ? <p className="text-sm text-muted">{t("guide.hist.empty")}</p> : (
++        <ul className="divide-y divide-line text-sm">
++          {rows.map((r) => (
++            <li key={r.id} className="py-2">
++              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
++                <b className="text-fg">{known.includes(r.action) ? t(`guide.hist.${r.action}` as TranslationKey) : r.action}</b>
++                <span className="font-mono text-xs text-muted">v{r.versionNumber}</span>
++                <span className="text-xs text-muted">{when(r)} · {r.by?.name}</span>
++              </div>
++              {r.label && <div className="truncate text-xs text-muted">{r.label}</div>}
++            </li>
++          ))}
++        </ul>
++      )}
++    </Modal>
++  );
++}
+diff --git a/src/modules/guide/RichEditor.tsx b/src/modules/guide/RichEditor.tsx
+new file mode 100644
+index 0000000..10df5be
+--- /dev/null
++++ b/src/modules/guide/RichEditor.tsx
+@@ -0,0 +1,260 @@
++import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
++import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, Bold, Code2, Eraser, Image as ImageIcon, Info, Italic, Link2, List, ListOrdered, Sigma, Table2, Trash2, Underline } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { useFeedback } from "@/app/providers/FeedbackProvider";
++import { compressImage, ImageTooBigError } from "@/core/images";
++import type { Actor } from "@/core/activity";
++import { hydrateAssets } from "./assets";
++import { uploadAsset } from "./data";
++import { sanitizeGuideHtml } from "./sanitize";
++import { cleanPasted, safeUrl, serializeEditor } from "./serialize";
++import * as tb from "./tableOps";
++import type { GuideMode } from "./types";
++import "./guide.css";
++
++export interface EditorHandle { getHtml: () => string }
++interface Props { resetKey: string; html: string; mode: GuideMode; pid: string; actor: Actor; onDirty: () => void }
++type Cell = HTMLTableCellElement;
++
++const BTN = "btn btn-secondary btn-sm !px-2";
++const keep = (e: React.MouseEvent) => e.preventDefault();      // giữ vùng chọn khi bấm nút công cụ
++const MAX_RAW = 30 * 1024 * 1024;
++
++/** Trình soạn thảo: vùng contentEditable + thanh công cụ. Nội dung là HTML song ngữ (khối class="en"/"vi") nên KHÔNG dùng bộ soạn theo schema (sẽ làm mất sơ đồ SVG và các khối tùy biến). */
++export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ resetKey, html, mode, pid, actor, onDirty }, handle) {
++  const { t } = useT();
++  const { toast, confirm } = useFeedback();
++  const root = useRef<HTMLDivElement>(null);
++  const range = useRef<Range | null>(null);
++  const fileRef = useRef<HTMLInputElement>(null);
++  const replaceRef = useRef<HTMLInputElement>(null);
++  const [src, setSrc] = useState<string | null>(null);              // != null: chế độ mã HTML
++  const [cell, setCell] = useState<Cell | null>(null);
++  const [fig, setFig] = useState<HTMLElement | null>(null);
++  const [link, setLink] = useState<string | null>(null);
++  const [tbl, setTbl] = useState<{ r: number; c: number } | null>(null);
++  const [busy, setBusy] = useState<string | null>(null);
++
++  const getHtml = useCallback(() => (src !== null ? sanitizeGuideHtml(src) : root.current ? serializeEditor(root.current) : ""), [src]);
++  useImperativeHandle(handle, () => ({ getHtml }), [getHtml]);
++
++  // Nạp nội dung khi đổi mục (không nạp lại mỗi lần gõ để không mất con trỏ)
++  useEffect(() => {
++    if (!root.current) return;
++    root.current.innerHTML = sanitizeGuideHtml(html);
++    setSrc(null); setCell(null); setFig(null);
++    const h = hydrateAssets(root.current, pid, false);
++    return h.stop;
++    // eslint-disable-next-line react-hooks/exhaustive-deps
++  }, [resetKey]);
++
++  // Theo dõi vùng chọn: ô bảng / hình đang chọn
++  useEffect(() => {
++    const on = () => {
++      const s = document.getSelection();
++      if (!s || !s.rangeCount || !root.current || !root.current.contains(s.anchorNode)) return;
++      range.current = s.getRangeAt(0).cloneRange();
++      const el = (s.anchorNode instanceof Element ? s.anchorNode : s.anchorNode?.parentElement) ?? null;
++      setCell((el?.closest("td,th") as Cell | null) ?? null);
++      const f = el?.closest("figure") as HTMLElement | null;
++      if (f) setFig(f);
++    };
++    document.addEventListener("selectionchange", on);
++    return () => document.removeEventListener("selectionchange", on);
++  }, []);
++  useEffect(() => { root.current?.querySelectorAll("figure.g-sel").forEach((f) => { if (f !== fig) f.classList.remove("g-sel"); }); fig?.classList.add("g-sel"); }, [fig]);
++
++  const dirty = () => onDirty();
++  const restore = () => {
++    root.current?.focus();
++    const s = document.getSelection();
++    if (range.current && s) { s.removeAllRanges(); s.addRange(range.current); }
++    else if (root.current && s) { const r = document.createRange(); r.selectNodeContents(root.current); r.collapse(false); s.removeAllRanges(); s.addRange(r); }
++  };
++  const exec = (cmd: string, arg?: string) => { restore(); document.execCommand(cmd, false, arg); dirty(); };
++  const insert = (h: string) => { restore(); document.execCommand("insertHTML", false, h); dirty(); };
++
++  // Đổi kiểu khối nhưng giữ class en/vi của khối cũ
++  const setBlock = (tag: "p" | "h3" | "h4") => {
++    restore();
++    const s = document.getSelection(); const el = (s?.anchorNode instanceof Element ? s.anchorNode : s?.anchorNode?.parentElement) ?? null;
++    const blk = el?.closest("p,h2,h3,h4,div.en,div.vi,div") as HTMLElement | null;
++    const cls = blk && blk !== root.current ? blk.className : "";
++    document.execCommand("formatBlock", false, tag);
++    if (cls) { const s2 = document.getSelection(); const e2 = (s2?.anchorNode instanceof Element ? s2.anchorNode : s2?.anchorNode?.parentElement) ?? null; const nb = e2?.closest(tag) as HTMLElement | null; if (nb && !nb.className) nb.className = cls; }
++    dirty();
++  };
++
++  const callout = (kind: "warn" | "info") =>
++    insert(`<div class="callout${kind === "info" ? " info" : ""}"><span class="mark">${kind === "info" ? "i" : "!"}</span><div><span class="en">${t("guide.ed.sampleEn")}</span><span class="vi">${t("guide.ed.sampleVi")}</span></div></div><p><br></p>`);
++
++  const tableOp = (fn: (c: Cell) => boolean | void) => { if (!cell) return; const ok = fn(cell); if (ok !== false) { dirty(); setCell(null); } };
++
++  // ---- Ảnh ----
++  const addImages = async (files: File[], opts: { replace?: HTMLImageElement } = {}) => {
++    const imgs = files.filter((f) => /^image\/(png|jpe?g|webp|gif|bmp)$/i.test(f.type));
++    if (!imgs.length) { toast("error", t("guide.ed.imgType")); return; }
++    const figures: string[] = [];
++    for (let i = 0; i < imgs.length; i++) {
++      const f = imgs[i];
++      if (f.size > MAX_RAW) { toast("error", t("guide.ed.imgHuge", { name: f.name })); continue; }
++      setBusy(t("guide.ed.uploading", { i: i + 1, n: imgs.length }));
++      try {
++        const dataUrl = await compressImage(f, { maxWidth: 1800, maxHeight: 1800, type: "image/jpeg", quality: 0.85, maxBytes: 650_000 });
++        const dim = await new Promise<{ w: number; h: number }>((res, rej) => { const im = new Image(); im.onload = () => res({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = rej; im.src = dataUrl; });
++        const a = await uploadAsset(pid, { dataUrl, fileName: f.name.slice(0, 120), fileType: "image/jpeg", width: dim.w, height: dim.h, bytes: Math.ceil(((dataUrl.length - dataUrl.indexOf(",") - 1) * 3) / 4) }, actor);
++        if (opts.replace) { opts.replace.setAttribute("data-asset", a.id); opts.replace.src = a.dataUrl; opts.replace.dataset.ready = "1"; dirty(); }
++        else figures.push(`<figure style="width:100%"><img data-asset="${a.id}" alt="${f.name.replace(/[^\w .-]/g, "").slice(0, 80)}"><figcaption><span class="en">${t("guide.ed.captionEn")}</span><span class="vi">${t("guide.ed.captionVi")}</span></figcaption></figure>`);
++      } catch (e) {
++        console.warn(e);
++        toast("error", e instanceof ImageTooBigError ? t("guide.ed.imgTooBig", { name: f.name }) : t("guide.ed.imgFail", { name: f.name }));
++      }
++    }
++    setBusy(null);
++    if (!figures.length) return;
++    insert(figures.length > 1 ? `<div class="img-grid">${figures.join("").replace(/width:100%/g, "width:auto")}</div><p><br></p>` : `${figures[0]}<p><br></p>`);
++    if (root.current) hydrateAssets(root.current, pid, true);          // ảnh mới chèn: gán src ngay (đã có trong bộ nhớ đệm)
++  };
++
++  const figImg = fig?.querySelector("img") as HTMLImageElement | null;
++  const setWidth = (w: string) => { if (!fig) return; fig.style.width = w; dirty(); };
++  const setFigAlign = (a: "left" | "center" | "right") => { if (!fig) return; fig.style.marginLeft = a === "left" ? "0" : "auto"; fig.style.marginRight = a === "right" ? "0" : "auto"; dirty(); };
++  const groupNext = () => {
++    if (!fig) return;
++    const next = fig.nextElementSibling;
++    if (fig.parentElement?.classList.contains("img-grid")) { // tách nhóm
++      const g = fig.parentElement; const kids = Array.from(g.children); kids.forEach((k) => { (k as HTMLElement).style.width = "100%"; g.before(k); }); g.remove(); dirty(); return;
++    }
++    if (!next || next.tagName !== "FIGURE") { toast("info", t("guide.ed.noNextFig")); return; }
++    const g = document.createElement("div"); g.className = "img-grid"; fig.before(g); [fig, next].forEach((f) => { (f as HTMLElement).style.width = "auto"; g.appendChild(f); }); dirty();
++  };
++  const delFig = async () => {
++    if (!fig || !(await confirm({ message: t("guide.ed.delFigConfirm"), danger: true, confirmLabel: t("common.delete") }))) return;
++    const g = fig.parentElement; fig.remove(); if (g?.classList.contains("img-grid") && !g.children.length) g.remove(); setFig(null); dirty();
++  };
++
++  const onClick = (e: React.MouseEvent) => {
++    const el = e.target as HTMLElement;
++    const f = el.closest("figure") as HTMLElement | null;
++    setFig(f);
++    if (el.tagName === "IMG") { const r = document.createRange(); r.selectNode(el); const s = document.getSelection(); s?.removeAllRanges(); s?.addRange(r); }
++  };
++  const onPaste = (e: React.ClipboardEvent) => {
++    const files = Array.from(e.clipboardData.files);
++    if (files.length) { e.preventDefault(); void addImages(files); return; }
++    const h = e.clipboardData.getData("text/html");
++    if (h) { e.preventDefault(); document.execCommand("insertHTML", false, cleanPasted(h)); dirty(); }
++  };
++  const onDrop = (e: React.DragEvent) => {
++    if (e.dataTransfer.files.length) { e.preventDefault(); void addImages(Array.from(e.dataTransfer.files)); }
++  };
++
++  const toggleSrc = () => {
++    if (src === null) { setSrc(getHtml()); return; }
++    if (root.current) { root.current.innerHTML = sanitizeGuideHtml(src); hydrateAssets(root.current, pid, false); }
++    setSrc(null); setCell(null); setFig(null); dirty();
++  };
++  const addLink = () => {
++    const u = safeUrl(link ?? ""); if (!u) { toast("error", t("guide.ed.badUrl")); return; }
++    exec("createLink", u); setLink(null);
++  };
++
++  const Btn = ({ title, onClick: oc, children, active, disabled }: { title: string; onClick: () => void; children: React.ReactNode; active?: boolean; disabled?: boolean }) => (
++    <button type="button" className={`${BTN} ${active ? "!bg-accent-soft !text-accent" : ""}`} title={title} aria-label={title} onMouseDown={keep} onClick={oc} disabled={disabled}>{children}</button>
++  );
++  const Sep = () => <span className="mx-1 h-5 w-px self-center bg-line" aria-hidden />;
++
++  return (
++    <div className="flex min-w-0 flex-col gap-2">
++      <div className="sticky top-0 z-10 flex flex-col gap-1 rounded-md border border-line bg-card p-1.5" role="toolbar" aria-label={t("guide.ed.toolbar")}>
++        <div className="flex flex-wrap items-center gap-1">
++          <Btn title={t("guide.ed.bold")} onClick={() => exec("bold")}><Bold size={15} /></Btn>
++          <Btn title={t("guide.ed.italic")} onClick={() => exec("italic")}><Italic size={15} /></Btn>
++          <Btn title={t("guide.ed.underline")} onClick={() => exec("underline")}><Underline size={15} /></Btn>
++          <Btn title={t("guide.ed.sub")} onClick={() => exec("subscript")}><span className="text-xs">x₂</span></Btn>
++          <Btn title={t("guide.ed.sup")} onClick={() => exec("superscript")}><span className="text-xs">x²</span></Btn>
++          <Sep />
++          <Btn title={t("guide.ed.h3")} onClick={() => setBlock("h3")}><span className="text-xs font-bold">H3</span></Btn>
++          <Btn title={t("guide.ed.h4")} onClick={() => setBlock("h4")}><span className="text-xs font-bold">H4</span></Btn>
++          <Btn title={t("guide.ed.para")} onClick={() => setBlock("p")}><span className="text-xs">¶</span></Btn>
++          <Btn title={t("guide.ed.ul")} onClick={() => exec("insertUnorderedList")}><List size={15} /></Btn>
++          <Btn title={t("guide.ed.ol")} onClick={() => exec("insertOrderedList")}><ListOrdered size={15} /></Btn>
++          <Btn title={t("guide.ed.link")} onClick={() => setLink(link === null ? "https://" : null)} active={link !== null}><Link2 size={15} /></Btn>
++          <Btn title={t("guide.ed.clear")} onClick={() => exec("removeFormat")}><Eraser size={15} /></Btn>
++          <Sep />
++          <Btn title={t("guide.ed.pair")} onClick={() => insert(`<p class="en">${t("guide.ed.sampleEn")}</p><p class="vi">${t("guide.ed.sampleVi")}</p>`)}><span className="font-mono text-[11px]">EN|VI</span></Btn>
++          <Btn title={t("guide.ed.warn")} onClick={() => callout("warn")}><AlertTriangle size={15} /></Btn>
++          <Btn title={t("guide.ed.infoBox")} onClick={() => callout("info")}><Info size={15} /></Btn>
++          <Btn title={t("guide.ed.formula")} onClick={() => insert(`<div class="formula-box">TCR (%) = L<sub>core</sub> / L<sub>run</sub> × 100</div><p><br></p>`)}><Sigma size={15} /></Btn>
++          <Btn title={t("guide.ed.table")} onClick={() => setTbl(tbl ? null : { r: 3, c: 3 })} active={!!tbl}><Table2 size={15} /></Btn>
++          <Btn title={t("guide.ed.image")} onClick={() => fileRef.current?.click()} disabled={!!busy}><ImageIcon size={15} /></Btn>
++          <Sep />
++          <Btn title={t("guide.ed.source")} onClick={toggleSrc} active={src !== null}><Code2 size={15} /></Btn>
++          {busy && <span className="ml-2 text-xs text-muted" role="status">{busy}</span>}
++        </div>
++
++        {link !== null && (
++          <div className="flex items-center gap-2">
++            <input className="ctl !py-1" aria-label="URL" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addLink(); } }} />
++            <button type="button" className="btn btn-primary btn-sm" onMouseDown={keep} onClick={addLink}>{t("guide.ed.apply")}</button>
++          </div>
++        )}
++        {tbl && (
++          <div className="flex flex-wrap items-center gap-2 text-sm">
++            <label>{t("guide.ed.rows")} <input type="number" min={1} max={40} className="ctl !w-16 !py-1" value={tbl.r} onChange={(e) => setTbl({ ...tbl, r: +e.target.value })} /></label>
++            <label>{t("guide.ed.cols")} <input type="number" min={1} max={12} className="ctl !w-16 !py-1" value={tbl.c} onChange={(e) => setTbl({ ...tbl, c: +e.target.value })} /></label>
++            <button type="button" className="btn btn-primary btn-sm" onMouseDown={keep} onClick={() => { insert(`${tb.buildTableHtml(tbl.r, tbl.c)}<p><br></p>`); setTbl(null); }}>{t("guide.ed.insertTable")}</button>
++          </div>
++        )}
++        {cell && src === null && (
++          <div className="flex flex-wrap items-center gap-1 border-t border-line pt-1" role="toolbar" aria-label={t("guide.ed.tableTools")}>
++            <span className="mr-1 text-xs text-muted">{t("guide.ed.tableTools")}:</span>
++            <Btn title={t("guide.ed.rowAbove")} onClick={() => tableOp((c) => tb.insertRow(c, false))}>↑+{t("guide.ed.rowShort")}</Btn>
++            <Btn title={t("guide.ed.rowBelow")} onClick={() => tableOp((c) => tb.insertRow(c, true))}>↓+{t("guide.ed.rowShort")}</Btn>
++            <Btn title={t("guide.ed.rowDel")} onClick={() => tableOp(tb.deleteRow)}>−{t("guide.ed.rowShort")}</Btn>
++            <Btn title={t("guide.ed.colLeft")} onClick={() => tableOp((c) => tb.insertCol(c, false))}>←+{t("guide.ed.colShort")}</Btn>
++            <Btn title={t("guide.ed.colRight")} onClick={() => tableOp((c) => tb.insertCol(c, true))}>→+{t("guide.ed.colShort")}</Btn>
++            <Btn title={t("guide.ed.colDel")} onClick={() => tableOp(tb.deleteCol)}>−{t("guide.ed.colShort")}</Btn>
++            <Sep />
++            <Btn title={t("guide.ed.mergeRight")} onClick={() => tableOp(tb.mergeRight)}>⇥</Btn>
++            <Btn title={t("guide.ed.mergeDown")} onClick={() => tableOp(tb.mergeDown)}>⤓</Btn>
++            <Btn title={t("guide.ed.split")} onClick={() => tableOp(tb.splitCell)}>⊟</Btn>
++            <Btn title={t("guide.ed.headRow")} onClick={() => tableOp(tb.toggleHeaderRow)}>TH</Btn>
++            <Sep />
++            <Btn title={t("guide.ed.alignL")} onClick={() => tableOp((c) => tb.setAlign(c, "col", "left"))}><AlignLeft size={14} /></Btn>
++            <Btn title={t("guide.ed.alignC")} onClick={() => tableOp((c) => tb.setAlign(c, "col", "center"))}><AlignCenter size={14} /></Btn>
++            <Btn title={t("guide.ed.alignR")} onClick={() => tableOp((c) => tb.setAlign(c, "col", "right"))}><AlignRight size={14} /></Btn>
++            <Sep />
++            <Btn title={t("guide.ed.tableDel")} onClick={async () => { const tab = cell.closest("table"); if (tab && (await confirm({ message: t("guide.ed.tableDelConfirm"), danger: true, confirmLabel: t("common.delete") }))) { tab.remove(); setCell(null); dirty(); } }}><Trash2 size={14} /></Btn>
++          </div>
++        )}
++        {fig && src === null && figImg && (
++          <div className="flex flex-wrap items-center gap-1 border-t border-line pt-1" role="toolbar" aria-label={t("guide.ed.figTools")}>
++            <span className="mr-1 text-xs text-muted">{t("guide.ed.figTools")}:</span>
++            {["25%", "50%", "75%", "100%"].map((w) => <Btn key={w} title={`${t("guide.ed.width")} ${w}`} onClick={() => setWidth(w)} active={fig.style.width === w}><span className="text-xs">{w}</span></Btn>)}
++            <Btn title={t("guide.ed.alignL")} onClick={() => setFigAlign("left")}><AlignLeft size={14} /></Btn>
++            <Btn title={t("guide.ed.alignC")} onClick={() => setFigAlign("center")}><AlignCenter size={14} /></Btn>
++            <Btn title={t("guide.ed.alignR")} onClick={() => setFigAlign("right")}><AlignRight size={14} /></Btn>
++            <Btn title={t("guide.ed.grid")} onClick={groupNext}><span className="text-xs">▦</span></Btn>
++            <Btn title={t("guide.ed.replaceImg")} onClick={() => replaceRef.current?.click()}><span className="text-xs">⟳</span></Btn>
++            <input className="ctl !w-56 !py-1" aria-label={t("guide.ed.alt")} placeholder={t("guide.ed.alt")} defaultValue={figImg.getAttribute("alt") ?? ""} key={figImg.getAttribute("data-asset") ?? "x"}
++              onChange={(e) => { figImg.setAttribute("alt", e.target.value.slice(0, 200)); dirty(); }} />
++            <Btn title={t("common.delete")} onClick={delFig}><Trash2 size={14} /></Btn>
++          </div>
++        )}
++      </div>
++
++      <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ""; if (f.length) void addImages(f); }} />
++      <input ref={replaceRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f && figImg) void addImages([f], { replace: figImg }); }} />
++
++      {src !== null && (
++        <textarea className="ctl min-h-[420px] font-mono text-xs" spellCheck={false} aria-label={t("guide.ed.source")} value={src} onChange={(e) => { setSrc(e.target.value); dirty(); }} />
++      )}
++      <div className={`guide-doc g-editor mode-${mode} ${src !== null ? "hidden" : ""}`}>
++        <div ref={root} contentEditable suppressContentEditableWarning spellCheck className="g-editor-area min-h-[320px] outline-none" role="textbox" aria-multiline="true" aria-label={t("guide.ed.area")}
++          onInput={dirty} onClick={onClick} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} />
++      </div>
++      <p className="text-xs text-muted">{t("guide.ed.tokenHint")}</p>
++    </div>
++  );
++});
+diff --git a/src/modules/guide/SectionManager.tsx b/src/modules/guide/SectionManager.tsx
+new file mode 100644
+index 0000000..d2eed49
+--- /dev/null
++++ b/src/modules/guide/SectionManager.tsx
+@@ -0,0 +1,106 @@
++import { useState } from "react";
++import { ArrowDown, ArrowUp, Eye, EyeOff, GripVertical, Pencil, Plus, Trash2 } from "lucide-react";
++import { useT } from "@/app/providers/LanguageProvider";
++import { TextInput } from "@/components/ui/Form";
++import { Modal } from "@/components/ui/Modal";
++import { titleFor } from "./logic";
++import { moveItem, stepItem } from "./tocOps";
++import type { GuideMode, TocItem } from "./types";
++
++export const FRAME_INTRO = "intro";
++export const FRAME_FOOTER = "footer";
++
++interface Props {
++  toc: TocItem[]; current: string; mode: GuideMode; busy: boolean;
++  onSelect: (id: string) => void;
++  onToc: (toc: TocItem[], label: string) => void;
++  onAdd: (kind: TocItem["kind"], parent?: string) => void;
++  onDelete: (id: string) => void;
++}
++
++/** Quản lý mục lục cho Admin: kéo-thả (hoặc nút ▲▼), đổi tên EN/VI, số mục, ẩn/hiện, thêm mục/phụ lục/mục con, xóa. */
++export function SectionManager({ toc, current, mode, busy, onSelect, onToc, onAdd, onDelete }: Props) {
++  const { t } = useT();
++  const [drag, setDrag] = useState<string | null>(null);
++  const [over, setOver] = useState<{ id: string; where: "before" | "after" } | null>(null);
++  const [edit, setEdit] = useState<{ id: string; num: string; en: string; vi: string } | null>(null);
++  const top = toc.find((i) => i.id === current && !i.parent) ?? toc.find((i) => i.id === (toc.find((x) => x.id === current)?.parent));
++  const label = (i: TocItem) => titleFor(i.title, mode === "both" ? "en" : mode) || i.title.en || i.title.vi || "—";
++
++  const drop = (targetId: string, where: "before" | "after") => {
++    const a = toc.find((i) => i.id === drag), b = toc.find((i) => i.id === targetId);
++    setDrag(null); setOver(null);
++    if (!a || !b || a.id === b.id || a.kind !== b.kind || a.parent !== b.parent) return;   // chỉ đổi chỗ cùng loại và cùng cấp (cùng cha)
++    const next = moveItem(toc, a.id, b.id, where);
++    if (next !== toc) onToc(next, `${a.num} ${label(a)}`);
++  };
++  const saveEdit = () => {
++    if (!edit) return;
++    const it = toc.find((i) => i.id === edit.id); if (!it) return;
++    onToc(toc.map((i) => (i.id === edit.id ? { ...i, num: edit.num.trim().slice(0, 8), title: { en: edit.en.trim(), vi: edit.vi.trim() } } : i)), `${edit.num} ${edit.en || edit.vi}`);
++    setEdit(null);
++  };
++  const frame = (id: string, text: string) => (
++    <button onClick={() => onSelect(id)} aria-current={current === id ? "true" : undefined}
++      className={`flex w-full items-center rounded-md px-2 py-1.5 text-left text-sm ${current === id ? "bg-accent-soft text-accent" : "text-fg hover:bg-hover"}`}>{text}</button>
++  );
++
++  const group = (kind: TocItem["kind"], head: string) => (
++    <div key={kind}>
++      <div className="mb-1 mt-3 flex items-center justify-between">
++        <span className="font-mono text-[11px] tracking-widest text-muted">{head}</span>
++        <button className="btn btn-ghost btn-sm !px-1.5" disabled={busy} onClick={() => onAdd(kind)} title={t(kind === "procedure" ? "guide.ed.addSection" : "guide.ed.addAppendix")} aria-label={t(kind === "procedure" ? "guide.ed.addSection" : "guide.ed.addAppendix")}><Plus size={14} /></button>
++      </div>
++      {toc.filter((i) => i.kind === kind).map((i) => {
++        const same = toc.filter((x) => x.kind === kind && !!x.parent === !!i.parent && x.parent === i.parent);
++        const pos = same.findIndex((x) => x.id === i.id);
++        const mark = over?.id === i.id ? (over.where === "before" ? "border-t-2 border-t-accent" : "border-b-2 border-b-accent") : "";
++        return (
++          <div key={i.id} draggable={!busy}
++            onDragStart={(e) => { setDrag(i.id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", i.id); }}
++            onDragEnd={() => { setDrag(null); setOver(null); }}
++            onDragOver={(e) => { if (!drag) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); setOver({ id: i.id, where: e.clientY < r.top + r.height / 2 ? "before" : "after" }); }}
++            onDrop={(e) => { e.preventDefault(); if (over) drop(i.id, over.where); }}
++            className={`group flex items-start gap-1 rounded-md ${i.parent ? "ml-5" : ""} ${drag === i.id ? "opacity-40" : ""} ${mark} ${current === i.id ? "bg-accent-soft" : "hover:bg-hover"}`}>
++            <span className="mt-1.5 cursor-grab text-muted" aria-hidden><GripVertical size={14} /></span>
++            <button className="flex min-w-0 flex-1 items-start gap-2 py-1.5 text-left text-sm" onClick={() => onSelect(i.id)} aria-current={current === i.id ? "true" : undefined}>
++              <span className="shrink-0 font-mono text-accent">{i.num}</span>
++              <span className={`min-w-0 ${current === i.id ? "text-accent" : "text-fg"} ${i.visible ? "" : "opacity-50"}`}>{label(i)}</span>
++            </button>
++            <div className="flex shrink-0 items-center opacity-70 group-hover:opacity-100 group-focus-within:opacity-100">
++              <button className="btn btn-ghost btn-sm !px-1" disabled={busy || pos === 0} onClick={() => onToc(stepItem(toc, i.id, -1), label(i))} title={t("guide.ed.up")} aria-label={t("guide.ed.up")}><ArrowUp size={13} /></button>
++              <button className="btn btn-ghost btn-sm !px-1" disabled={busy || pos === same.length - 1} onClick={() => onToc(stepItem(toc, i.id, 1), label(i))} title={t("guide.ed.down")} aria-label={t("guide.ed.down")}><ArrowDown size={13} /></button>
++              <button className="btn btn-ghost btn-sm !px-1" disabled={busy} onClick={() => onToc(toc.map((x) => (x.id === i.id ? { ...x, visible: !x.visible } : x)), label(i))} title={t(i.visible ? "guide.ed.hide" : "guide.ed.show")} aria-label={t(i.visible ? "guide.ed.hide" : "guide.ed.show")}>{i.visible ? <Eye size={13} /> : <EyeOff size={13} />}</button>
++              <button className="btn btn-ghost btn-sm !px-1" disabled={busy} onClick={() => setEdit({ id: i.id, num: i.num, en: i.title.en, vi: i.title.vi })} title={t("guide.ed.rename")} aria-label={t("guide.ed.rename")}><Pencil size={13} /></button>
++              <button className="btn btn-ghost btn-sm !px-1 text-danger" disabled={busy} onClick={() => onDelete(i.id)} title={t("common.delete")} aria-label={t("common.delete")}><Trash2 size={13} /></button>
++            </div>
++          </div>
++        );
++      })}
++    </div>
++  );
++
++  return (
++    <nav aria-label={t("guide.toc")}>
++      {frame(FRAME_INTRO, t("guide.overview"))}
++      {group("procedure", t("guide.procedure"))}
++      {group("appendix", t("guide.reference"))}
++      <div className="mt-2 flex flex-wrap gap-1">
++        <button className="btn btn-secondary btn-sm" disabled={busy || !top} onClick={() => top && onAdd(top.kind, top.id)}>+ {t("guide.ed.addSub")}</button>
++      </div>
++      <div className="mt-3 border-t border-line pt-2">{frame(FRAME_FOOTER, t("guide.ed.footerEdit"))}</div>
++
++      {edit && (
++        <Modal title={t("guide.ed.rename")} onClose={() => setEdit(null)}
++          footer={<><button className="btn btn-secondary" onClick={() => setEdit(null)}>{t("common.cancel")}</button><button className="btn btn-primary" disabled={!edit.en.trim() && !edit.vi.trim()} onClick={saveEdit}>{t("common.save")}</button></>}>
++          <div className="flex flex-col gap-3">
++            <TextInput label={t("guide.ed.num")} value={edit.num} maxLength={8} onChange={(e) => setEdit({ ...edit, num: e.target.value })} />
++            <TextInput label={t("guide.ed.titleEn")} value={edit.en} maxLength={160} onChange={(e) => setEdit({ ...edit, en: e.target.value })} />
++            <TextInput label={t("guide.ed.titleVi")} value={edit.vi} maxLength={160} onChange={(e) => setEdit({ ...edit, vi: e.target.value })} />
++            <p className="text-xs text-muted">{t("guide.ed.renameHint")}</p>
++          </div>
++        </Modal>
++      )}
++    </nav>
++  );
++}
+diff --git a/src/modules/guide/assets.ts b/src/modules/guide/assets.ts
+new file mode 100644
+index 0000000..71f22ed
+--- /dev/null
++++ b/src/modules/guide/assets.ts
+@@ -0,0 +1,27 @@
++import { loadAsset } from "./data";
++
++/**
++ * Gán src cho các ảnh <img data-asset="id"> trong một vùng nội dung.
++ * Mặc định chỉ tải ảnh khi sắp cuộn tới (IntersectionObserver) để không đọc mọi ảnh cùng lúc; eager = tải hết (khi in/xuất PDF).
++ * Trả về hàm hủy và (với eager) một Promise hoàn tất khi mọi ảnh đã giải mã xong.
++ */
++export function hydrateAssets(root: HTMLElement, pid: string, eager = false): { stop: () => void; done: Promise<void> } {
++  const imgs = Array.from(root.querySelectorAll<HTMLImageElement>("img[data-asset]:not([data-ready])"));
++  const fill = async (img: HTMLImageElement) => {
++    if (img.dataset.ready || img.dataset.loading) return;
++    img.dataset.loading = "1";
++    try {
++      const a = await loadAsset(pid, img.dataset.asset ?? "");
++      if (a) { img.src = a.dataUrl; if (!img.getAttribute("width")) img.setAttribute("width", String(a.width)); if (!img.getAttribute("height")) img.setAttribute("height", String(a.height)); img.dataset.ready = "1"; }
++      else { img.classList.add("g-img-missing"); img.dataset.ready = "missing"; }
++    } catch { img.classList.add("g-img-missing"); }
++    finally { delete img.dataset.loading; }
++  };
++  if (eager || typeof IntersectionObserver === "undefined") {
++    const done = Promise.all(imgs.map(async (i) => { await fill(i); try { await i.decode(); } catch { /* ảnh lỗi: bỏ qua */ } })).then(() => undefined);
++    return { stop: () => undefined, done };
++  }
++  const io = new IntersectionObserver((entries) => entries.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); void fill(e.target as HTMLImageElement); } }), { rootMargin: "300px" });
++  imgs.forEach((i) => io.observe(i));
++  return { stop: () => io.disconnect(), done: Promise.resolve() };
++}
+diff --git a/src/modules/guide/data.ts b/src/modules/guide/data.ts
+index d7509b1..440cd71 100644
+--- a/src/modules/guide/data.ts
++++ b/src/modules/guide/data.ts
+@@ -1,8 +1,8 @@
+-import { collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
++import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
+ import { db } from "@/lib/firebase";
+ import { logActivity, type Actor } from "@/core/activity";
+ import { nextVersionNumber } from "./logic";
+-import type { Guide, GuideSection, GuideVersion } from "./types";
++import type { Bi, Guide, GuideAsset, GuideSection, GuideVersion, HistoryEntry, TocItem } from "./types";
+ 
+ /**
+  * Cấu trúc (nằm dưới dự án CÓ SẴN, không tạo bộ sưu tập dự án thứ hai):
+@@ -98,8 +98,123 @@ export async function createGuideFromTemplate(pid: string, projectName: string,
+   await batch.commit();
+   clearGuideCache(pid);
+   await logActivity(pid, actor, "created", "guide", `${projectName} · v1.0`);
++  await addHistory(pid, { id: vid, versionNumber: "1.0" }, actor, "create", projectName);
+ }
+ 
++// =====================  CHỈNH SỬA (chỉ Admin; Rules cũng chặn phía máy chủ)  =====================
++const stamp = (a: Actor) => ({ updatedBy: who(a), updatedAt: serverTimestamp() });
++const assetsCol = (pid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "assets");
++const historyCol = (pid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "history");
++
++/** Ghi nhật ký chỉnh sửa (chỉ thêm). Lỗi ghi nhật ký không làm hỏng thao tác chính. */
++export async function addHistory(pid: string, v: Pick<GuideVersion, "id" | "versionNumber">, actor: Actor, action: string, label: string): Promise<void> {
++  try { await addDoc(historyCol(pid), { versionId: v.id, versionNumber: v.versionNumber, action, label: label.slice(0, 200), by: who(actor), at: serverTimestamp() }); } catch { /* bỏ qua */ }
++}
++export async function loadHistory(pid: string, max = 100): Promise<HistoryEntry[]> {
++  const snap = await getDocs(query(historyCol(pid), orderBy("at", "desc"), limit(max)));
++  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<HistoryEntry, "id">) }));
++}
++
++/** Lưu nội dung một mục. Bản đã xuất bản sửa trực tiếp thì thay đổi có hiệu lực ngay (được ghi nhật ký). */
++export async function saveSection(pid: string, v: GuideVersion, sid: string, html: string, actor: Actor, title: string): Promise<void> {
++  await updateDoc(doc(sectionsCol(pid, v.id), sid), { html, ...stamp(actor) });
++  const hit = sectionCache.get(key(pid, v.id, sid));
++  sectionCache.set(key(pid, v.id, sid), { id: sid, html, published: hit?.published ?? v.status === "published" });
++  await updateDoc(doc(versionsCol(pid), v.id), stamp(actor));
++  await addHistory(pid, v, actor, "section", title);
++}
++
++/** Lưu mục lục (thứ tự, tên EN/VI, số mục, hiện/ẩn, mục con). */
++export async function saveToc(pid: string, v: GuideVersion, toc: TocItem[], actor: Actor, label = "toc"): Promise<void> {
++  await updateDoc(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
++  await addHistory(pid, v, actor, "toc", label);
++}
++
++/** Lưu phần mở đầu/chân trang và ghi chú phiên bản. */
++export async function saveFrame(pid: string, v: GuideVersion, patch: { intro?: string; footer?: string; changeSummary?: string }, actor: Actor): Promise<void> {
++  await updateDoc(doc(versionsCol(pid), v.id), { ...patch, ...stamp(actor) });
++  await addHistory(pid, v, actor, "frame", Object.keys(patch).join(", "));
++}
++
++/** Thêm một mục mới (mục lục + tài liệu nội dung trong cùng một lô). */
++export async function addSection(pid: string, v: GuideVersion, toc: TocItem[], item: TocItem, html: string, actor: Actor): Promise<void> {
++  const b = writeBatch(db);
++  b.set(doc(sectionsCol(pid, v.id), item.id), { html, published: v.status === "published", ...stamp(actor) });
++  b.update(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
++  await b.commit();
++  sectionCache.set(key(pid, v.id, item.id), { id: item.id, html, published: v.status === "published" });
++  await addHistory(pid, v, actor, "add", `${item.num} ${item.title.en || item.title.vi}`);
++}
++
++/** Xóa các mục (kèm mục con) khỏi phiên bản. */
++export async function deleteSections(pid: string, v: GuideVersion, toc: TocItem[], ids: string[], actor: Actor, label: string): Promise<void> {
++  const b = writeBatch(db);
++  ids.forEach((id) => b.delete(doc(sectionsCol(pid, v.id), id)));
++  b.update(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
++  await b.commit();
++  ids.forEach((id) => sectionCache.delete(key(pid, v.id, id)));
++  await addHistory(pid, v, actor, "delete", label);
++}
++
++/** Tạo phiên bản nháp mới bằng cách sao chép toàn bộ phiên bản nguồn (bản đã xuất bản giữ nguyên cho tới khi xuất bản bản mới). */
++export async function createNewVersion(pid: string, guide: Guide, source: GuideVersion, existingNumbers: string[], summary: string, actor: Actor): Promise<GuideVersion> {
++  const sections = await loadAllSections(pid, source.id, true);
++  const vref = doc(versionsCol(pid));                                  // id tự sinh, không trùng
++  const entries = source.toc.map((t) => [t.id, sections[t.id]?.html ?? ""] as const);
++  for (let i = 0; i < entries.length; i += 25) {                       // chia lô để không vượt giới hạn kích thước một yêu cầu
++    const b = writeBatch(db);
++    entries.slice(i, i + 25).forEach(([sid, html]) => b.set(doc(sectionsCol(pid, vref.id), sid), { html, published: false, ...stamp(actor) }));
++    await b.commit();
++  }
++  const number = nextVersionNumber(existingNumbers);
++  const b = writeBatch(db);
++  b.set(vref, {
++    versionNumber: number, status: "draft", changeSummary: summary.trim(), toc: source.toc, intro: source.intro, footer: source.footer,
++    reviewFlags: source.reviewFlags ?? [], reviewNote: source.reviewNote ?? { en: "", vi: "" },
++    createdBy: who(actor), createdAt: serverTimestamp(), ...stamp(actor),
++  });
++  b.update(guideRef(pid), { latestVersionId: vref.id, ...stamp(actor) });
++  await b.commit();
++  clearGuideCache(pid);
++  const created = { ...source, id: vref.id, versionNumber: number, status: "draft" as const, changeSummary: summary.trim() };
++  await addHistory(pid, created, actor, "version", `v${number} ← v${source.versionNumber}`);
++  return created;
++}
++
++/** Xóa một bản nháp (không xóa được bản đã xuất bản/lưu trữ). */
++export async function deleteDraftVersion(pid: string, guide: Guide, v: GuideVersion, actor: Actor): Promise<void> {
++  if (v.status !== "draft") throw new Error("not-draft");
++  const secs = await getDocs(sectionsCol(pid, v.id));
++  for (let i = 0; i < secs.docs.length; i += 400) { const b = writeBatch(db); secs.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
++  await deleteDoc(doc(versionsCol(pid), v.id));
++  if (guide.latestVersionId === v.id) await updateDoc(guideRef(pid), { latestVersionId: guide.publishedVersionId ?? "", ...stamp(actor) });
++  clearGuideCache(pid);
++  await addHistory(pid, v, actor, "delete-version", `v${v.versionNumber}`);
++}
++
++// ---- Ảnh: nén ở trình duyệt, lưu dataURL trong Firestore (mỗi ảnh một tài liệu < 1 MiB); nội dung chỉ giữ data-asset="id" ----
++const assetCache = new Map<string, GuideAsset>();
++export async function uploadAsset(pid: string, a: Omit<GuideAsset, "id" | "uploadedBy" | "uploadedAt">, actor: Actor): Promise<GuideAsset> {
++  const ref = doc(assetsCol(pid));
++  await setDoc(ref, { ...a, uploadedBy: who(actor), uploadedAt: serverTimestamp() });
++  const full: GuideAsset = { ...a, id: ref.id };
++  assetCache.set(`${pid}/${ref.id}`, full);
++  return full;
++}
++export async function loadAsset(pid: string, id: string): Promise<GuideAsset | null> {
++  const k = `${pid}/${id}`, hit = assetCache.get(k);
++  if (hit) return hit;
++  try {
++    const s = await getDoc(doc(assetsCol(pid), id));
++    if (!s.exists()) return null;
++    const v = { id: s.id, ...(s.data() as Omit<GuideAsset, "id">) };
++    assetCache.set(k, v); return v;
++  } catch (e) { if (isDenied(e)) return null; throw e; }
++}
++export async function deleteAsset(pid: string, id: string): Promise<void> { await deleteDoc(doc(assetsCol(pid), id)); assetCache.delete(`${pid}/${id}`); }
++/** Mọi id ảnh còn được dùng trong các mục (để dọn ảnh mồ côi). */
++export const assetIdsIn = (html: string): string[] => Array.from(html.matchAll(/data-asset="([^"]+)"/g), (m) => m[1]);
++
+ /** Admin: xuất bản một phiên bản (bản đã xuất bản trước đó chuyển sang "lưu trữ" nhưng vẫn xem được như phiên bản cũ). */
+ export async function publishVersion(pid: string, guide: Guide, version: GuideVersion, summary: string, actor: Actor, projectName: string): Promise<void> {
+   const batch = writeBatch(db);
+@@ -115,13 +230,15 @@ export async function publishVersion(pid: string, guide: Guide, version: GuideVe
+   await batch.commit();
+   clearGuideCache(pid);
+   await logActivity(pid, actor, "updated", "guide", `${projectName} · v${version.versionNumber} published`);
++  await addHistory(pid, version, actor, "publish", summary.trim() || projectName);
+ }
+ 
+ /** Admin: lưu trữ cả hướng dẫn — người dùng thường không còn thấy (Rules chặn đọc khi hasPublished = false). */
+-export async function archiveGuide(pid: string, actor: Actor, projectName: string): Promise<void> {
++export async function archiveGuide(pid: string, guide: Guide, actor: Actor, projectName: string): Promise<void> {
+   await writeBatch(db).update(guideRef(pid), { hasPublished: false, archived: true, updatedBy: who(actor), updatedAt: serverTimestamp() }).commit();
+   clearGuideCache(pid);
+   await logActivity(pid, actor, "updated", "guide", `${projectName} · archived`);
++  await addHistory(pid, { id: guide.latestVersionId ?? "", versionNumber: "" }, actor, "archive", projectName);
+ }
+ 
+ /** Dùng khi xóa dự án: xóa toàn bộ guides/versions/sections của dự án đó. */
+@@ -134,9 +251,12 @@ export async function deleteGuideTree(pid: string): Promise<void> {
+     const versions = await getDocs(collection(g.ref, "versions"));
+     for (const v of versions.docs) await del((await getDocs(collection(v.ref, "sections"))).docs);
+     await del(versions.docs);
++    await del((await getDocs(collection(g.ref, "assets"))).docs);
++    await del((await getDocs(collection(g.ref, "history"))).docs);
+   }
+   await del(guides.docs);
+   clearGuideCache(pid);
+ }
+ 
+ export { nextVersionNumber };
++export type { Bi };
+diff --git a/src/modules/guide/guide-print.css b/src/modules/guide/guide-print.css
+new file mode 100644
+index 0000000..70022ef
+--- /dev/null
++++ b/src/modules/guide/guide-print.css
+@@ -0,0 +1,43 @@
++/* In / PDF hướng dẫn. @page có TÊN ("guide") nên không ảnh hưởng tới in báo cáo ngày (@page { margin: 0 } ở design-system). */
++#guide-print-root{display:none;}
++@page guide{
++  size:A4; margin:20mm 15mm 18mm 15mm;
++  @bottom-center{content:counter(page) " / " counter(pages); font:8.5pt/1 Arial,Helvetica,sans-serif; color:#555;}
++}
++@media print{
++  body.guide-printing{background:#fff !important;}
++  body.guide-printing > #root{display:none !important;}
++  body.guide-printing #guide-print-root{display:block; visibility:visible !important; page:guide; position:static !important; width:auto !important; color:#111; background:#fff;
++    --c-bg:#fff; --c-card:#fff; --c-bg-2:#f4f3ee; --c-border:#cfcbbd; --c-text:#111; --c-text-2:#4b4b46; --c-accent:#1d4d7a; font-size:10pt;}
++  body.guide-printing #guide-print-root *{visibility:visible !important;}
++  #guide-print-root .guide-doc{font-size:10pt; line-height:1.5;}
++  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:Georgia,'Times New Roman',serif;}
++  #guide-print-root .gp-cover-kicker{font:600 12pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#1d4d7a; margin-bottom:8mm;}
++  #guide-print-root .gp-cover h1{font-size:30pt; line-height:1.15; margin:0 0 14mm; font-weight:600;}
++  #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:18pt; font-style:italic; font-weight:400; color:#444; margin-top:3mm;}
++  #guide-print-root .gp-cover dl{display:grid; grid-template-columns:repeat(3,auto); justify-content:start; gap:0 14mm; margin:0; font-family:Arial,Helvetica,sans-serif;}
++  #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:#666;}
++  #guide-print-root .gp-cover dd{margin:1mm 0 0; font-size:11pt; font-weight:600;}
++  #guide-print-root .gp-toc{break-after:page;}
++  #guide-print-root .gp-toc h2{font:600 18pt Georgia,serif; margin:0 0 6mm;}
++  #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0;}
++  #guide-print-root .gp-toc li{display:flex; gap:4mm; padding:1.6mm 0; border-bottom:.3pt dotted #aaa; break-inside:avoid; font-size:10.5pt;}
++  #guide-print-root .gp-toc li.gp-child{padding-left:9mm; font-size:10pt;}
++  #guide-print-root .gp-num{flex:none; width:10mm; font-family:ui-monospace,Menlo,Consolas,monospace; color:#1d4d7a; font-weight:600;}
++  #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:#555; font-size:9pt;}
++  #guide-print-root .gp-note{margin-top:6mm; font:8pt Arial,sans-serif; color:#777;}
++  #guide-print-root .gp-sec{break-before:page;}
++  #guide-print-root .gp-sec:first-of-type{break-before:auto;}
++  #guide-print-root .gp-foot{margin-top:8mm;}
++  /* Không cắt giữa khối nhỏ; bảng dài được ngắt theo hàng và lặp hàng tiêu đề */
++  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.card,svg,tr,.step-head,img){break-inside:avoid;}
++  #guide-print-root :is(h2,h3,h4,.step-head,figcaption){break-after:avoid;}
++  #guide-print-root thead{display:table-header-group;}
++  #guide-print-root table{width:100%; font-size:8.8pt;}
++  #guide-print-root figure{margin:3mm auto; max-width:100%;}
++  #guide-print-root figure img{max-width:100%; height:auto; max-height:210mm; object-fit:contain; border-radius:0;}
++  #guide-print-root .img-grid{break-inside:avoid;}
++  #guide-print-root svg{max-width:100%; height:auto;}
++  #guide-print-root a{color:inherit; text-decoration:none;}
++  #guide-print-root{-webkit-print-color-adjust:exact; print-color-adjust:exact;}
++}
+diff --git a/src/modules/guide/guide.css b/src/modules/guide/guide.css
+index 6ae83a3..422fdec 100644
+--- a/src/modules/guide/guide.css
++++ b/src/modules/guide/guide.css
+@@ -152,3 +152,22 @@
+ }
+ /* Chữ Việt có dấu trong thẻ đơn cách (mono): dùng font thường để không vỡ dấu khi máy thiếu font mono tiếng Việt */
+ .guide-doc .tag.vi, .guide-doc .run-title .vi, .guide-doc .chip .vi, .guide-doc .plate-kicker .vi, .guide-doc th .vi{font-family:var(--sans); letter-spacing:0;}
++
++/* ---- Thành phần do Admin thêm bằng trình soạn thảo (dùng được ngoài .plate) ---- */
++.guide-doc .formula-box{background:var(--c-card, #fff); border:1px solid var(--line, #cfc7ac); border-radius:8px; padding:.8rem 1rem; font-family:var(--mono); font-size:.9rem; margin:.7rem 0; overflow-x:auto;}
++.guide-doc .note-box{border:1px solid var(--line, #cfc7ac); border-radius:8px; padding:.7rem 1rem; font-size:.85rem; margin:.7rem 0;}
++.guide-doc figure{margin:1rem auto; max-width:100%;}
++.guide-doc figure img{display:block; width:100%; height:auto; border-radius:6px; margin:0 auto; background:rgba(128,128,128,.12); min-height:40px;}
++.guide-doc figcaption{font-size:.8rem; color:var(--text-dim); text-align:center; margin-top:.35rem;}
++.guide-doc .img-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:.8rem; margin:1rem 0; align-items:start;}
++.guide-doc .img-grid figure{width:auto !important; margin:0;}
++.guide-doc img.g-img-missing{min-height:80px; outline:1px dashed var(--warn, #c15a41);}
++.guide-doc figure.g-sel{outline:2px solid var(--c-accent, #4f8cff); outline-offset:3px;}
++.guide-doc h3, .guide-doc h4{margin:1rem 0 .4rem;}
++.guide-doc ul, .guide-doc ol{padding-left:1.4rem; margin:.4rem 0;}
++.guide-doc ul{list-style:disc;} .guide-doc ol{list-style:decimal;}
++.guide-doc a{color:var(--c-accent, #4f8cff); text-decoration:underline;}
++.guide-doc .g-editor-area{padding:.5rem .25rem;}
++.guide-doc .g-editor-area td, .guide-doc .g-editor-area th{border:1px dashed rgba(128,128,128,.45); padding:.3rem .5rem; min-width:2.5rem;}
++.guide-doc .g-editor-area:focus-visible{outline:none;}
++.guide-doc .g-editor-area figcaption:empty::before{content:"…"; opacity:.5;}
+diff --git a/src/modules/guide/print.test.ts b/src/modules/guide/print.test.ts
+new file mode 100644
+index 0000000..ea03c25
+--- /dev/null
++++ b/src/modules/guide/print.test.ts
+@@ -0,0 +1,13 @@
++import { describe, expect, it } from "vitest";
++import { cssString, pdfFileName } from "./GuidePrint";
++
++describe("in / PDF", () => {
++  it("tên tệp PDF bỏ ký tự không an toàn, giữ chữ có dấu", () => {
++    expect(pdfFileName("Sân bay: Techo/Demo?", "Hướng dẫn", "1.0")).toBe("Sân bay TechoDemo - Hướng dẫn - v1.0");
++    expect(pdfFileName("A", "B", "2.1", "3 Lõi đá").endsWith("v2.1 - 3 Lõi đá")).toBe(true);
++    expect(pdfFileName("x".repeat(300), "B", "1").length).toBeLessThanOrEqual(120);
++  });
++  it("cssString thoát dấu nháy, gạch chéo, xuống dòng và thẻ", () => {
++    expect(cssString('a"b\\c\nd</style>')).toBe('a\\"b\\\\c d\\3C /style>');
++  });
++});
+diff --git a/src/modules/guide/sanitize.test.ts b/src/modules/guide/sanitize.test.ts
+new file mode 100644
+index 0000000..3bb3964
+--- /dev/null
++++ b/src/modules/guide/sanitize.test.ts
+@@ -0,0 +1,19 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from "vitest";
++import { sanitizeGuideHtml as s } from "./sanitize";
++
++describe("sanitizeGuideHtml", () => {
++  it("chặn script, sự kiện, iframe, javascript:", () => {
++    const out = s(`<p onclick="x()">a</p><script>alert(1)</script><iframe src="x"></iframe><a href="javascript:alert(1)">l</a>`);
++    expect(out).not.toMatch(/script|onclick|iframe|javascript:/i); expect(out).toContain("<p>a</p>");
++  });
++  it("giữ SVG, bảng, figure và data-asset", () => {
++    const out = s(`<svg viewBox="0 0 10 10"><rect width="5" height="5" fill="red"/></svg><table><tr><td colspan="2" style="text-align:right">x</td></tr></table><figure><img data-asset="abc" alt="a"><figcaption><span class="en">c</span></figcaption></figure>`);
++    expect(out).toContain("<rect"); expect(out).toContain('colspan="2"'); expect(out).toContain('data-asset="abc"'); expect(out).toContain("<figcaption>");
++  });
++  it("bỏ ảnh ngoài, giữ ảnh data:image", () => {
++    expect(s(`<img src="https://evil.example/p.gif">`)).not.toContain("evil");
++    expect(s(`<img src="data:image/png;base64,AAAA">`)).toContain("data:image/png");
++    expect(s(`<img src="data:image/svg+xml;base64,AAAA">`)).not.toContain("svg+xml");
++  });
++});
+diff --git a/src/modules/guide/sanitize.ts b/src/modules/guide/sanitize.ts
+index 21277b6..deeea0d 100644
+--- a/src/modules/guide/sanitize.ts
++++ b/src/modules/guide/sanitize.ts
+@@ -1,14 +1,28 @@
+ import DOMPurify from "dompurify";
+ 
++/** Ảnh trong hướng dẫn chỉ được tham chiếu bằng data-asset (id tài liệu assets) hoặc data:image; chặn ảnh ngoài để không bị theo dõi/rò rỉ. */
++let hooked = false;
++function ensureHook() {
++  if (hooked) return; hooked = true;
++  DOMPurify.addHook("afterSanitizeAttributes", (node) => {
++    if (node.nodeName === "IMG") {
++      const src = node.getAttribute("src");
++      if (src && !/^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)) node.removeAttribute("src");
++    }
++  });
++}
++
+ /**
+  * Làm sạch HTML của hướng dẫn trước khi hiển thị (nội dung do Admin soạn và lưu trong Firestore):
+- * giữ HTML + SVG nội tuyến (sơ đồ kỹ thuật), class/style; chặn script, sự kiện on*, iframe, form, liên kết javascript:.
++ * giữ HTML + SVG nội tuyến (sơ đồ kỹ thuật), bảng, figure, class/style; chặn script, sự kiện on*, iframe, form, liên kết javascript:.
+  */
+ export function sanitizeGuideHtml(html: string): string {
++  ensureHook();
+   return DOMPurify.sanitize(html, {
+     USE_PROFILES: { html: true, svg: true, svgFilters: false },
+     FORBID_TAGS: ["script", "iframe", "object", "embed", "form", "input", "button", "style", "link", "meta", "foreignObject"],
+     FORBID_ATTR: ["srcdoc", "formaction"],
++    ADD_ATTR: ["data-asset", "data-w", "target"],
+     ALLOW_DATA_ATTR: false,
+   });
+ }
+diff --git a/src/modules/guide/serialize.test.ts b/src/modules/guide/serialize.test.ts
+new file mode 100644
+index 0000000..34f94d1
+--- /dev/null
++++ b/src/modules/guide/serialize.test.ts
+@@ -0,0 +1,24 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from "vitest";
++import { cleanPasted, safeUrl, serializeEditor } from "./serialize";
++
++const root = (h: string) => { const d = document.createElement("div"); d.innerHTML = h; return d; };
++describe("serializeEditor", () => {
++  it("bỏ src/dataURL của ảnh data-asset và các lớp chỉ dùng khi soạn", () => {
++    const out = serializeEditor(root(`<figure class="g-sel" style="width:50%"><img data-asset="a1" src="data:image/png;base64,AAAA" data-ready="1" width="10" class="g-img-missing"><figcaption contenteditable="true">x</figcaption></figure>`));
++    expect(out).toContain('data-asset="a1"'); expect(out).not.toMatch(/base64|data-ready|g-sel|g-img-missing|contenteditable|width="10"/); expect(out).toContain("width:50%"); expect(out).not.toContain('class=""');
++  });
++  it("bỏ mark tìm kiếm, thêm rel cho liên kết, vẫn chặn script", () => {
++    const out = serializeEditor(root(`<p>a <mark class="g-hit">b</mark> <a href="https://x.org">l</a><script>1</script></p>`));
++    expect(out).toBe('<p>a b <a href="https://x.org" target="_blank" rel="noopener noreferrer">l</a></p>');
++  });
++});
++describe("dán và liên kết", () => {
++  it("cleanPasted bỏ định dạng lạ và ảnh ngoài, giữ bảng", () => {
++    const out = cleanPasted(`<p style="color:red" class="MsoNormal">a</p><table><tr><td colspan="2" style="x:y">c</td></tr></table><img src="data:image/png;base64,AAAA">`);
++    expect(out).not.toMatch(/style|MsoNormal|<img/); expect(out).toContain('colspan="2"');
++  });
++  it("safeUrl", () => {
++    expect(safeUrl("https://a.com")).toBe("https://a.com"); expect(safeUrl("a.com/x")).toBe("https://a.com/x"); expect(safeUrl("javascript:alert(1)")).toBeNull(); expect(safeUrl("data:text/html,x")).toBeNull();
++  });
++});
+diff --git a/src/modules/guide/serialize.ts b/src/modules/guide/serialize.ts
+new file mode 100644
+index 0000000..d6adf51
+--- /dev/null
++++ b/src/modules/guide/serialize.ts
+@@ -0,0 +1,28 @@
++import { sanitizeGuideHtml } from "./sanitize";
++
++/** Chuyển nội dung đang soạn thành HTML để lưu: bỏ phần chỉ dùng khi soạn (src ảnh nạp từ assets, lớp chọn, mark tìm kiếm) rồi làm sạch. */
++export function serializeEditor(root: HTMLElement): string {
++  const c = root.cloneNode(true) as HTMLElement;
++  c.querySelectorAll("[contenteditable]").forEach((e) => e.removeAttribute("contenteditable"));
++  c.querySelectorAll("img[data-asset]").forEach((i) => { ["src", "data-ready", "data-loading", "width", "height"].forEach((a) => i.removeAttribute(a)); i.classList.remove("g-img-missing", "g-sel"); });
++  c.querySelectorAll(".g-sel").forEach((e) => { e.classList.remove("g-sel"); if (!e.getAttribute("class")) e.removeAttribute("class"); });
++  c.querySelectorAll("img.g-img-missing").forEach((i) => i.classList.remove("g-img-missing"));
++  c.querySelectorAll("[class]").forEach((e) => { if (!e.getAttribute("class")?.trim()) e.removeAttribute("class"); });
++  c.querySelectorAll("mark.g-hit").forEach((m) => m.replaceWith(document.createTextNode(m.textContent ?? "")));
++  c.querySelectorAll("a[href]").forEach((a) => { a.setAttribute("target", "_blank"); a.setAttribute("rel", "noopener noreferrer"); });
++  return sanitizeGuideHtml(c.innerHTML).trim();
++}
++
++/** Làm sạch HTML dán từ nơi khác (Word, web): giữ cấu trúc, bỏ style/class/id để không kéo theo định dạng lạ. */
++export function cleanPasted(html: string): string {
++  const doc = new DOMParser().parseFromString(sanitizeGuideHtml(html), "text/html");
++  doc.body.querySelectorAll("*").forEach((e) => { ["style", "class", "id", "align", "width", "height", "bgcolor"].forEach((a) => { if (!(a === "width" && e.tagName === "IMG")) e.removeAttribute(a); }); });
++  doc.body.querySelectorAll("img").forEach((i) => { if (!i.getAttribute("data-asset")) i.remove(); });
++  return doc.body.innerHTML;
++}
++
++/** Chỉ cho phép liên kết http(s), mailto, và neo nội bộ. */
++export const safeUrl = (u: string): string | null => {
++  const v = u.trim();
++  return /^(https?:\/\/|mailto:|#)/i.test(v) ? v : /^[\w.-]+\.[a-z]{2,}(\/|$)/i.test(v) ? `https://${v}` : null;
++};
+diff --git a/src/modules/guide/tableOps.test.ts b/src/modules/guide/tableOps.test.ts
+new file mode 100644
+index 0000000..9ca5cdf
+--- /dev/null
++++ b/src/modules/guide/tableOps.test.ts
+@@ -0,0 +1,54 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from "vitest";
++import { buildGrid, buildTableHtml, deleteCol, deleteRow, insertCol, insertRow, mergeDown, mergeRight, setAlign, splitCell, toggleHeaderRow } from "./tableOps";
++
++const mk = (html: string) => { document.body.innerHTML = html; return document.querySelector("table") as HTMLTableElement; };
++const txt = (t: HTMLTableElement) => Array.from(t.rows).map((r) => Array.from(r.cells).map((c) => c.textContent!.replace(/\u200b/g, "")).join("|"));
++const cellAt = (t: HTMLTableElement, r: number, c: number) => buildGrid(t).grid[r][c]!;
++const T3 = () => mk("<table><tr><th>A</th><th>B</th><th>C</th></tr><tr><td>1</td><td>2</td><td>3</td></tr><tr><td>4</td><td>5</td><td>6</td></tr></table>");
++
++describe("thao tác bảng", () => {
++  it("tạo bảng mới có tiêu đề và cặp EN/VI", () => {
++    const t = mk(buildTableHtml(3, 2)); expect(t.rows.length).toBe(3); expect(t.rows[0].cells[0].tagName).toBe("TH"); expect(t.querySelectorAll(".en").length).toBe(6); expect(t.querySelectorAll(".vi").length).toBe(6);
++    expect(mk(buildTableHtml(99, 99)).rows.length).toBe(40);
++  });
++  it("thêm hàng trước/sau", () => {
++    const t = T3(); insertRow(cellAt(t, 1, 1), true); expect(txt(t)).toEqual(["A|B|C", "1|2|3", "||", "4|5|6"]);
++    insertRow(cellAt(t, 0, 0), false); expect(t.rows.length).toBe(5); expect(t.rows[0].cells.length).toBe(3);
++  });
++  it("thêm cột trái/phải", () => {
++    const t = T3(); insertCol(cellAt(t, 0, 1), true); expect(txt(t)).toEqual(["A|B||C", "1|2||3", "4|5||6"]); expect(t.rows[0].cells[2].tagName).toBe("TH");
++    insertCol(cellAt(t, 1, 0), false); expect(txt(t)[1]).toBe("|1|2||3");
++  });
++  it("xóa hàng và cột; không xóa ô cuối cùng", () => {
++    const t = T3(); deleteRow(cellAt(t, 1, 0)); expect(txt(t)).toEqual(["A|B|C", "4|5|6"]);
++    deleteCol(cellAt(t, 0, 1)); expect(txt(t)).toEqual(["A|C", "4|6"]);
++    const one = mk("<table><tr><td>x</td></tr></table>"); expect(deleteRow(one.rows[0].cells[0])).toBe(false); expect(deleteCol(one.rows[0].cells[0])).toBe(false);
++  });
++  it("gộp ô sang phải và xuống dưới, gộp nội dung", () => {
++    const t = T3(); expect(mergeRight(cellAt(t, 1, 0))).toBe(true); expect(txt(t)[1]).toBe("1 2|3"); expect(cellAt(t, 1, 0).colSpan).toBe(2);
++    expect(mergeDown(cellAt(t, 1, 0))).toBe(false);                    // ô dưới không cùng colspan
++    const u = T3(); mergeDown(cellAt(u, 1, 2)); expect(txt(u)).toEqual(["A|B|C", "1|2|3 6", "4|5"]); expect(cellAt(u, 1, 2).rowSpan).toBe(2);
++    expect(mergeRight(cellAt(u, 1, 2))).toBe(false);                   // hết bảng
++  });
++  it("tách ô đã gộp trả lại đủ ô", () => {
++    const t = T3(); mergeRight(cellAt(t, 1, 0)); splitCell(cellAt(t, 1, 0)); expect(t.rows[1].cells.length).toBe(3);
++    const u = T3(); mergeDown(cellAt(u, 1, 1)); splitCell(cellAt(u, 1, 1)); expect(u.rows[2].cells.length).toBe(3); expect(buildGrid(u).grid[2][1]!.textContent!.replace(/\u200b/g, "")).toBe("");
++    expect(splitCell(cellAt(T3(), 0, 0))).toBe(false);
++  });
++  it("xóa hàng/cột đi qua ô gộp không làm vỡ lưới", () => {
++    const t = T3(); mergeDown(cellAt(t, 1, 0));   // ô "1 4" phủ hàng 1-2
++    deleteRow(cellAt(t, 1, 1)); expect(t.rows.length).toBe(2); expect(cellAt(t, 1, 0).textContent!.replace(/\u200b/g, "")).toContain("1");
++    const g = buildGrid(t); expect(g.grid.every((r) => r.every(Boolean))).toBe(true);
++    const u = T3(); mergeRight(cellAt(u, 1, 0)); deleteCol(cellAt(u, 1, 1)); expect(buildGrid(u).grid.every((r) => r.length === 2 && r.every(Boolean))).toBe(true);
++  });
++  it("thêm hàng/cột qua ô gộp thì kéo dài ô gộp", () => {
++    const t = T3(); mergeDown(cellAt(t, 1, 0)); insertRow(cellAt(t, 1, 1), true); expect(cellAt(t, 1, 0).rowSpan).toBe(3);
++    const u = T3(); mergeRight(cellAt(u, 1, 0)); insertCol(cellAt(u, 0, 0), true); expect(cellAt(u, 1, 0).colSpan).toBe(3);
++  });
++  it("canh lề ô / cột và đổi hàng tiêu đề", () => {
++    const t = T3(); setAlign(cellAt(t, 1, 1), "col", "right"); expect(t.rows[2].cells[1].style.textAlign).toBe("right"); expect(t.rows[0].cells[1].style.textAlign).toBe("right"); expect(t.rows[1].cells[0].style.textAlign).toBe("");
++    setAlign(cellAt(t, 1, 0), "cell", "center"); expect(t.rows[1].cells[0].style.textAlign).toBe("center");
++    toggleHeaderRow(cellAt(t, 1, 0)); expect(Array.from(t.rows[1].cells).every((c) => c.tagName === "TH")).toBe(true); toggleHeaderRow(cellAt(t, 1, 0)); expect(t.rows[1].cells[0].tagName).toBe("TD");
++  });
++});
+diff --git a/src/modules/guide/tableOps.ts b/src/modules/guide/tableOps.ts
+new file mode 100644
+index 0000000..475a666
+--- /dev/null
++++ b/src/modules/guide/tableOps.ts
+@@ -0,0 +1,162 @@
++/**
++ * Thao tác bảng cho trình soạn thảo (DOM thuần, có kiểm thử bằng jsdom): thêm/xóa hàng và cột, gộp/tách ô, canh lề, đổi hàng tiêu đề.
++ * Mọi hàm hiểu colspan/rowspan thông qua "lưới" (ô nào phủ vị trí nào).
++ */
++type Cell = HTMLTableCellElement;
++export interface Grid { grid: (Cell | null)[][]; rows: HTMLTableRowElement[]; origin: Map<Cell, { r: number; c: number }> }
++
++export function buildGrid(table: HTMLTableElement): Grid {
++  const rows = Array.from(table.rows);
++  const grid: (Cell | null)[][] = rows.map(() => []);
++  const origin = new Map<Cell, { r: number; c: number }>();
++  rows.forEach((tr, r) => {
++    let c = 0;
++    for (const cell of Array.from(tr.cells)) {
++      while (grid[r][c]) c++;
++      origin.set(cell, { r, c });
++      for (let dr = 0; dr < cell.rowSpan; dr++) for (let dc = 0; dc < cell.colSpan; dc++) { if (grid[r + dr]) grid[r + dr][c + dc] = cell; }
++      c += cell.colSpan;
++    }
++  });
++  return { grid, rows, origin };
++}
++const tableOf = (cell: Cell) => cell.closest("table") as HTMLTableElement;
++const BLANK = "&#8203;"; // ký tự rộng 0: để con trỏ đặt được vào ô trống
++const pairHtml = (txt = "") => `<span class="en">${txt || BLANK}</span><span class="vi vi-inline">${BLANK}</span>`;
++function makeCell(doc: Document, header: boolean, like?: Cell): Cell {
++  const c = doc.createElement(header ? "th" : "td");
++  c.innerHTML = like && /class="[^"]*\ben\b/.test(like.innerHTML) ? pairHtml() : BLANK;
++  const a = like?.style.textAlign; if (a) c.style.textAlign = a;
++  return c;
++}
++const width = (g: Grid) => Math.max(0, ...g.grid.map((r) => r.length));
++
++export function insertRow(cell: Cell, after: boolean): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table), pos = g.origin.get(cell)!;
++  const at = after ? pos.r + cell.rowSpan : pos.r;                      // chỉ số hàng mới
++  const ref = g.rows[at] ?? null, parent = (g.rows[at - 1] ?? g.rows[at]).parentElement!;
++  const tr = table.ownerDocument.createElement("tr");
++  const seen = new Set<Cell>();
++  for (let c = 0; c < width(g); c++) {
++    const above = g.grid[at - 1]?.[c] ?? null, below = g.grid[at]?.[c] ?? null;
++    if (above && above === below) { if (!seen.has(above)) { above.rowSpan += 1; seen.add(above); } continue; }   // ô gộp dọc đi qua ranh giới
++    const tpl = (after ? above : below) ?? above ?? below ?? undefined;
++    tr.appendChild(makeCell(table.ownerDocument, false, tpl ?? undefined));   // hàng mới luôn là hàng dữ liệu
++  }
++  if (ref && ref.parentElement === parent) parent.insertBefore(tr, ref); else parent.appendChild(tr);
++  return true;
++}
++
++export function deleteRow(cell: Cell): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table); if (g.rows.length <= 1) return false;
++  const r = g.origin.get(cell)!.r, tr = g.rows[r];
++  const moved: { cell: Cell; c: number }[] = [];
++  const seen = new Set<Cell>();
++  for (let c = 0; c < width(g); c++) {
++    const x = g.grid[r][c]; if (!x || seen.has(x)) continue; seen.add(x);
++    const o = g.origin.get(x)!;
++    if (o.r < r) x.rowSpan -= 1;                                        // ô từ hàng trên phủ xuống: co lại
++    else if (x.rowSpan > 1) { x.rowSpan -= 1; moved.push({ cell: x, c: o.c }); }   // ô bắt đầu ở hàng này, phủ xuống: dời xuống hàng sau
++  }
++  const next = g.rows[r + 1];
++  for (const m of moved.sort((a, b) => a.c - b.c)) {
++    const ref = Array.from(next.cells).find((x) => (g.origin.get(x)?.c ?? 1e9) > m.c) ?? null;
++    next.insertBefore(m.cell, ref);
++  }
++  tr.remove();
++  return true;
++}
++
++export function insertCol(cell: Cell, after: boolean): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table), pos = g.origin.get(cell)!;
++  const at = after ? pos.c + cell.colSpan : pos.c;
++  const seen = new Set<Cell>();
++  g.rows.forEach((tr, r) => {
++    const left = g.grid[r][at - 1] ?? null, right = g.grid[r][at] ?? null;
++    if (left && left === right) { if (!seen.has(left)) { left.colSpan += 1; seen.add(left); } return; }
++    const tpl = (after ? left : right) ?? left ?? right ?? undefined;
++    const isHead = !!tpl && tpl.tagName === "TH";
++    const nc = makeCell(table.ownerDocument, isHead, tpl ?? undefined);
++    // Chèn trước ô bắt đầu (ở hàng này) có cột >= at; không có thì cuối hàng.
++    const ref = Array.from(tr.cells).find((x) => (g.origin.get(x)?.c ?? -1) >= at) ?? null;
++    tr.insertBefore(nc, ref);
++  });
++  return true;
++}
++
++export function deleteCol(cell: Cell): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table); if (width(g) <= 1) return false;
++  const c = g.origin.get(cell)!.c, seen = new Set<Cell>();
++  g.rows.forEach((_, r) => {
++    const x = g.grid[r][c]; if (!x || seen.has(x)) return; seen.add(x);
++    if (x.colSpan > 1) x.colSpan -= 1; else x.remove();
++  });
++  Array.from(table.rows).forEach((tr) => { if (!tr.cells.length) tr.remove(); });
++  return true;
++}
++
++const hasText = (c: Cell) => (c.textContent ?? "").replace(/\u200b/g, "").trim() !== "";
++function absorb(into: Cell, from: Cell) {
++  if (hasText(from)) { if (hasText(into)) into.append(" "); else into.innerHTML = ""; into.insertAdjacentHTML("beforeend", from.innerHTML); }
++}
++export function mergeRight(cell: Cell): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table), p = g.origin.get(cell)!;
++  const n = g.grid[p.r][p.c + cell.colSpan] ?? null;
++  if (!n || g.origin.get(n)!.r !== p.r || n.rowSpan !== cell.rowSpan) return false;
++  absorb(cell, n); cell.colSpan += n.colSpan; n.remove(); return true;
++}
++export function mergeDown(cell: Cell): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  const g = buildGrid(table), p = g.origin.get(cell)!;
++  const n = g.grid[p.r + cell.rowSpan]?.[p.c] ?? null;
++  if (!n || g.origin.get(n)!.c !== p.c || n.colSpan !== cell.colSpan) return false;
++  absorb(cell, n); cell.rowSpan += n.rowSpan; n.remove(); return true;
++}
++export function splitCell(cell: Cell): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  if (cell.colSpan === 1 && cell.rowSpan === 1) return false;
++  const g = buildGrid(table), p = g.origin.get(cell)!;
++  const cs = cell.colSpan, rs = cell.rowSpan;
++  cell.colSpan = 1; cell.rowSpan = 1;
++  const cols = new Map<Cell, number>(); g.origin.forEach((v, k) => cols.set(k, v.c));
++  for (let dr = 0; dr < rs; dr++) for (let dc = 0; dc < cs; dc++) {
++    if (!dr && !dc) continue;
++    const tr = g.rows[p.r + dr], nc = makeCell(table.ownerDocument, cell.tagName === "TH", cell);
++    const ref = Array.from(tr.cells).find((x) => x !== cell && (cols.get(x) ?? -1) > p.c + dc) ?? null;
++    tr.insertBefore(nc, ref); cols.set(nc, p.c + dc);
++  }
++  return true;
++}
++
++export function setAlign(cell: Cell, scope: "cell" | "col", align: "left" | "center" | "right"): boolean {
++  const table = tableOf(cell); if (!table) return false;
++  if (scope === "cell") { cell.style.textAlign = align; return true; }
++  const g = buildGrid(table), c = g.origin.get(cell)!.c, seen = new Set<Cell>();
++  g.rows.forEach((_, r) => { const x = g.grid[r][c]; if (x && !seen.has(x)) { seen.add(x); x.style.textAlign = align; } });
++  return true;
++}
++
++/** Đổi cả hàng của ô giữa hàng tiêu đề (th) và hàng dữ liệu (td). */
++export function toggleHeaderRow(cell: Cell): boolean {
++  const tr = cell.parentElement as HTMLTableRowElement | null; if (!tr) return false;
++  const toTh = Array.from(tr.cells).some((c) => c.tagName === "TD");
++  for (const c of Array.from(tr.cells)) {
++    const want = toTh ? "TH" : "TD"; if (c.tagName === want) continue;
++    const n = c.ownerDocument.createElement(want.toLowerCase()) as Cell;
++    for (const a of Array.from(c.attributes)) n.setAttribute(a.name, a.value);
++    n.innerHTML = c.innerHTML; c.replaceWith(n);
++  }
++  return true;
++}
++
++/** HTML bảng mới: hàng đầu là tiêu đề (tùy chọn), ô có sẵn cặp EN/VI để nhập từng ngôn ngữ. */
++export function buildTableHtml(rows: number, cols: number, header = true): string {
++  const r = Math.min(40, Math.max(1, rows)), c = Math.min(12, Math.max(1, cols));
++  const row = (tag: "th" | "td") => `<tr>${Array.from({ length: c }, () => `<${tag}>${pairHtml()}</${tag}>`).join("")}</tr>`;
++  return `<table>${header ? row("th") : ""}${Array.from({ length: header ? r - 1 : r }, () => row("td")).join("")}</table>`;
++}
+diff --git a/src/modules/guide/tocOps.test.ts b/src/modules/guide/tocOps.test.ts
+new file mode 100644
+index 0000000..c7d61f2
+--- /dev/null
++++ b/src/modules/guide/tocOps.test.ts
+@@ -0,0 +1,40 @@
++import { describe, expect, it } from "vitest";
++import { addItem, childrenOf, moveItem, newSectionId, nextNum, patchItem, removeItem, stepItem } from "./tocOps";
++import type { TocItem } from "./types";
++
++const mk = (id: string, kind: TocItem["kind"], num: string, parent?: string): TocItem => ({ id, kind, num, title: { en: id, vi: id }, visible: true, ...(parent ? { parent } : {}) });
++const base = [mk("s0", "procedure", "0"), mk("s1", "procedure", "1"), mk("s1a", "procedure", "1.1", "s1"), mk("s2", "procedure", "2"), mk("apA", "appendix", "A"), mk("apB", "appendix", "B")];
++const ids = (t: TocItem[]) => t.map((x) => x.id);
++
++describe("tocOps", () => {
++  it("số hiệu kế tiếp", () => {
++    expect(nextNum(base, "procedure")).toBe("3"); expect(nextNum(base, "appendix")).toBe("C");
++    expect(nextNum(base, "procedure", "s1")).toBe("1.2"); expect(nextNum(base, "procedure", "s2")).toBe("2.1"); expect(nextNum([], "procedure")).toBe("0");
++  });
++  it("mã mục mới không trùng", () => { expect(newSectionId(base, "procedure")).toBe("s3"); expect(newSectionId([mk("s1", "procedure", "1")], "procedure")).toBe("s2"); expect(newSectionId(base, "appendix")).toBe("ap1"); });
++  it("thêm mục đúng nhóm", () => {
++    expect(ids(addItem(base, mk("s3", "procedure", "3")))).toEqual(["s0", "s1", "s1a", "s2", "s3", "apA", "apB"]);
++    expect(ids(addItem(base, mk("apC", "appendix", "C")))).toEqual(["s0", "s1", "s1a", "s2", "apA", "apB", "apC"]);
++    expect(ids(addItem(base, mk("s1b", "procedure", "1.2", "s1")))).toEqual(["s0", "s1", "s1a", "s1b", "s2", "apA", "apB"]);
++  });
++  it("xóa mục cha xóa luôn mục con", () => {
++    const r = removeItem(base, "s1"); expect(r.removed).toEqual(["s1", "s1a"]); expect(ids(r.toc)).toEqual(["s0", "s2", "apA", "apB"]);
++  });
++  it("kéo thả: mục cha mang theo con", () => {
++    expect(ids(moveItem(base, "s1", "s0", "before"))).toEqual(["s1", "s1a", "s0", "s2", "apA", "apB"]);
++    expect(ids(moveItem(base, "s0", "s1", "after"))).toEqual(["s1", "s1a", "s0", "s2", "apA", "apB"]);
++    expect(ids(moveItem(base, "s1", "s1a", "after"))).toEqual(ids(base)); // không thả vào chính nhóm của nó
++  });
++  it("mục con chỉ đổi chỗ trong nhóm của cha", () => {
++    const t = addItem(base, mk("s1b", "procedure", "1.2", "s1"));
++    expect(ids(moveItem(t, "s1b", "s1a", "before"))).toEqual(["s0", "s1", "s1b", "s1a", "s2", "apA", "apB"]);
++    expect(ids(moveItem(t, "s1b", "s2", "before"))).toEqual(ids(t));
++    expect(childrenOf(t, "s1").map((c) => c.id)).toEqual(["s1a", "s1b"]);
++  });
++  it("nút lên/xuống", () => {
++    expect(ids(stepItem(base, "s2", -1))).toEqual(["s0", "s2", "s1", "s1a", "apA", "apB"]);
++    expect(ids(stepItem(base, "apA", 1))).toEqual(["s0", "s1", "s1a", "s2", "apB", "apA"]);
++    expect(ids(stepItem(base, "s0", -1))).toEqual(ids(base));
++  });
++  it("đổi thuộc tính", () => { expect(patchItem(base, "s0", { visible: false })[0].visible).toBe(false); });
++});
+diff --git a/src/modules/guide/tocOps.ts b/src/modules/guide/tocOps.ts
+new file mode 100644
+index 0000000..15f412d
+--- /dev/null
++++ b/src/modules/guide/tocOps.ts
+@@ -0,0 +1,92 @@
++import type { TocItem } from "./types";
++
++/** Thao tác thuần trên mục lục (có test). Mục con nằm ngay sau mục cha trong mảng; hiển thị thụt vào. */
++export const isChild = (i: TocItem) => !!i.parent;
++export const childrenOf = (toc: TocItem[], id: string) => toc.filter((i) => i.parent === id);
++
++/** Mục + các mục con của nó, theo thứ tự trong mảng. */
++export function groupOf(toc: TocItem[], id: string): TocItem[] {
++  const it = toc.find((i) => i.id === id);
++  if (!it) return [];
++  return it.parent ? [it] : [it, ...childrenOf(toc, id)];
++}
++
++const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
++/** Số hiệu kế tiếp: quy trình 0..9,10..; phụ lục A..Z; mục con "3.1", "3.2"... */
++export function nextNum(toc: TocItem[], kind: TocItem["kind"], parentId?: string): string {
++  if (parentId) {
++    const p = toc.find((i) => i.id === parentId);
++    const n = childrenOf(toc, parentId).map((c) => parseInt(c.num.split(".").pop() ?? "", 10)).filter(Number.isFinite);
++    return `${p?.num ?? "?"}.${(n.length ? Math.max(...n) : 0) + 1}`;
++  }
++  const tops = toc.filter((i) => !i.parent && i.kind === kind);
++  if (kind === "procedure") {
++    const n = tops.map((i) => parseInt(i.num, 10)).filter(Number.isFinite);
++    return String(n.length ? Math.max(...n) + 1 : 0);
++  }
++  const used = tops.map((i) => LETTERS.indexOf(i.num.toUpperCase())).filter((i) => i >= 0);
++  const idx = (used.length ? Math.max(...used) : -1) + 1;
++  return idx < LETTERS.length ? LETTERS[idx] : `A${idx - LETTERS.length + 1}`;
++}
++
++/** Mã tài liệu mục mới: không trùng mục có sẵn. */
++export function newSectionId(toc: TocItem[], kind: TocItem["kind"], parentId?: string): string {
++  const have = new Set(toc.map((i) => i.id));
++  const base = parentId ? `${parentId}-sub` : kind === "appendix" ? "ap" : "s";
++  for (let n = 1; n < 1000; n++) { const id = `${base}${n}`; if (!have.has(id)) return id; }
++  return `${base}${Date.now().toString(36)}`;
++}
++
++/** Thêm mục. Mục thường: cuối nhóm cùng loại; mục con: cuối các con của cha. */
++export function addItem(toc: TocItem[], item: TocItem): TocItem[] {
++  if (item.parent) {
++    const grp = groupOf(toc, item.parent);
++    const lastId = grp[grp.length - 1]?.id;
++    const at = lastId ? toc.findIndex((i) => i.id === lastId) + 1 : toc.length;
++    return [...toc.slice(0, at), item, ...toc.slice(at)];
++  }
++  const sameKind = toc.map((i, k) => ({ i, k })).filter((x) => x.i.kind === item.kind);
++  const at = sameKind.length ? sameKind[sameKind.length - 1].k + 1 : item.kind === "procedure" ? 0 : toc.length;
++  return [...toc.slice(0, at), item, ...toc.slice(at)];
++}
++
++/** Xóa mục (kèm các mục con). Trả về danh sách id bị xóa để xóa tài liệu nội dung tương ứng. */
++export function removeItem(toc: TocItem[], id: string): { toc: TocItem[]; removed: string[] } {
++  const removed = groupOf(toc, id).map((i) => i.id);
++  return { toc: toc.filter((i) => !removed.includes(i.id)), removed };
++}
++
++/** Kéo `id` (cả nhóm con) tới trước/sau `targetId`. Không cho kéo vào chính nhóm của nó. */
++export function moveItem(toc: TocItem[], id: string, targetId: string, where: "before" | "after"): TocItem[] {
++  if (id === targetId) return toc;
++  const moving = groupOf(toc, id);
++  const ids = new Set(moving.map((i) => i.id));
++  if (ids.has(targetId)) return toc;
++  const rest = toc.filter((i) => !ids.has(i.id));
++  const t = rest.findIndex((i) => i.id === targetId);
++  if (t < 0) return toc;
++  const target = rest[t];
++  // Thả "sau" một mục cha: đặt sau cả nhóm con của nó.
++  let at = where === "before" ? t : t + 1;
++  if (where === "after" && !target.parent) at = t + 1 + childrenOf(rest, target.id).length;
++  // Mục con chỉ được đặt trong nhóm của cha mình; mục thường không đặt vào giữa nhóm con của mục khác.
++  const m0 = moving[0];
++  const moved = m0.parent && target.parent !== m0.parent && target.id !== m0.parent ? null : moving;
++  if (!moved) return toc;
++  if (!m0.parent && target.parent) { // thả lên một mục con -> quy về trước/sau nhóm cha của nó
++    const pi = rest.findIndex((i) => i.id === target.parent);
++    at = where === "before" ? pi : pi + 1 + childrenOf(rest, target.parent).length;
++  }
++  return [...rest.slice(0, at), ...moved, ...rest.slice(at)];
++}
++
++/** Đổi chỗ lên/xuống 1 bậc (dùng cho nút ▲▼, cả trên điện thoại không kéo thả được). */
++export function stepItem(toc: TocItem[], id: string, dir: -1 | 1): TocItem[] {
++  const it = toc.find((i) => i.id === id);
++  if (!it) return toc;
++  const siblings = toc.filter((i) => (i.parent ?? "") === (it.parent ?? "") && (it.parent ? true : i.kind === it.kind));
++  const k = siblings.findIndex((i) => i.id === id), n = siblings[k + dir];
++  return n ? moveItem(toc, id, n.id, dir < 0 ? "before" : "after") : toc;
++}
++
++export const patchItem = (toc: TocItem[], id: string, patch: Partial<TocItem>) => toc.map((i) => (i.id === id ? { ...i, ...patch } : i));
+diff --git a/src/modules/guide/types.ts b/src/modules/guide/types.ts
+index 15bb4e2..71dd60c 100644
+--- a/src/modules/guide/types.ts
++++ b/src/modules/guide/types.ts
+@@ -24,6 +24,7 @@ export interface TocItem {
+   num: string;                     // 0..9 / A..F
+   title: Bi;
+   visible: boolean;
++  parent?: string;                 // id mục cha (mục con hiển thị thụt vào dưới mục cha)
+ }
+ export interface ReviewFlag { sectionId: string; note: Bi }
+ 
+@@ -45,3 +46,9 @@ export interface GuideVersion {
+ 
+ /** .../versions/{vid}/sections/{sectionId} — HTML song ngữ: khối class="en" và class="vi". */
+ export interface GuideSection { id: string; html: string; published: boolean }
++
++/** .../guides/borehole-guide/assets/{id} — ảnh/sơ đồ Admin tải lên (đã nén, lưu dạng dataURL trong Firestore). Nội dung chỉ giữ data-asset="id". */
++export interface GuideAsset { id: string; dataUrl: string; fileName: string; fileType: string; width: number; height: number; bytes: number; uploadedBy?: Who; uploadedAt?: Timestamp | null }
++
++/** .../guides/borehole-guide/history/{auto} — nhật ký chỉnh sửa (chỉ thêm, chỉ Admin đọc). */
++export interface HistoryEntry { id: string; versionId: string; versionNumber: string; action: string; label: string; by: Who; at?: Timestamp | null }

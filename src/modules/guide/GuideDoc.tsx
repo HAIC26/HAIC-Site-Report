@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from "react";
 import "./guide.css";
 import { sanitizeGuideHtml } from "./sanitize";
 import { fillTokens, fold } from "./logic";
+import { hydrateAssets } from "./assets";
 import type { GuideMode } from "./types";
 
 /** Tô sáng mọi chỗ khớp (không phân biệt hoa/thường/dấu) trong các nút văn bản; bỏ qua SVG. */
@@ -31,9 +32,17 @@ function highlight(root: HTMLElement, term: string) {
 }
 
 /** Hiển thị HTML hướng dẫn đã làm sạch; `mode` điều khiển ẩn/hiện khối EN / VI bằng CSS (không cần tải lại). */
-export function GuideDoc({ html, mode, project, term, className = "" }: { html: string; mode: GuideMode; project: { name: string }; term?: string; className?: string }) {
+export function GuideDoc({ html, mode, project, term, className = "", pid, eager = false, onReady }: { html: string; mode: GuideMode; project: { name: string }; term?: string; className?: string; pid?: string; eager?: boolean; onReady?: () => void }) {
   const safe = useMemo(() => sanitizeGuideHtml(fillTokens(html, project)), [html, project.name]);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (ref.current) highlight(ref.current, term ?? ""); }, [safe, term, mode]);
+  // Ảnh tải chậm theo vị trí cuộn (hoặc tải hết khi in)
+  useEffect(() => {
+    if (!ref.current || !pid) { onReady?.(); return; }
+    const h = hydrateAssets(ref.current, pid, eager);
+    void h.done.then(() => onReady?.());
+    return h.stop;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [safe, pid, eager]);
   return <div className={`guide-doc mode-${mode} ${className}`}><div ref={ref} dangerouslySetInnerHTML={{ __html: safe }} /></div>;
 }

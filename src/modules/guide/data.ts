@@ -1,8 +1,8 @@
-import { collection, doc, getDoc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, setDoc, updateDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { logActivity, type Actor } from "@/core/activity";
 import { nextVersionNumber } from "./logic";
-import type { Guide, GuideSection, GuideVersion } from "./types";
+import type { Bi, Guide, GuideAsset, GuideSection, GuideVersion, HistoryEntry, TocItem } from "./types";
 
 /**
  * Cấu trúc (nằm dưới dự án CÓ SẴN, không tạo bộ sưu tập dự án thứ hai):
@@ -98,7 +98,122 @@ export async function createGuideFromTemplate(pid: string, projectName: string, 
   await batch.commit();
   clearGuideCache(pid);
   await logActivity(pid, actor, "created", "guide", `${projectName} · v1.0`);
+  await addHistory(pid, { id: vid, versionNumber: "1.0" }, actor, "create", projectName);
 }
+
+// =====================  CHỈNH SỬA (chỉ Admin; Rules cũng chặn phía máy chủ)  =====================
+const stamp = (a: Actor) => ({ updatedBy: who(a), updatedAt: serverTimestamp() });
+const assetsCol = (pid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "assets");
+const historyCol = (pid: string) => collection(db, "projects", pid, "guides", GUIDE_ID, "history");
+
+/** Ghi nhật ký chỉnh sửa (chỉ thêm). Lỗi ghi nhật ký không làm hỏng thao tác chính. */
+export async function addHistory(pid: string, v: Pick<GuideVersion, "id" | "versionNumber">, actor: Actor, action: string, label: string): Promise<void> {
+  try { await addDoc(historyCol(pid), { versionId: v.id, versionNumber: v.versionNumber, action, label: label.slice(0, 200), by: who(actor), at: serverTimestamp() }); } catch { /* bỏ qua */ }
+}
+export async function loadHistory(pid: string, max = 100): Promise<HistoryEntry[]> {
+  const snap = await getDocs(query(historyCol(pid), orderBy("at", "desc"), limit(max)));
+  return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<HistoryEntry, "id">) }));
+}
+
+/** Lưu nội dung một mục. Bản đã xuất bản sửa trực tiếp thì thay đổi có hiệu lực ngay (được ghi nhật ký). */
+export async function saveSection(pid: string, v: GuideVersion, sid: string, html: string, actor: Actor, title: string): Promise<void> {
+  await updateDoc(doc(sectionsCol(pid, v.id), sid), { html, ...stamp(actor) });
+  const hit = sectionCache.get(key(pid, v.id, sid));
+  sectionCache.set(key(pid, v.id, sid), { id: sid, html, published: hit?.published ?? v.status === "published" });
+  await updateDoc(doc(versionsCol(pid), v.id), stamp(actor));
+  await addHistory(pid, v, actor, "section", title);
+}
+
+/** Lưu mục lục (thứ tự, tên EN/VI, số mục, hiện/ẩn, mục con). */
+export async function saveToc(pid: string, v: GuideVersion, toc: TocItem[], actor: Actor, label = "toc"): Promise<void> {
+  await updateDoc(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
+  await addHistory(pid, v, actor, "toc", label);
+}
+
+/** Lưu phần mở đầu/chân trang và ghi chú phiên bản. */
+export async function saveFrame(pid: string, v: GuideVersion, patch: { intro?: string; footer?: string; changeSummary?: string }, actor: Actor): Promise<void> {
+  await updateDoc(doc(versionsCol(pid), v.id), { ...patch, ...stamp(actor) });
+  await addHistory(pid, v, actor, "frame", Object.keys(patch).join(", "));
+}
+
+/** Thêm một mục mới (mục lục + tài liệu nội dung trong cùng một lô). */
+export async function addSection(pid: string, v: GuideVersion, toc: TocItem[], item: TocItem, html: string, actor: Actor): Promise<void> {
+  const b = writeBatch(db);
+  b.set(doc(sectionsCol(pid, v.id), item.id), { html, published: v.status === "published", ...stamp(actor) });
+  b.update(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
+  await b.commit();
+  sectionCache.set(key(pid, v.id, item.id), { id: item.id, html, published: v.status === "published" });
+  await addHistory(pid, v, actor, "add", `${item.num} ${item.title.en || item.title.vi}`);
+}
+
+/** Xóa các mục (kèm mục con) khỏi phiên bản. */
+export async function deleteSections(pid: string, v: GuideVersion, toc: TocItem[], ids: string[], actor: Actor, label: string): Promise<void> {
+  const b = writeBatch(db);
+  ids.forEach((id) => b.delete(doc(sectionsCol(pid, v.id), id)));
+  b.update(doc(versionsCol(pid), v.id), { toc, ...stamp(actor) });
+  await b.commit();
+  ids.forEach((id) => sectionCache.delete(key(pid, v.id, id)));
+  await addHistory(pid, v, actor, "delete", label);
+}
+
+/** Tạo phiên bản nháp mới bằng cách sao chép toàn bộ phiên bản nguồn (bản đã xuất bản giữ nguyên cho tới khi xuất bản bản mới). */
+export async function createNewVersion(pid: string, guide: Guide, source: GuideVersion, existingNumbers: string[], summary: string, actor: Actor): Promise<GuideVersion> {
+  const sections = await loadAllSections(pid, source.id, true);
+  const vref = doc(versionsCol(pid));                                  // id tự sinh, không trùng
+  const entries = source.toc.map((t) => [t.id, sections[t.id]?.html ?? ""] as const);
+  for (let i = 0; i < entries.length; i += 25) {                       // chia lô để không vượt giới hạn kích thước một yêu cầu
+    const b = writeBatch(db);
+    entries.slice(i, i + 25).forEach(([sid, html]) => b.set(doc(sectionsCol(pid, vref.id), sid), { html, published: false, ...stamp(actor) }));
+    await b.commit();
+  }
+  const number = nextVersionNumber(existingNumbers);
+  const b = writeBatch(db);
+  b.set(vref, {
+    versionNumber: number, status: "draft", changeSummary: summary.trim(), toc: source.toc, intro: source.intro, footer: source.footer,
+    reviewFlags: source.reviewFlags ?? [], reviewNote: source.reviewNote ?? { en: "", vi: "" },
+    createdBy: who(actor), createdAt: serverTimestamp(), ...stamp(actor),
+  });
+  b.update(guideRef(pid), { latestVersionId: vref.id, ...stamp(actor) });
+  await b.commit();
+  clearGuideCache(pid);
+  const created = { ...source, id: vref.id, versionNumber: number, status: "draft" as const, changeSummary: summary.trim() };
+  await addHistory(pid, created, actor, "version", `v${number} ← v${source.versionNumber}`);
+  return created;
+}
+
+/** Xóa một bản nháp (không xóa được bản đã xuất bản/lưu trữ). */
+export async function deleteDraftVersion(pid: string, guide: Guide, v: GuideVersion, actor: Actor): Promise<void> {
+  if (v.status !== "draft") throw new Error("not-draft");
+  const secs = await getDocs(sectionsCol(pid, v.id));
+  for (let i = 0; i < secs.docs.length; i += 400) { const b = writeBatch(db); secs.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref)); await b.commit(); }
+  await deleteDoc(doc(versionsCol(pid), v.id));
+  if (guide.latestVersionId === v.id) await updateDoc(guideRef(pid), { latestVersionId: guide.publishedVersionId ?? "", ...stamp(actor) });
+  clearGuideCache(pid);
+  await addHistory(pid, v, actor, "delete-version", `v${v.versionNumber}`);
+}
+
+// ---- Ảnh: nén ở trình duyệt, lưu dataURL trong Firestore (mỗi ảnh một tài liệu < 1 MiB); nội dung chỉ giữ data-asset="id" ----
+const assetCache = new Map<string, GuideAsset>();
+export async function uploadAsset(pid: string, a: Omit<GuideAsset, "id" | "uploadedBy" | "uploadedAt">, actor: Actor): Promise<GuideAsset> {
+  const ref = doc(assetsCol(pid));
+  await setDoc(ref, { ...a, uploadedBy: who(actor), uploadedAt: serverTimestamp() });
+  const full: GuideAsset = { ...a, id: ref.id };
+  assetCache.set(`${pid}/${ref.id}`, full);
+  return full;
+}
+export async function loadAsset(pid: string, id: string): Promise<GuideAsset | null> {
+  const k = `${pid}/${id}`, hit = assetCache.get(k);
+  if (hit) return hit;
+  try {
+    const s = await getDoc(doc(assetsCol(pid), id));
+    if (!s.exists()) return null;
+    const v = { id: s.id, ...(s.data() as Omit<GuideAsset, "id">) };
+    assetCache.set(k, v); return v;
+  } catch (e) { if (isDenied(e)) return null; throw e; }
+}
+export async function deleteAsset(pid: string, id: string): Promise<void> { await deleteDoc(doc(assetsCol(pid), id)); assetCache.delete(`${pid}/${id}`); }
+/** Mọi id ảnh còn được dùng trong các mục (để dọn ảnh mồ côi). */
+export const assetIdsIn = (html: string): string[] => Array.from(html.matchAll(/data-asset="([^"]+)"/g), (m) => m[1]);
 
 /** Admin: xuất bản một phiên bản (bản đã xuất bản trước đó chuyển sang "lưu trữ" nhưng vẫn xem được như phiên bản cũ). */
 export async function publishVersion(pid: string, guide: Guide, version: GuideVersion, summary: string, actor: Actor, projectName: string): Promise<void> {
@@ -115,13 +230,15 @@ export async function publishVersion(pid: string, guide: Guide, version: GuideVe
   await batch.commit();
   clearGuideCache(pid);
   await logActivity(pid, actor, "updated", "guide", `${projectName} · v${version.versionNumber} published`);
+  await addHistory(pid, version, actor, "publish", summary.trim() || projectName);
 }
 
 /** Admin: lưu trữ cả hướng dẫn — người dùng thường không còn thấy (Rules chặn đọc khi hasPublished = false). */
-export async function archiveGuide(pid: string, actor: Actor, projectName: string): Promise<void> {
+export async function archiveGuide(pid: string, guide: Guide, actor: Actor, projectName: string): Promise<void> {
   await writeBatch(db).update(guideRef(pid), { hasPublished: false, archived: true, updatedBy: who(actor), updatedAt: serverTimestamp() }).commit();
   clearGuideCache(pid);
   await logActivity(pid, actor, "updated", "guide", `${projectName} · archived`);
+  await addHistory(pid, { id: guide.latestVersionId ?? "", versionNumber: "" }, actor, "archive", projectName);
 }
 
 /** Dùng khi xóa dự án: xóa toàn bộ guides/versions/sections của dự án đó. */
@@ -134,9 +251,12 @@ export async function deleteGuideTree(pid: string): Promise<void> {
     const versions = await getDocs(collection(g.ref, "versions"));
     for (const v of versions.docs) await del((await getDocs(collection(v.ref, "sections"))).docs);
     await del(versions.docs);
+    await del((await getDocs(collection(g.ref, "assets"))).docs);
+    await del((await getDocs(collection(g.ref, "history"))).docs);
   }
   await del(guides.docs);
   clearGuideCache(pid);
 }
 
 export { nextVersionNumber };
+export type { Bi };

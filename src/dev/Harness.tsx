@@ -12,6 +12,9 @@ import { PersonalizationSection } from "@/modules/settings/PersonalizationSectio
 import { normalizePrefs } from "@/theme/themes";
 import seed from "@/modules/guide/seed/techoSeed.json";
 import { GuideSectionBody } from "@/modules/guide/GuideSectionBody";
+import { RichEditor, type EditorHandle } from "@/modules/guide/RichEditor";
+import { useRef } from "react";
+import { GuidePrint } from "@/modules/guide/GuidePrint";
 import { ReportDocument, type ReportData } from "@/modules/daily-report/ReportDocument";
 import { buildRows } from "@/modules/projects/progress";
 import { useT } from "@/app/providers/LanguageProvider";
@@ -76,6 +79,18 @@ export function Harness({ mode }: { mode: string }) {
     if (pdfT) th.setPdfTheme(pdfT as never);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  if (mode === "gprint") {
+    const one = q.get("scope") === "section";
+    const toc = seed.sections.map((i) => ({ id: i.id, kind: i.kind, num: i.num, title: i.title, visible: true })) as never[];
+    const test = Object.fromEntries(seed.sections.map((x) => [x.id, { id: x.id, html: x.html, published: true }]));
+    const version = { id: "v1", versionNumber: "1.0", status: "published", changeSummary: "", toc, intro: seed.intro, footer: seed.footer, publishedAt: { toDate: () => new Date(2026, 11, 20) } } as never;
+    return <GuidePrint pid="demo" project={{ name: "Demo Project" }} guide={{ title: { en: "Borehole Sampling & Logging Guide", vi: "Hướng dẫn lấy mẫu & ghi nhật ký hố khoan" } } as never} version={version}
+      mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} isAdmin job={one ? { scope: "section", sectionId: q.get("sec") ?? "s1" } : { scope: "all" }} onDone={() => {}} onError={() => {}} test={test} />;
+  }
+  if (mode === "gedit") {
+    const sec = q.get("sec") ?? "s1", it = seed.sections.find((x) => x.id === sec)!;
+    return <FeedbackProvider><GEditHarness html={it.html} mode={(q.get("gm") ?? "both") as "en" | "vi" | "both"} /></FeedbackProvider>;
+  }
   if (mode === "guide") {
     const gm = (q.get("gm") ?? "both") as "en" | "vi" | "both", sec = q.get("sec") ?? "s1";
     const it = seed.sections.find((x) => x.id === sec)!;
@@ -117,6 +132,16 @@ export function Harness({ mode }: { mode: string }) {
       {mode === "modal" && <Modal title={t("project.create")} onClose={() => {}} footer={<button className="btn btn-primary">{t("common.save")}</button>}><TextInput label={t("project.name")} /></Modal>}
     </div>
   );
+}
+
+function GEditHarness({ html, mode }: { html: string; mode: "en" | "vi" | "both" }) {
+  const ref = useRef<EditorHandle>(null);
+  const [n, setN] = useState(0);
+  return <div className="mx-auto max-w-4xl p-4"><div className="card p-4">
+    <RichEditor ref={ref} resetKey="x" html={html} mode={mode} pid="demo" actor={{ uid: "u", name: "Admin" }} onDirty={() => setN((v) => v + 1)} />
+    <button id="getHtml" className="btn btn-secondary mt-3" onClick={() => { (window as unknown as { __html: string }).__html = ref.current?.getHtml() ?? ""; }}>get</button>
+    <span id="dirtyN">{n}</span>
+  </div></div>;
 }
 
 function ChartsDemo() {

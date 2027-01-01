@@ -130,6 +130,28 @@ service cloud.firestore {
             allow delete: if isAdmin();
           }
         }
+
+        // Ảnh đã nén (dataURL < ~950KB) — chỉ Admin ghi; người dùng thường đọc được khi hướng dẫn còn xuất bản.
+        match /assets/{assetId} {
+          allow read: if isAdmin() || (isActive() && guideLive());
+          allow create, update: if isAdmin()
+            && request.resource.data.keys().hasOnly(['dataUrl', 'fileName', 'fileType', 'width', 'height', 'bytes', 'uploadedBy', 'uploadedAt'])
+            && request.resource.data.dataUrl is string && request.resource.data.dataUrl.size() <= 950000
+            && request.resource.data.fileName is string && request.resource.data.fileName.size() <= 200
+            && request.resource.data.uploadedBy.uid == request.auth.uid;
+          allow delete: if isAdmin();
+        }
+
+        // Nhật ký chỉnh sửa: chỉ Admin đọc; chỉ thêm, không sửa/xóa (xóa chỉ khi xóa cả dự án).
+        match /history/{entryId} {
+          allow read: if isAdmin();
+          allow create: if isAdmin()
+            && request.resource.data.keys().hasOnly(['versionId', 'versionNumber', 'action', 'label', 'by', 'at'])
+            && request.resource.data.by.uid == request.auth.uid
+            && request.resource.data.at == request.time;
+          allow update: if false;
+          allow delete: if isAdmin();
+        }
       }
 
       // Nhật ký: chỉ thêm; uid phải là người đang đăng nhập; thời gian do server đặt.

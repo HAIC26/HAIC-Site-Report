@@ -24,6 +24,7 @@ export interface TocItem {
   num: string;                     // 0..9 / A..F
   title: Bi;
   visible: boolean;
+  parent?: string;                 // id mục cha (mục con hiển thị thụt vào dưới mục cha)
 }
 export interface ReviewFlag { sectionId: string; note: Bi }
 
@@ -45,3 +46,9 @@ export interface GuideVersion {
 
 /** .../versions/{vid}/sections/{sectionId} — HTML song ngữ: khối class="en" và class="vi". */
 export interface GuideSection { id: string; html: string; published: boolean }
+
+/** .../guides/borehole-guide/assets/{id} — ảnh/sơ đồ Admin tải lên (đã nén, lưu dạng dataURL trong Firestore). Nội dung chỉ giữ data-asset="id". */
+export interface GuideAsset { id: string; dataUrl: string; fileName: string; fileType: string; width: number; height: number; bytes: number; uploadedBy?: Who; uploadedAt?: Timestamp | null }
+
+/** .../guides/borehole-guide/history/{auto} — nhật ký chỉnh sửa (chỉ thêm, chỉ Admin đọc). */
+export interface HistoryEntry { id: string; versionId: string; versionNumber: string; action: string; label: string; by: Who; at?: Timestamp | null }

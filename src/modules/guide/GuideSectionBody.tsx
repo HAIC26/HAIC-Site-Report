@@ -8,7 +8,7 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 /** Tiêu đề mục (số + EN/VI) rồi nội dung; cảnh báo rõ khi thiếu nội dung của ngôn ngữ đang xem. */
-export function GuideSectionBody({ toc, html, mode, project, term, missing, t }: { toc: TocItem; html: string; mode: GuideMode; project: { name: string }; term: string; missing: string[]; t: ReturnType<typeof useT>["t"] }) {
+export function GuideSectionBody({ toc, html, mode, project, pid, term, missing, t }: { toc: TocItem; html: string; mode: GuideMode; project: { name: string }; pid?: string; term: string; missing: string[]; t: ReturnType<typeof useT>["t"] }) {
   const titleLangs: ("en" | "vi")[] = mode === "both" ? ["en", "vi"] : [mode];
   return (
     <div className={`guide-doc mode-${mode}`}>
@@ -19,7 +19,7 @@ export function GuideSectionBody({ toc, html, mode, project, term, missing, t }:
         </div>
       </div>
       {missing.length > 0 && <Notice>{t("guide.missingLang", { lang: missing.join(", ") })}</Notice>}
-      <GuideDoc html={html} mode={mode} project={project} term={term} />
+      <GuideDoc html={html} mode={mode} project={project} term={term} pid={pid} />
     </div>
   );
 }
