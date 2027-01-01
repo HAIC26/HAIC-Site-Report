@@ -1,5 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
-import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, Bold, Code2, Eraser, Image as ImageIcon, Info, Italic, Link2, List, ListOrdered, Sigma, Table2, Trash2, Underline } from "lucide-react";
+import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, Bold, Code2, Eraser, Image as ImageIcon, Info, Italic, Languages, Link2, List, ListOrdered, Sigma, Table2, Trash2, Underline } from "lucide-react";
 import { useT } from "@/app/providers/LanguageProvider";
 import { useFeedback } from "@/app/providers/FeedbackProvider";
 import { compressImage, ImageTooBigError } from "@/core/images";
@@ -9,6 +9,7 @@ import { uploadAsset } from "./data";
 import { sanitizeGuideHtml } from "./sanitize";
 import { cleanPasted, safeUrl, serializeEditor } from "./serialize";
 import * as tb from "./tableOps";
+import { applyTranslation, collectJobs, markAfterEdit, TranslateLimitError, translateText } from "./langSync";
 import type { GuideMode } from "./types";
 import "./guide.css";
 
@@ -34,6 +35,8 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ 
   const [link, setLink] = useState<string | null>(null);
   const [tbl, setTbl] = useState<{ r: number; c: number } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [stale, setStale] = useState(0);          // số đoạn cần cập nhật ở ngôn ngữ còn lại
+  const consented = useRef(false);
 
   const getHtml = useCallback(() => (src !== null ? sanitizeGuideHtml(src) : root.current ? serializeEditor(root.current) : ""), [src]);
   useImperativeHandle(handle, () => ({ getHtml }), [getHtml]);
@@ -42,7 +45,7 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ 
   useEffect(() => {
     if (!root.current) return;
     root.current.innerHTML = sanitizeGuideHtml(html);
-    setSrc(null); setCell(null); setFig(null);
+    setSrc(null); setCell(null); setFig(null); setStale(0);
     const h = hydrateAssets(root.current, pid, false);
     return h.stop;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,7 +67,33 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ 
   }, []);
   useEffect(() => { root.current?.querySelectorAll("figure.g-sel").forEach((f) => { if (f !== fig) f.classList.remove("g-sel"); }); fig?.classList.add("g-sel"); }, [fig]);
 
+  const countStale = () => setStale(collectJobs(root.current ?? document.createElement("div")).length);
   const dirty = () => onDirty();
+  const onInput = () => {
+    dirty();
+    const s = document.getSelection();
+    if (root.current && s?.anchorNode) { markAfterEdit(s.anchorNode, root.current); countStale(); }
+  };
+  // Dịch các đoạn cần cập nhật sang ngôn ngữ còn lại (dịch vụ miễn phí bên ngoài); kết quả là bản nháp cần xem lại
+  const translateStale = async () => {
+    if (!root.current) return;
+    const jobs = collectJobs(root.current);
+    if (!jobs.length) { toast("info", t("guide.ed.tr.none")); return; }
+    if (!consented.current) {
+      if (!(await confirm({ message: t("guide.ed.tr.consent", { n: jobs.length }), confirmLabel: t("guide.ed.tr.go") }))) return;
+      consented.current = true;
+    }
+    let done = 0, failed = 0;
+    for (const j of jobs.slice(0, 60)) {
+      setBusy(t("guide.ed.tr.progress", { i: done + failed + 1, n: Math.min(jobs.length, 60) }));
+      try { applyTranslation(j, await translateText(j.text, j.from, j.to)); done++; }
+      catch (e) { failed++; if (e instanceof TranslateLimitError) { toast("error", t("guide.ed.tr.limit")); break; } }
+    }
+    setBusy(null); countStale();
+    if (done) dirty();
+    if (done) toast("success", t("guide.ed.tr.done", { n: done })); else if (failed) toast("error", t("guide.ed.tr.fail"));
+    if (jobs.length > 60) toast("info", t("guide.ed.tr.more", { n: jobs.length - 60 }));
+  };
   const restore = () => {
     root.current?.focus();
     const s = document.getSelection();
@@ -189,6 +218,9 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ 
           <Btn title={t("guide.ed.table")} onClick={() => setTbl(tbl ? null : { r: 3, c: 3 })} active={!!tbl}><Table2 size={15} /></Btn>
           <Btn title={t("guide.ed.image")} onClick={() => fileRef.current?.click()} disabled={!!busy}><ImageIcon size={15} /></Btn>
           <Sep />
+          <button type="button" className={`${BTN} gap-1 ${stale ? "!border-warning !text-warning" : ""}`} title={t("guide.ed.tr.title")} aria-label={t("guide.ed.tr.title")} onMouseDown={keep} onClick={() => void translateStale()} disabled={!!busy}>
+            <Languages size={15} />{stale > 0 && <span className="text-xs font-semibold">{stale}</span>}
+          </button>
           <Btn title={t("guide.ed.source")} onClick={toggleSrc} active={src !== null}><Code2 size={15} /></Btn>
           {busy && <span className="ml-2 text-xs text-muted" role="status">{busy}</span>}
         </div>
@@ -252,7 +284,7 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({ 
       )}
       <div className={`guide-doc g-editor mode-${mode} ${src !== null ? "hidden" : ""}`}>
         <div ref={root} contentEditable suppressContentEditableWarning spellCheck className="g-editor-area min-h-[320px] outline-none" role="textbox" aria-multiline="true" aria-label={t("guide.ed.area")}
-          onInput={dirty} onClick={onClick} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} />
+          onInput={onInput} onClick={onClick} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} />
       </div>
       <p className="text-xs text-muted">{t("guide.ed.tokenHint")}</p>
     </div>

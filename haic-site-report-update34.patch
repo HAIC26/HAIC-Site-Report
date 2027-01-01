@@ -1,0 +1,296 @@
+diff --git a/src/i18n/en.ts b/src/i18n/en.ts
+index 75808c6..92f6056 100644
+--- a/src/i18n/en.ts
++++ b/src/i18n/en.ts
+@@ -109,6 +109,15 @@ const en: Record<TranslationKey, string> = {
+   "guide.ed.addSection": "Add section",
+   "guide.ed.addSub": "Subsection",
+   "guide.ed.alignC": "Align center",
++  "guide.ed.tr.title": "Translate into the other language",
++  "guide.ed.tr.none": "Nothing to translate: both languages are in sync.",
++  "guide.ed.tr.consent": "{n} paragraph(s) will be translated. The text is sent to a free external translation service (MyMemory) with a small daily limit and only fair quality for technical terms. Results are drafts: marked in blue, bold/italic inside a paragraph is dropped, and you must review them and press Save.",
++  "guide.ed.tr.go": "Translate",
++  "guide.ed.tr.progress": "Translating {i}/{n}…",
++  "guide.ed.tr.done": "Translated {n} paragraph(s). Review the blue-marked ones, then press Save.",
++  "guide.ed.tr.fail": "Translation failed. Check your connection or try again later.",
++  "guide.ed.tr.limit": "The free daily translation limit is used up. Try again tomorrow or translate the yellow-marked paragraphs by hand.",
++  "guide.ed.tr.more": "{n} paragraph(s) are still untranslated; press the translate button again.",
+   "guide.ed.h3": "Heading",
+   "guide.ed.h4": "Subheading",
+   "guide.ed.alignL": "Align left",
+diff --git a/src/i18n/vi.ts b/src/i18n/vi.ts
+index 53f6010..f03013f 100644
+--- a/src/i18n/vi.ts
++++ b/src/i18n/vi.ts
+@@ -109,6 +109,15 @@ const vi = {
+   "guide.ed.addSection": "Thêm mục",
+   "guide.ed.addSub": "Mục con",
+   "guide.ed.alignC": "Canh giữa",
++  "guide.ed.tr.title": "Dịch sang ngôn ngữ còn lại",
++  "guide.ed.tr.none": "Không có đoạn nào cần dịch: cả hai ngôn ngữ đang khớp.",
++  "guide.ed.tr.consent": "Sẽ dịch {n} đoạn. Văn bản được gửi tới dịch vụ dịch miễn phí bên ngoài (MyMemory), giới hạn vài nghìn ký tự mỗi ngày, chất lượng thuật ngữ kỹ thuật ở mức tạm. Bản dịch chỉ là nháp: được đánh dấu xanh, định dạng đậm/nghiêng trong đoạn bị bỏ, và anh cần đọc lại rồi bấm Lưu.",
++  "guide.ed.tr.go": "Dịch",
++  "guide.ed.tr.progress": "Đang dịch {i}/{n}…",
++  "guide.ed.tr.done": "Đã dịch {n} đoạn. Hãy xem lại các đoạn đánh dấu xanh rồi bấm Lưu.",
++  "guide.ed.tr.fail": "Không dịch được. Kiểm tra mạng hoặc thử lại sau.",
++  "guide.ed.tr.limit": "Đã hết hạn mức dịch miễn phí hôm nay. Thử lại ngày mai hoặc tự dịch các đoạn đánh dấu vàng.",
++  "guide.ed.tr.more": "Còn {n} đoạn chưa dịch, bấm nút dịch lần nữa.",
+   "guide.ed.h3": "Tiêu đề lớn",
+   "guide.ed.h4": "Tiêu đề nhỏ",
+   "guide.ed.alignL": "Canh trái",
+diff --git a/src/modules/guide/RichEditor.tsx b/src/modules/guide/RichEditor.tsx
+index 10df5be..1010df4 100644
+--- a/src/modules/guide/RichEditor.tsx
++++ b/src/modules/guide/RichEditor.tsx
+@@ -1,5 +1,5 @@
+ import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+-import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, Bold, Code2, Eraser, Image as ImageIcon, Info, Italic, Link2, List, ListOrdered, Sigma, Table2, Trash2, Underline } from "lucide-react";
++import { AlertTriangle, AlignCenter, AlignLeft, AlignRight, Bold, Code2, Eraser, Image as ImageIcon, Info, Italic, Languages, Link2, List, ListOrdered, Sigma, Table2, Trash2, Underline } from "lucide-react";
+ import { useT } from "@/app/providers/LanguageProvider";
+ import { useFeedback } from "@/app/providers/FeedbackProvider";
+ import { compressImage, ImageTooBigError } from "@/core/images";
+@@ -9,6 +9,7 @@ import { uploadAsset } from "./data";
+ import { sanitizeGuideHtml } from "./sanitize";
+ import { cleanPasted, safeUrl, serializeEditor } from "./serialize";
+ import * as tb from "./tableOps";
++import { applyTranslation, collectJobs, markAfterEdit, TranslateLimitError, translateText } from "./langSync";
+ import type { GuideMode } from "./types";
+ import "./guide.css";
+ 
+@@ -34,6 +35,8 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({
+   const [link, setLink] = useState<string | null>(null);
+   const [tbl, setTbl] = useState<{ r: number; c: number } | null>(null);
+   const [busy, setBusy] = useState<string | null>(null);
++  const [stale, setStale] = useState(0);          // số đoạn cần cập nhật ở ngôn ngữ còn lại
++  const consented = useRef(false);
+ 
+   const getHtml = useCallback(() => (src !== null ? sanitizeGuideHtml(src) : root.current ? serializeEditor(root.current) : ""), [src]);
+   useImperativeHandle(handle, () => ({ getHtml }), [getHtml]);
+@@ -42,7 +45,7 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({
+   useEffect(() => {
+     if (!root.current) return;
+     root.current.innerHTML = sanitizeGuideHtml(html);
+-    setSrc(null); setCell(null); setFig(null);
++    setSrc(null); setCell(null); setFig(null); setStale(0);
+     const h = hydrateAssets(root.current, pid, false);
+     return h.stop;
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+@@ -64,7 +67,33 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({
+   }, []);
+   useEffect(() => { root.current?.querySelectorAll("figure.g-sel").forEach((f) => { if (f !== fig) f.classList.remove("g-sel"); }); fig?.classList.add("g-sel"); }, [fig]);
+ 
++  const countStale = () => setStale(collectJobs(root.current ?? document.createElement("div")).length);
+   const dirty = () => onDirty();
++  const onInput = () => {
++    dirty();
++    const s = document.getSelection();
++    if (root.current && s?.anchorNode) { markAfterEdit(s.anchorNode, root.current); countStale(); }
++  };
++  // Dịch các đoạn cần cập nhật sang ngôn ngữ còn lại (dịch vụ miễn phí bên ngoài); kết quả là bản nháp cần xem lại
++  const translateStale = async () => {
++    if (!root.current) return;
++    const jobs = collectJobs(root.current);
++    if (!jobs.length) { toast("info", t("guide.ed.tr.none")); return; }
++    if (!consented.current) {
++      if (!(await confirm({ message: t("guide.ed.tr.consent", { n: jobs.length }), confirmLabel: t("guide.ed.tr.go") }))) return;
++      consented.current = true;
++    }
++    let done = 0, failed = 0;
++    for (const j of jobs.slice(0, 60)) {
++      setBusy(t("guide.ed.tr.progress", { i: done + failed + 1, n: Math.min(jobs.length, 60) }));
++      try { applyTranslation(j, await translateText(j.text, j.from, j.to)); done++; }
++      catch (e) { failed++; if (e instanceof TranslateLimitError) { toast("error", t("guide.ed.tr.limit")); break; } }
++    }
++    setBusy(null); countStale();
++    if (done) dirty();
++    if (done) toast("success", t("guide.ed.tr.done", { n: done })); else if (failed) toast("error", t("guide.ed.tr.fail"));
++    if (jobs.length > 60) toast("info", t("guide.ed.tr.more", { n: jobs.length - 60 }));
++  };
+   const restore = () => {
+     root.current?.focus();
+     const s = document.getSelection();
+@@ -189,6 +218,9 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({
+           <Btn title={t("guide.ed.table")} onClick={() => setTbl(tbl ? null : { r: 3, c: 3 })} active={!!tbl}><Table2 size={15} /></Btn>
+           <Btn title={t("guide.ed.image")} onClick={() => fileRef.current?.click()} disabled={!!busy}><ImageIcon size={15} /></Btn>
+           <Sep />
++          <button type="button" className={`${BTN} gap-1 ${stale ? "!border-warning !text-warning" : ""}`} title={t("guide.ed.tr.title")} aria-label={t("guide.ed.tr.title")} onMouseDown={keep} onClick={() => void translateStale()} disabled={!!busy}>
++            <Languages size={15} />{stale > 0 && <span className="text-xs font-semibold">{stale}</span>}
++          </button>
+           <Btn title={t("guide.ed.source")} onClick={toggleSrc} active={src !== null}><Code2 size={15} /></Btn>
+           {busy && <span className="ml-2 text-xs text-muted" role="status">{busy}</span>}
+         </div>
+@@ -252,7 +284,7 @@ export const RichEditor = forwardRef<EditorHandle, Props>(function RichEditor({
+       )}
+       <div className={`guide-doc g-editor mode-${mode} ${src !== null ? "hidden" : ""}`}>
+         <div ref={root} contentEditable suppressContentEditableWarning spellCheck className="g-editor-area min-h-[320px] outline-none" role="textbox" aria-multiline="true" aria-label={t("guide.ed.area")}
+-          onInput={dirty} onClick={onClick} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} />
++          onInput={onInput} onClick={onClick} onPaste={onPaste} onDrop={onDrop} onDragOver={(e) => { if (e.dataTransfer.types.includes("Files")) e.preventDefault(); }} />
+       </div>
+       <p className="text-xs text-muted">{t("guide.ed.tokenHint")}</p>
+     </div>
+diff --git a/src/modules/guide/guide.css b/src/modules/guide/guide.css
+index 9768414..4619191 100644
+--- a/src/modules/guide/guide.css
++++ b/src/modules/guide/guide.css
+@@ -175,3 +175,7 @@
+ 
+ /* Chữ tiếng Việt luôn dùng font chữ của theme (có đủ dấu), kể cả khi nằm trong thẻ dùng font số/mã */
+ .guide-doc .vi, .guide-doc .vi-inline{font-family:var(--font-sans), 'Segoe UI', Arial, sans-serif;}
++
++/* Đánh dấu khi soạn song ngữ (không lưu): g-stale = ngôn ngữ kia vừa thay đổi, g-review = bản dịch tự động cần xem lại */
++.guide-doc .g-editor-area .g-stale{background:color-mix(in srgb, var(--warn) 16%, transparent); box-shadow:-3px 0 0 var(--warn);}
++.guide-doc .g-editor-area .g-review{background:color-mix(in srgb, var(--info) 18%, transparent); box-shadow:-3px 0 0 var(--info);}
+diff --git a/src/modules/guide/langSync.test.ts b/src/modules/guide/langSync.test.ts
+new file mode 100644
+index 0000000..a6a41ef
+--- /dev/null
++++ b/src/modules/guide/langSync.test.ts
+@@ -0,0 +1,43 @@
++// @vitest-environment jsdom
++import { describe, expect, it } from "vitest";
++import { applyTranslation, chunk, collectJobs, counterpart, markAfterEdit, translateText, TranslateLimitError } from "./langSync";
++
++const mk = (h: string) => { document.body.innerHTML = `<div id="r">${h}</div>`; return document.getElementById("r")!; };
++describe("đồng bộ song ngữ", () => {
++  it("tìm đoạn tương ứng ở khối và ở ô bảng", () => {
++    const r = mk(`<p class="en">a</p><p class="vi">b</p><table><tr><td><span class="en">x</span><span class="vi vi-inline">y</span></td></tr></table>`);
++    expect(counterpart(r.querySelector("p.en")!)?.textContent).toBe("b");
++    expect(counterpart(r.querySelector("span.vi")!)?.textContent).toBe("x");
++    expect(counterpart(mk(`<p class="en">only</p>`).firstElementChild!)).toBeNull();
++  });
++  it("sửa EN thì VI thành cần cập nhật; sửa lại VI thì hết", () => {
++    const r = mk(`<p class="en">Hello <b>world</b></p><p class="vi">Xin chào</p>`);
++    markAfterEdit(r.querySelector("b")!.firstChild, r);
++    expect(r.querySelector(".vi")!.classList.contains("g-stale")).toBe(true);
++    markAfterEdit(r.querySelector(".vi")!.firstChild, r);
++    expect(r.querySelector(".vi")!.classList.contains("g-stale")).toBe(false);
++    expect(r.querySelector(".en")!.classList.contains("g-stale")).toBe(true);
++  });
++  it("collectJobs lấy đoạn cần cập nhật và đoạn còn trống, bỏ bảng/danh sách", () => {
++    const r = mk(`<p class="en">New text</p><p class="vi g-stale">Cũ</p><p class="en">Has text</p><p class="vi">&#8203;</p><p class="en">Same</p><p class="vi">Giống</p><div class="en"><ul><li>x</li></ul></div><div class="vi"></div>`);
++    const jobs = collectJobs(r);
++    expect(jobs.map((j) => `${j.from}>${j.to}:${j.text}`)).toEqual(["en>vi:New text", "en>vi:Has text"]);
++  });
++  it("applyTranslation ghi bản dịch và đánh dấu cần xem lại", () => {
++    const r = mk(`<p class="en">Hi</p><p class="vi g-stale">x</p>`); const [j] = collectJobs(r);
++    applyTranslation(j, "Chào"); const v = r.querySelector(".vi")!;
++    expect(v.textContent).toBe("Chào"); expect(v.classList.contains("g-review")).toBe(true); expect(v.classList.contains("g-stale")).toBe(false);
++  });
++  it("chunk cắt theo câu, không vượt giới hạn", () => {
++    const t = "One sentence here. ".repeat(60); const c = chunk(t, 100);
++    expect(c.every((x) => x.length <= 100)).toBe(true); expect(c.join(" ").replace(/\s+/g, " ")).toContain("One sentence here.");
++    expect(chunk("x".repeat(250), 100).length).toBe(3);
++  });
++  it("translateText gọi API, giữ token {{project}}, báo lỗi hết hạn mức", async () => {
++    const ok = (async (u: string) => ({ ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: decodeURIComponent(u.split("q=")[1].split("&")[0]).toUpperCase() } }) })) as never;
++    expect(await translateText("for {{project}} now", "en", "vi", ok)).toBe("FOR {{project}} NOW");
++    const lim = (async () => ({ ok: true, status: 200, json: async () => ({ responseStatus: 200, responseData: { translatedText: "MYMEMORY WARNING: YOU USED ALL AVAILABLE FREE TRANSLATIONS" } }) })) as never;
++    await expect(translateText("a", "en", "vi", lim)).rejects.toBeInstanceOf(TranslateLimitError);
++    await expect(translateText("a", "en", "vi", (async () => ({ ok: false, status: 429 })) as never)).rejects.toBeInstanceOf(TranslateLimitError);
++  });
++});
+diff --git a/src/modules/guide/langSync.ts b/src/modules/guide/langSync.ts
+new file mode 100644
+index 0000000..e6294a3
+--- /dev/null
++++ b/src/modules/guide/langSync.ts
+@@ -0,0 +1,87 @@
++/**
++ * Đồng bộ nội dung song ngữ trong trình soạn thảo: khi sửa một ngôn ngữ, đoạn tương ứng ở ngôn ngữ kia được đánh dấu "cần cập nhật"
++ * (lớp g-stale, chỉ tồn tại khi đang soạn, không lưu). Nút dịch sẽ dịch các đoạn đó (và đoạn còn trống) bằng dịch vụ miễn phí, rồi đánh dấu "cần xem lại" (g-review).
++ */
++export type L = "en" | "vi";
++const other = (l: L): L => (l === "en" ? "vi" : "en");
++const langOf = (e: Element): L | null => (e.classList.contains("en") ? "en" : e.classList.contains("vi") ? "vi" : null);
++const EMPTY = /[\u200b\s]/g;
++export const textOf = (e: Element) => (e.textContent ?? "").replace(/\u200b/g, "").replace(/\s+/g, " ").trim();
++export const isBlank = (e: Element) => (e.textContent ?? "").replace(EMPTY, "") === "";
++
++/** Phần tử en/vi gần nhất chứa nút đang xét (không đi vượt ra ngoài vùng soạn). */
++export function langBlock(node: Node | null, root: Element): Element | null {
++  let el: Element | null = node instanceof Element ? node : node?.parentElement ?? null;
++  while (el && el !== root) { if (langOf(el)) return el; el = el.parentElement; }
++  return null;
++}
++/** Đoạn tương ứng: anh em liền kề mang lớp ngôn ngữ còn lại. */
++export function counterpart(el: Element): Element | null {
++  const l = langOf(el); if (!l) return null;
++  const want = other(l);
++  for (const s of [el.nextElementSibling, el.previousElementSibling]) if (s && langOf(s) === want && s.tagName !== "SCRIPT") return s;
++  return null;
++}
++
++/** Gọi sau mỗi lần sửa: đoạn vừa sửa hết "cần cập nhật", đoạn tương ứng trở thành "cần cập nhật". */
++export function markAfterEdit(node: Node | null, root: Element): void {
++  const el = langBlock(node, root); if (!el) return;
++  el.classList.remove("g-stale", "g-review");
++  const c = counterpart(el);
++  if (c && !isBlank(el)) c.classList.add("g-stale");
++}
++
++export interface Job { target: HTMLElement; source: HTMLElement; from: L; to: L; text: string }
++/** Các đoạn cần dịch: đánh dấu g-stale, hoặc chỉ một bên có chữ còn bên kia trống. Bỏ qua khối chứa bảng/sơ đồ/danh sách lồng. */
++export function collectJobs(root: Element): Job[] {
++  const jobs: Job[] = []; const seen = new Set<Element>();
++  root.querySelectorAll<HTMLElement>(".en, .vi").forEach((el) => {
++    if (seen.has(el)) return;
++    const c = counterpart(el) as HTMLElement | null; if (!c) return;
++    seen.add(el); seen.add(c);
++    const pair: [HTMLElement, HTMLElement] = [el, c];
++    for (const [tgt, src] of [pair, [c, el] as [HTMLElement, HTMLElement]]) {
++      const need = tgt.classList.contains("g-stale") || (isBlank(tgt) && !isBlank(src));
++      if (!need || isBlank(src) || src.querySelector("svg,table,ul,ol,img,figure")) continue;
++      if (jobs.some((j) => j.target === tgt)) continue;
++      // Cả hai cùng cần: ưu tiên bên vừa sửa, tức bên KHÔNG có g-stale
++      if (src.classList.contains("g-stale") && !isBlank(tgt)) continue;
++      jobs.push({ target: tgt, source: src, from: langOf(src)!, to: langOf(tgt)!, text: textOf(src) });
++    }
++  });
++  return jobs;
++}
++export const applyTranslation = (j: Job, text: string) => { j.target.textContent = text; j.target.classList.remove("g-stale"); j.target.classList.add("g-review"); };
++
++// ---- Dịch ----
++const TOKEN = /\{\{\s*project\s*\}\}/gi;
++/** Cắt theo câu thành các đoạn <= max ký tự (MyMemory giới hạn ~500 byte mỗi yêu cầu). */
++export function chunk(text: string, max = 400): string[] {
++  const parts = text.match(/[^.!?;:]+[.!?;:]?\s*/g) ?? [text];
++  const out: string[] = []; let cur = "";
++  for (const p of parts) {
++    if ((cur + p).length <= max) { cur += p; continue; }
++    if (cur) out.push(cur.trim());
++    if (p.length <= max) cur = p; else { for (let i = 0; i < p.length; i += max) out.push(p.slice(i, i + max).trim()); cur = ""; }
++  }
++  if (cur.trim()) out.push(cur.trim());
++  return out.filter(Boolean);
++}
++
++export class TranslateLimitError extends Error {}
++/** Dịch một đoạn bằng MyMemory (miễn phí, không cần khóa). Giữ nguyên token {{project}}. */
++export async function translateText(text: string, from: L, to: L, f: typeof fetch = fetch): Promise<string> {
++  const safe = text.replace(TOKEN, "XPROJECTX");
++  const res: string[] = [];
++  for (const c of chunk(safe)) {
++    const r = await f(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(c)}&langpair=${from}|${to}`);
++    if (r.status === 429) throw new TranslateLimitError("limit");
++    if (!r.ok) throw new Error(`http ${r.status}`);
++    const j = (await r.json()) as { responseStatus?: number | string; responseData?: { translatedText?: string } };
++    const t = j.responseData?.translatedText ?? "";
++    if (Number(j.responseStatus) === 429 || /MYMEMORY WARNING|QUERY LENGTH LIMIT/i.test(t)) throw new TranslateLimitError("limit");
++    if (Number(j.responseStatus) !== 200 || !t) throw new Error("bad response");
++    res.push(t);
++  }
++  return res.join(" ").replace(/XPROJECTX/gi, "{{project}}").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
++}
+diff --git a/src/modules/guide/serialize.ts b/src/modules/guide/serialize.ts
+index d6adf51..01d195a 100644
+--- a/src/modules/guide/serialize.ts
++++ b/src/modules/guide/serialize.ts
+@@ -5,6 +5,7 @@ export function serializeEditor(root: HTMLElement): string {
+   const c = root.cloneNode(true) as HTMLElement;
+   c.querySelectorAll("[contenteditable]").forEach((e) => e.removeAttribute("contenteditable"));
+   c.querySelectorAll("img[data-asset]").forEach((i) => { ["src", "data-ready", "data-loading", "width", "height"].forEach((a) => i.removeAttribute(a)); i.classList.remove("g-img-missing", "g-sel"); });
++  c.querySelectorAll(".g-stale, .g-review").forEach((e) => e.classList.remove("g-stale", "g-review"));
+   c.querySelectorAll(".g-sel").forEach((e) => { e.classList.remove("g-sel"); if (!e.getAttribute("class")) e.removeAttribute("class"); });
+   c.querySelectorAll("img.g-img-missing").forEach((i) => i.classList.remove("g-img-missing"));
+   c.querySelectorAll("[class]").forEach((e) => { if (!e.getAttribute("class")?.trim()) e.removeAttribute("class"); });

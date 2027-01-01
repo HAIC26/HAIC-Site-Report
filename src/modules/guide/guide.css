@@ -175,3 +175,7 @@
 
 /* Chữ tiếng Việt luôn dùng font chữ của theme (có đủ dấu), kể cả khi nằm trong thẻ dùng font số/mã */
 .guide-doc .vi, .guide-doc .vi-inline{font-family:var(--font-sans), 'Segoe UI', Arial, sans-serif;}
+
+/* Đánh dấu khi soạn song ngữ (không lưu): g-stale = ngôn ngữ kia vừa thay đổi, g-review = bản dịch tự động cần xem lại */
+.guide-doc .g-editor-area .g-stale{background:color-mix(in srgb, var(--warn) 16%, transparent); box-shadow:-3px 0 0 var(--warn);}
+.guide-doc .g-editor-area .g-review{background:color-mix(in srgb, var(--info) 18%, transparent); box-shadow:-3px 0 0 var(--info);}

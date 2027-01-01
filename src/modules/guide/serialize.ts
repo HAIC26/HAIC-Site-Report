@@ -5,6 +5,7 @@ export function serializeEditor(root: HTMLElement): string {
   const c = root.cloneNode(true) as HTMLElement;
   c.querySelectorAll("[contenteditable]").forEach((e) => e.removeAttribute("contenteditable"));
   c.querySelectorAll("img[data-asset]").forEach((i) => { ["src", "data-ready", "data-loading", "width", "height"].forEach((a) => i.removeAttribute(a)); i.classList.remove("g-img-missing", "g-sel"); });
+  c.querySelectorAll(".g-stale, .g-review").forEach((e) => e.classList.remove("g-stale", "g-review"));
   c.querySelectorAll(".g-sel").forEach((e) => { e.classList.remove("g-sel"); if (!e.getAttribute("class")) e.removeAttribute("class"); });
   c.querySelectorAll("img.g-img-missing").forEach((i) => i.classList.remove("g-img-missing"));
   c.querySelectorAll("[class]").forEach((e) => { if (!e.getAttribute("class")?.trim()) e.removeAttribute("class"); });
