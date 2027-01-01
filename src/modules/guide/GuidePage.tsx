@@ -78,6 +78,15 @@ export default function GuidePage() {
   const version = versions.find((v) => v.id === versionId) ?? null;
   const toc: TocItem[] = useMemo(() => (version ? visibleToc(version.toc, isAdmin) : []), [version, isAdmin]);
 
+  // Font số/mã hỗ trợ tiếng Việt (nạp một lần, có font dự phòng nếu mạng lỗi)
+  useEffect(() => {
+    try {
+      if (document.getElementById("guide-fonts")) return;
+      const l = document.createElement("link"); l.id = "guide-fonts"; l.rel = "stylesheet";
+      l.href = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"; document.head.appendChild(l);
+    } catch { /* bỏ qua */ }
+  }, []);
+
   // ---- Chỉnh sửa (Admin) ----
   const [editing, setEditing] = useState(false);
   const [saveState, setSaveState] = useState<SaveState>("idle");
@@ -310,7 +319,7 @@ export default function GuidePage() {
             {/* Thông tin hướng dẫn */}
             <div className="card flex flex-wrap items-center justify-between gap-3 p-3">
               <div className="min-w-0">
-                <div className="font-serif text-lg font-semibold text-fg">{titleFor(guide.title, mode)}</div>
+                <div className="text-lg font-semibold text-fg" style={{ fontFamily: "var(--font-head, var(--font-sans))" }}>{titleFor(guide.title, mode)}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
                   <span className={`badge ${version.status === "published" ? "badge-success" : version.status === "draft" ? "badge-warning" : "badge-muted"}`}>{t(`guide.status.${version.status}` as TranslationKey)}</span>
                   <span>{t("guide.version")} <b className="font-mono text-fg">{version.versionNumber}</b></span>

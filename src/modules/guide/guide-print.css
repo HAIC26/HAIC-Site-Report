@@ -11,7 +11,7 @@
     --c-bg:#fff; --c-card:#fff; --c-bg-2:#f4f3ee; --c-border:#cfcbbd; --c-text:#111; --c-text-2:#4b4b46; --c-accent:#1d4d7a; font-size:10pt;}
   body.guide-printing #guide-print-root *{visibility:visible !important;}
   #guide-print-root .guide-doc{font-size:10pt; line-height:1.5;}
-  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:Georgia,'Times New Roman',serif;}
+  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;}
   #guide-print-root .gp-cover-kicker{font:600 12pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#1d4d7a; margin-bottom:8mm;}
   #guide-print-root .gp-cover h1{font-size:30pt; line-height:1.15; margin:0 0 14mm; font-weight:600;}
   #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:18pt; font-style:italic; font-weight:400; color:#444; margin-top:3mm;}
@@ -19,11 +19,11 @@
   #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:#666;}
   #guide-print-root .gp-cover dd{margin:1mm 0 0; font-size:11pt; font-weight:600;}
   #guide-print-root .gp-toc{break-after:page;}
-  #guide-print-root .gp-toc h2{font:600 18pt Georgia,serif; margin:0 0 6mm;}
+  #guide-print-root .gp-toc h2{font:600 18pt 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; margin:0 0 6mm;}
   #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0;}
   #guide-print-root .gp-toc li{display:flex; gap:4mm; padding:1.6mm 0; border-bottom:.3pt dotted #aaa; break-inside:avoid; font-size:10.5pt;}
   #guide-print-root .gp-toc li.gp-child{padding-left:9mm; font-size:10pt;}
-  #guide-print-root .gp-num{flex:none; width:10mm; font-family:ui-monospace,Menlo,Consolas,monospace; color:#1d4d7a; font-weight:600;}
+  #guide-print-root .gp-num{flex:none; width:10mm; font-family:'JetBrains Mono','Segoe UI',Arial,sans-serif; color:#1d4d7a; font-weight:600;}
   #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:#555; font-size:9pt;}
   #guide-print-root .gp-note{margin-top:6mm; font:8pt Arial,sans-serif; color:#777;}
   #guide-print-root .gp-sec{break-before:page;}

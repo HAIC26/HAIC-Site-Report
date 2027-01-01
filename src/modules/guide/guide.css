@@ -6,7 +6,8 @@
   --border:var(--c-border); --border-soft:var(--c-border);
   --text:var(--c-text); --text-dim:var(--c-text-2); --text-faint:var(--c-text-2);
   --rock:#cf9350; --rock-dim:#7a5c33; --soil:#83a077; --soil-dim:#4d5f47; --warn:#c15a41; --warn-dim:#8a4535; --info:#5f8ba1; --info-dim:#3c4e58;
-  --serif:'Spectral', Georgia, 'Times New Roman', serif; --sans:inherit; --mono:ui-monospace, 'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, monospace;
+  /* Mọi font ở đây phải có đủ chữ Việt (dấu chồng như ấ, ể, ặ): Georgia/Spectral/Consolas thì không, nên tiêu đề dùng font chữ của theme, số/mã dùng JetBrains Mono (nạp khi mở trang) và dự phòng là font chữ của theme. */
+  --serif:var(--font-head, var(--font-sans)), 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif; --sans:inherit; --mono:'JetBrains Mono', var(--font-sans), 'Segoe UI', Arial, sans-serif;
   --plate-bg:#f2eee2; --plate-line:#ddd6c2; --plate-ink:#2a281f; --plate-navy:#274a63; --plate-red:#a8452c; --plate-green:#4f6f4a;
   color:var(--text); line-height:1.6; font-size:15px;
 }
@@ -171,3 +172,6 @@
 .guide-doc .g-editor-area td, .guide-doc .g-editor-area th{border:1px dashed rgba(128,128,128,.45); padding:.3rem .5rem; min-width:2.5rem;}
 .guide-doc .g-editor-area:focus-visible{outline:none;}
 .guide-doc .g-editor-area figcaption:empty::before{content:"…"; opacity:.5;}
+
+/* Chữ tiếng Việt luôn dùng font chữ của theme (có đủ dấu), kể cả khi nằm trong thẻ dùng font số/mã */
+.guide-doc .vi, .guide-doc .vi-inline{font-family:var(--font-sans), 'Segoe UI', Arial, sans-serif;}

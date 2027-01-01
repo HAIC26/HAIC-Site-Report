@@ -1,0 +1,77 @@
+diff --git a/src/modules/guide/GuidePage.tsx b/src/modules/guide/GuidePage.tsx
+index 88864a5..7267766 100644
+--- a/src/modules/guide/GuidePage.tsx
++++ b/src/modules/guide/GuidePage.tsx
+@@ -78,6 +78,15 @@ export default function GuidePage() {
+   const version = versions.find((v) => v.id === versionId) ?? null;
+   const toc: TocItem[] = useMemo(() => (version ? visibleToc(version.toc, isAdmin) : []), [version, isAdmin]);
+ 
++  // Font số/mã hỗ trợ tiếng Việt (nạp một lần, có font dự phòng nếu mạng lỗi)
++  useEffect(() => {
++    try {
++      if (document.getElementById("guide-fonts")) return;
++      const l = document.createElement("link"); l.id = "guide-fonts"; l.rel = "stylesheet";
++      l.href = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap"; document.head.appendChild(l);
++    } catch { /* bỏ qua */ }
++  }, []);
++
+   // ---- Chỉnh sửa (Admin) ----
+   const [editing, setEditing] = useState(false);
+   const [saveState, setSaveState] = useState<SaveState>("idle");
+@@ -310,7 +319,7 @@ export default function GuidePage() {
+             {/* Thông tin hướng dẫn */}
+             <div className="card flex flex-wrap items-center justify-between gap-3 p-3">
+               <div className="min-w-0">
+-                <div className="font-serif text-lg font-semibold text-fg">{titleFor(guide.title, mode)}</div>
++                <div className="text-lg font-semibold text-fg" style={{ fontFamily: "var(--font-head, var(--font-sans))" }}>{titleFor(guide.title, mode)}</div>
+                 <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                   <span className={`badge ${version.status === "published" ? "badge-success" : version.status === "draft" ? "badge-warning" : "badge-muted"}`}>{t(`guide.status.${version.status}` as TranslationKey)}</span>
+                   <span>{t("guide.version")} <b className="font-mono text-fg">{version.versionNumber}</b></span>
+diff --git a/src/modules/guide/guide-print.css b/src/modules/guide/guide-print.css
+index 70022ef..a4a3c3f 100644
+--- a/src/modules/guide/guide-print.css
++++ b/src/modules/guide/guide-print.css
+@@ -11,7 +11,7 @@
+     --c-bg:#fff; --c-card:#fff; --c-bg-2:#f4f3ee; --c-border:#cfcbbd; --c-text:#111; --c-text-2:#4b4b46; --c-accent:#1d4d7a; font-size:10pt;}
+   body.guide-printing #guide-print-root *{visibility:visible !important;}
+   #guide-print-root .guide-doc{font-size:10pt; line-height:1.5;}
+-  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:Georgia,'Times New Roman',serif;}
++  #guide-print-root .gp-cover{break-after:page; min-height:230mm; display:flex; flex-direction:column; justify-content:center; font-family:'Be Vietnam Pro','Segoe UI',Arial,sans-serif;}
+   #guide-print-root .gp-cover-kicker{font:600 12pt Arial,Helvetica,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:#1d4d7a; margin-bottom:8mm;}
+   #guide-print-root .gp-cover h1{font-size:30pt; line-height:1.15; margin:0 0 14mm; font-weight:600;}
+   #guide-print-root .gp-cover h1 .gp-sub{display:block; font-size:18pt; font-style:italic; font-weight:400; color:#444; margin-top:3mm;}
+@@ -19,11 +19,11 @@
+   #guide-print-root .gp-cover dt{font-size:8pt; text-transform:uppercase; letter-spacing:.08em; color:#666;}
+   #guide-print-root .gp-cover dd{margin:1mm 0 0; font-size:11pt; font-weight:600;}
+   #guide-print-root .gp-toc{break-after:page;}
+-  #guide-print-root .gp-toc h2{font:600 18pt Georgia,serif; margin:0 0 6mm;}
++  #guide-print-root .gp-toc h2{font:600 18pt 'Be Vietnam Pro','Segoe UI',Arial,sans-serif; margin:0 0 6mm;}
+   #guide-print-root .gp-toc ol{list-style:none; margin:0; padding:0;}
+   #guide-print-root .gp-toc li{display:flex; gap:4mm; padding:1.6mm 0; border-bottom:.3pt dotted #aaa; break-inside:avoid; font-size:10.5pt;}
+   #guide-print-root .gp-toc li.gp-child{padding-left:9mm; font-size:10pt;}
+-  #guide-print-root .gp-num{flex:none; width:10mm; font-family:ui-monospace,Menlo,Consolas,monospace; color:#1d4d7a; font-weight:600;}
++  #guide-print-root .gp-num{flex:none; width:10mm; font-family:'JetBrains Mono','Segoe UI',Arial,sans-serif; color:#1d4d7a; font-weight:600;}
+   #guide-print-root .gp-toc .gp-sub{display:block; font-style:italic; color:#555; font-size:9pt;}
+   #guide-print-root .gp-note{margin-top:6mm; font:8pt Arial,sans-serif; color:#777;}
+   #guide-print-root .gp-sec{break-before:page;}
+diff --git a/src/modules/guide/guide.css b/src/modules/guide/guide.css
+index 422fdec..9768414 100644
+--- a/src/modules/guide/guide.css
++++ b/src/modules/guide/guide.css
+@@ -6,7 +6,8 @@
+   --border:var(--c-border); --border-soft:var(--c-border);
+   --text:var(--c-text); --text-dim:var(--c-text-2); --text-faint:var(--c-text-2);
+   --rock:#cf9350; --rock-dim:#7a5c33; --soil:#83a077; --soil-dim:#4d5f47; --warn:#c15a41; --warn-dim:#8a4535; --info:#5f8ba1; --info-dim:#3c4e58;
+-  --serif:'Spectral', Georgia, 'Times New Roman', serif; --sans:inherit; --mono:ui-monospace, 'IBM Plex Mono', SFMono-Regular, Menlo, Consolas, monospace;
++  /* Mọi font ở đây phải có đủ chữ Việt (dấu chồng như ấ, ể, ặ): Georgia/Spectral/Consolas thì không, nên tiêu đề dùng font chữ của theme, số/mã dùng JetBrains Mono (nạp khi mở trang) và dự phòng là font chữ của theme. */
++  --serif:var(--font-head, var(--font-sans)), 'Be Vietnam Pro', 'Segoe UI', Arial, sans-serif; --sans:inherit; --mono:'JetBrains Mono', var(--font-sans), 'Segoe UI', Arial, sans-serif;
+   --plate-bg:#f2eee2; --plate-line:#ddd6c2; --plate-ink:#2a281f; --plate-navy:#274a63; --plate-red:#a8452c; --plate-green:#4f6f4a;
+   color:var(--text); line-height:1.6; font-size:15px;
+ }
+@@ -171,3 +172,6 @@
+ .guide-doc .g-editor-area td, .guide-doc .g-editor-area th{border:1px dashed rgba(128,128,128,.45); padding:.3rem .5rem; min-width:2.5rem;}
+ .guide-doc .g-editor-area:focus-visible{outline:none;}
+ .guide-doc .g-editor-area figcaption:empty::before{content:"…"; opacity:.5;}
++
++/* Chữ tiếng Việt luôn dùng font chữ của theme (có đủ dấu), kể cả khi nằm trong thẻ dùng font số/mã */
++.guide-doc .vi, .guide-doc .vi-inline{font-family:var(--font-sans), 'Segoe UI', Arial, sans-serif;}
