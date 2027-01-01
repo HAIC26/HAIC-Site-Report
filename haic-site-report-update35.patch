@@ -1,0 +1,21 @@
+diff --git a/src/modules/guide/guide-print.css b/src/modules/guide/guide-print.css
+index 278762c..5e30404 100644
+--- a/src/modules/guide/guide-print.css
++++ b/src/modules/guide/guide-print.css
+@@ -37,7 +37,15 @@
+   #guide-print-root .gp-sec{margin-top:9mm;}
+   #guide-print-root .gp-sec.gp-break{break-before:page; margin-top:0;}
+   #guide-print-root .gp-foot{margin-top:8mm;}
+-  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.sym-row,svg,tr,.step-head,img){break-inside:avoid;}
++  /* Khối nhỏ (thẻ, hộp, ô lưới, sơ đồ, hàng bảng, đoạn văn) không bị cắt giữa chừng. Khối lớn (tấm giấy, bảng dài) được ngắt giữa các hàng/nhóm con
++     và bảng lặp lại hàng tiêu đề, để không để trống nửa trang chỉ vì một khối không vừa. */
++  #guide-print-root :is(figure,.callout,.formula-box,.note-box,.run-card,.sym-row,svg,tr,.step-head,img,
++    .card,.pillbox,.rig-note,.rig-notes,.criteria-grid,.crit,.core-diagram,.spt-rig,.rig-visual,.sym-group,.scale-row,.eqline,.drow,.repeat-row,.photo-note,.interval-stack,.run-chips,p,li){break-inside:avoid;}
++  /* Bảng ngắn (dưới 13 hàng) giữ nguyên cả bảng; bảng dài ngắt theo hàng, hàng tiêu đề không bị bỏ lẻ cuối trang, tiêu đề nhỏ đi liền bảng */
++  #guide-print-root table:not(:has(tr:nth-child(13))){break-inside:avoid;}
++  #guide-print-root tr:has(> th){break-after:avoid;}
++  #guide-print-root :is(h2,h3,h4,h5,h6,.plate-kicker,.lbl,.step-head){break-inside:avoid; break-after:avoid;}
++  #guide-print-root :is(p,li){orphans:3; widows:3;}
+   #guide-print-root :is(h2,h3,h4,.step-head,figcaption,.plate-kicker){break-after:avoid;}
+   #guide-print-root thead{display:table-header-group;}
+   #guide-print-root table{width:100%; font-size:8.8pt;}
